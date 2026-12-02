@@ -30,7 +30,7 @@ No hay conexión a medidores reales: **se entregan los datos**.
 - Archivo CSV con 6 meses de consumo
 - Recibos de luz
 
-> Los archivos reales están en la sección «Data del reto» de la página del track, **detrás de login** (ver `../data/README.md`). Aún NO están descargados en este repo.
+> Los archivos reales están en la sección «Data del reto» de la página del track, **detrás de login** (ver `../data/README.md`). Ya están descargados en `data/raw/` en la copia local del equipo (git los ignora: son confidenciales y no se suben al repo).
 
 ## Premio y clasificación del track
 - **S/ 500** para el equipo ganador del track.

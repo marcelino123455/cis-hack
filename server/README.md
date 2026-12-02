@@ -16,8 +16,12 @@ El servidor abre el puerto 8787 por defecto. Para una prueba aislada, usa `PORT=
 | `PORT` | Puerto HTTP. Por defecto usa 8787. |
 | `VATIO_DATA_DIR` | Ruta del conjunto de datos, relativa al directorio de ejecución o absoluta. Por defecto se busca en `data/processed` y luego en `data/sample`. Usa `../data/sample` con `npm run start -w server` para una demo pública. |
 | `VATIO_OFFLINE` | Con `1`, el planificador local atiende las consultas. |
-| `ANTHROPIC_API_KEY` | Activa el agente en línea. Sin clave funciona en modo offline. El agente en línea envía a Anthropic la conversación y los resultados derivados de las herramientas. Usa el conjunto de muestra cuando compartas la demo fuera del equipo. |
-| `VATIO_MODEL` | Modelo de Anthropic. Por defecto usa `claude-sonnet-5-5`. |
+| `VATIO_PROVIDER` | Con `bedrock`, el agente y el BI usan Claude en Amazon Bedrock (la opción del equipo). Sin este valor se usa la API directa de Anthropic. |
+| `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` | Clave de Bedrock y región (por defecto `us-east-1`). Solo con `VATIO_PROVIDER=bedrock`. |
+| `ANTHROPIC_API_KEY` | Activa el agente en línea con la API directa (sin `VATIO_PROVIDER`). Sin ninguna clave de IA funciona en modo offline. El agente en línea envía al proveedor la conversación y los resultados derivados de las herramientas. Usa el conjunto de muestra cuando compartas la demo fuera del equipo. |
+| `VATIO_MODEL` | Modelo. Por defecto: `us.anthropic.claude-haiku-4-5-20251001-v1:0` con Bedrock y `claude-sonnet-5-5` con la API directa. |
+| `VATIO_BI_MODEL` | Opcional: otro modelo solo para el tablero de BI. |
+| `VATIO_LIMITE_USD` | Tope de gasto de IA compartido por el chat y el BI (acumulado en `server/.gasto.json`; se consulta en `GET /api/gasto`). Al alcanzarlo, todo pasa a modo offline. En despliegues serverless el acumulado no persiste entre instancias. |
 | `NODE_ENV` | Con `production` se desactiva el CORS abierto de desarrollo. |
 
 ## Datos y chat

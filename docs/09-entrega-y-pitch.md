@@ -18,7 +18,8 @@ Las láminas y el video usan el dataset **anonimizado** (`data/sample`): `AGENTS
 npm install
 npm run dev:sample                         # servidor + web con los datos anonimizados
 # opcional, para que el agente use Claude en vivo (si no, responde en modo sin conexión, con las mismas cifras):
-#   pon ANTHROPIC_API_KEY en server/.env (copia server/.env.example) antes de npm run dev:sample
+#   copia server/.env.example a server/.env y completa el proveedor antes de npm run dev:sample:
+#   Bedrock (el del equipo): VATIO_PROVIDER=bedrock + AWS_BEARER_TOKEN_BEDROCK; o API directa: ANTHROPIC_API_KEY
 ```
 
 1. Abre `http://localhost:5173/?demo=1` en Chrome a pantalla completa (1920×1080, F11).

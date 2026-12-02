@@ -1,6 +1,6 @@
 # Datos y metodología — cómo se obtuvo cada cifra de Vatio
 
-> Responsable: pipeline de datos (`pipeline/`). Todo se reproduce con `cd pipeline && uv run build.py` (datos reales → `data/processed/`, ignorado por git) y `uv run build.py --anonymize` (→ `data/sample/`, apto para el repo MIT). Pruebas: `uv run pytest` (20 pruebas; las que necesitan `data/raw` se omiten si no está).
+> Responsable: pipeline de datos (`pipeline/`). Todo se reproduce con `cd pipeline && uv run build.py` (datos reales → `data/processed/`, ignorado por git) y `uv run build.py --anonymize` (→ `data/sample/`, apto para el repo MIT). Pruebas: `uv run pytest` (26 pruebas; las que necesitan `data/raw` se omiten si no está).
 
 ## 1. Entradas y salidas
 
@@ -74,6 +74,8 @@ Energía medida (TG-TR1 + TG-TR2 + TGE, con huecos completados) / energía activ
 
 Regla general: **lo conservador gana**; caso base = patrón reciente (jul–set) y precio promedio; `low/base/high` reflejan incertidumbre del factor de efectividad. Ahorros de energía = valor diario × 365; ahorros de recibo (reactiva, potencia) = promedio mensual × 12. No hay solape entre hallazgos (energía en ventanas distintas: arranque < 9:30, apagado 21–22 h, luces 23–8 h; la reducción de potencia no cuenta la energía de esa hora). Los textos están en `findings.json`; aquí el resumen de cálculo:
 
+> Las cifras de esta tabla y del total que sigue son las de los **datos reales** (`data/processed/`, confidenciales). `data/sample/` está anonimizado y da otras (p. ej. ahorro base S/ 43 900, rango 27 900–78 100; ver §9): para video, láminas y capturas públicas usa las de la muestra.
+
 | # | id | Ahorro anual S/ (low / base / high) | Confianza | Fórmula resumida |
 |---|---|---|---|---|
 | 1 | `peak-demand` | 10 700 / 17 900 / 36 000 | media | kW reducidos (15/25/40) × S/ 59,6 (alto: S/ 75,1) × 12; la potencia facturada se mide a las 18:45–19:00 |
@@ -126,6 +128,5 @@ pipeline/
   findings.py       hallazgos con rangos y textos
   summary.py        summary, quality, meta
   io_utils.py       escritura atómica de JSON
-  tests/            pytest (20 pruebas)
-  make_stub.py      dataset sintético inicial (ya no se usa; lo reemplaza build.py --anonymize)
+  tests/            pytest (26 pruebas)
 ```

@@ -21,11 +21,11 @@ Requisitos: Node 22+, (opcional para regenerar datos) Python 3.12+ con [`uv`](ht
 
 ```bash
 npm install
-cp server/.env.example server/.env   # opcional: pon ANTHROPIC_API_KEY para el agente en vivo
+cp server/.env.example server/.env   # opcional: completa el proveedor de IA para el agente en vivo
 npm run dev                 # web en http://localhost:5173 · API en :8787
 ```
 
-- **Con `ANTHROPIC_API_KEY`**: el agente usa la API de Claude con herramientas (`VATIO_MODEL` para cambiar de modelo).
+- **Con un proveedor de IA configurado** (en `server/.env`): el agente usa Claude con herramientas. Dos opciones: **Amazon Bedrock** (`VATIO_PROVIDER=bedrock` + `AWS_BEARER_TOKEN_BEDROCK`; Haiku 4.5 por defecto) o la **API directa** de Anthropic (`ANTHROPIC_API_KEY`; `claude-sonnet-5-5` por defecto). `VATIO_MODEL` cambia de modelo y `VATIO_LIMITE_USD` fija un tope de gasto.
 - **Sin clave / sin internet**: modo offline determinista que usa las *mismas* herramientas y datos (garantiza la demo).
 - **Datos anonimizados**: `npm run dev:sample` corre todo (servidor y web) sobre `data/sample/`, ideal para demos y capturas públicas.
 - **Modo demo**: abre `http://localhost:5173/?demo=1` y Vatio hace solo un recorrido de ~1 minuto (reloj, clic en un equipo, hallazgo, unifilar, pregunta al agente). Pensado para grabar el video; ver `docs/09-entrega-y-pitch.md`.
@@ -43,7 +43,7 @@ data/processed|sample/*.json  ◄── contrato en shared/types.ts
         └── web/    (React · R3F)  → escena 3D + HUD + chat + unifilar
 ```
 
-Documentación: `docs/07-producto-y-arquitectura.md` (diseño), `docs/08-datos-y-metodologia.md` (metodología y supuestos), `docs/09-entrega-y-pitch.md` (video, pitch y preguntas del jurado), `server/README.md` (agente). Láminas de entrega: `docs/entrega/laminas.pdf`.
+Documentación: `contexto-agente/00-orquestador.md` (mapas rápidos del repo para agentes y nuevos integrantes), `docs/07-producto-y-arquitectura.md` (diseño), `docs/08-datos-y-metodologia.md` (metodología y supuestos), `docs/09-entrega-y-pitch.md` (video, pitch y preguntas del jurado), `server/README.md` (agente). Láminas de entrega: `docs/entrega/laminas.pdf`.
 
 Pruebas: `npm test` (servidor y pipeline) y `npm run typecheck` (servidor + compilación de la web).
 

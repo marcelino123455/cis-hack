@@ -34,3 +34,6 @@ server/.voz.json
 # Toda la data original del reto es confidencial: nada de data/raw se versiona (salvo su README)
 data/raw/*
 !data/raw/README.md
+
+# Vercel (enlace local del proyecto)
+.vercel

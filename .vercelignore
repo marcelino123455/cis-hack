@@ -1,0 +1,30 @@
+# La CLI de Vercel sube la carpeta local y NO respeta .gitignore: todo lo confidencial se excluye aquí.
+
+# Data confidencial del reto ("solo para tu equipo y solo para este reto"): en producción solo viaja data/sample (anonimizada).
+data/raw
+data/processed
+
+# Secretos y acumulados locales de gasto
+.env
+.env.*
+**/.env
+**/.env.*
+server/.gasto.json
+server/.voz.json
+
+# Análisis locales y entornos
+try-m
+.venv
+**/.venv
+pipeline
+node_modules
+**/node_modules
+**/dist
+.vite
+*.tsbuildinfo
+
+# Documentación y fuentes: no hacen falta para ejecutar la app
+docs
+sources
+contexto-agente
+.git

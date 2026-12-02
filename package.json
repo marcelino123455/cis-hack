@@ -1,6 +1,7 @@
 {
   "name": "vatio",
   "private": true,
+  "type": "module",
   "version": "0.1.0",
   "description": "Vatio — agente de eficiencia energética con edificio 3D (HACK[CIS] UNI 2026 · Track IA & Energía)",
   "license": "MIT",

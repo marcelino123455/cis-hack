@@ -66,6 +66,8 @@ La historia es la de una gerente que abre Vatio por primera vez. Cada paso tiene
 
 ## 4. Propiedad de archivos (para trabajar en paralelo)
 
+> **Nota histórica (2026-12-02):** este reparto («Codex», «Agy», «Coordinador») fue el de la sesión paralela en la que se simplificó la UI; hoy no hay dueños por archivo. Sigue siendo útil como lista de **qué archivos forman cada panel** (ver también `contexto-agente/01-mapa-frontend.md`).
+
 | Dueño | Archivos |
 |---|---|
 | **Codex** (paneles de contenido) | `web/src/ui/hud/Overview.tsx`, `LeftPanel.tsx`, `Findings.tsx`, `Simulator.tsx`, `Welcome.tsx`, `model.ts` |

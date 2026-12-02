@@ -27,13 +27,12 @@ npm run dev:sample                         # servidor + web con los datos anonim
 
 **El video se centra en la conversación por voz con Vatio**, que pesa más que el chat escrito (`docs/11-voz-sol.md`). La tienda es **Centro Cívico**: la piloto y la única con datos de muestra derivados de mediciones reales y anonimizados. Con ella no aparece el aviso «Tienda de demostración» ni hace falta explicarlo en pantalla. Grábalo siempre con `npm run dev:sample`.
 
-### Tres voces, sin mezclarlas
+### Dos voces, sin mezclarlas
 
 | Voz | Quién | Cómo se genera |
 |---|---|---|
-| **Narrador** | Sol, «Hombre joven» (Perú), `voice_id` `v_rxn2dp15ll2gas` | Aparte de la interfaz: `POST /api/voice/speak` con `{ text, voiceId: "v_rxn2dp15ll2gas" }` (PCM 24 kHz mono) y se monta al editar. |
+| **Narrador** (también hace las preguntas a Vatio) | Sol, «Hombre joven» (Perú), `voice_id` `v_rxn2dp15ll2gas` | Aparte de la interfaz: `POST /api/voice/speak` con `{ text, voiceId: "v_rxn2dp15ll2gas" }` (PCM 24 kHz mono) y se monta al editar. Sus preguntas se inyectan como micrófono simulado, como en la prueba de `docs/11`. Pide las frases de una en una: en paralelo el servidor responde 429. |
 | **Vatio** (el asistente) | Sol, «Mujer adulta» (la voz de siempre de la app) | En vivo, dentro de la app. **No cambies** `SOL_VOICE_ID` ni `SOL_VOICE_GENDER`. Antes de grabar comprueba en los ajustes del escenario que esté marcada «Mujer adulta»: si el navegador guardó otra voz (`vatio-voz` en `localStorage`), esa manda sobre la del servidor. |
-| **La persona que pregunta** | Tu voz (un wav corto, recomendado) o, si no, Sol «Mujer joven» | Micrófono simulado, como en la prueba de `docs/11`. Evita usar la voz del narrador o la de Vatio para que se distingan las tres. |
 
 ### Cómo se graba
 
@@ -43,9 +42,9 @@ Se graba **por turnos** (saludo, pregunta 1, pregunta 2, cierre) y se monta con 
 |---|---|---|
 | 0–8 s | Mapa de las 11 tiendas con la etiqueta «Cifras de demostración» y el marcador de Centro Cívico (la piloto). | **Narrador** (§3). |
 | 8–13 s | Pulsa «Hablar» (tecla `V`): se abre el escenario y la mascota saluda. | **Vatio** saluda con su texto fijo: «Hola. Soy Vatio. Pregúntame lo que quieras de tu tienda y te la voy mostrando.» |
-| 13–17 s | Los subtítulos en vivo muestran lo que dice la persona. | **Persona:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?» |
+| 13–17 s | Los subtítulos en vivo muestran lo que dice la persona. | **Narrador:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?» |
 | 17–29 s | El mapa se acerca, se abre el edificio, la cámara vuela al equipo y aparece una tarjeta con 1–3 cifras. | **Vatio** (≤ 25 palabras). Debe decir: unos S/ 17 900 al año por bajar unos 25 kW a las 18:30–19:30, y una acción con responsable (mantenimiento). |
-| 29–33 s | Sigue en el edificio. | **Persona:** «¿Y por qué me subió tanto el recibo en julio?» |
+| 29–33 s | Sigue en el edificio. | **Narrador:** «¿Y por qué me subió tanto el recibo en julio?» |
 | 33–44 s | El selector de mes pasa a julio y la tarjeta muestra consumo casi igual y precio de la energía casi triple. | **Vatio** (≤ 25 palabras). Debe decir: casi no consumió más, la energía cuesta casi el triple desde julio, y que lo consulte con su comercializadora (no inventa una causa). |
 | 44–56 s | Pulsa Esc para volver a la vista general: siete recomendaciones y el ahorro anual. Cierra con una tarjeta final (nombre del producto y repositorio). | **Narrador** (§3). |
 
@@ -59,13 +58,13 @@ Se graba **por turnos** (saludo, pregunta 1, pregunta 2, cierre) y se monta con 
 >
 > **44–56 s** Siete recomendaciones y casi cuarenta y cuatro mil soles de ahorro anual en la piloto. Todo explicado hablando, sin tecnicismos.
 
-**Conversación** (la persona pregunta con su voz; Vatio responde con la voz «Mujer adulta»). Las respuestas de Vatio son orientativas: las genera el agente en vivo, con un máximo de 25 palabras (regla del modo voz en `server/src/agent/prompt.ts`) y solo con cifras que devuelven sus herramientas.
+**Conversación** (el narrador pregunta con la voz «Hombre joven»; Vatio responde con la voz «Mujer adulta»). Las respuestas de Vatio son orientativas: las genera el agente en vivo, con un máximo de 25 palabras (regla del modo voz en `server/src/agent/prompt.ts`) y solo con cifras que devuelven sus herramientas.
 
-> **13–17 s · Persona:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?»
+> **13–17 s · Narrador:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?»
 >
 > **17–29 s · Vatio:** «Abro Centro Cívico. A las siete de la noche se encienden demasiados equipos juntos: unos dieciocho mil soles al año. Pide a mantenimiento escalonarlos.»
 >
-> **29–33 s · Persona:** «¿Y por qué me subió tanto el recibo en julio?»
+> **29–33 s · Narrador:** «¿Y por qué me subió tanto el recibo en julio?»
 >
 > **33–44 s · Vatio:** «Casi no consumiste más, pero desde julio la energía cuesta casi el triple. Pregunta a tu comercializadora el motivo.»
 

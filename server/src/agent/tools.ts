@@ -28,6 +28,13 @@ const equipmentIds = z.array(equipmentId).min(1).max(8)
 const dayType = z.enum(['weekday', 'weekend']).describe('Día laborable o fin de semana.')
 const hour = z.number().min(0).max(24)
 const findingId = z.string().min(1).describe('ID del hallazgo.')
+const zoneId = z.enum(['building', 'roof', 'yard', 'tech-room', 'floor-1', 'floor-2', 'floor-3', 'floor-4'])
+  .describe('Zona: building (todo el edificio), roof (azotea con chillers), yard (patio con transformadores), tech-room (cuarto de tableros) o floor-1…floor-4.')
+const figure = z.strictObject({
+  label: z.string().trim().min(1).max(32).describe('Qué mide, en palabras simples (p. ej. «Hoy», «Podría bajar a», «Ahorro al año»).'),
+  value: z.string().trim().min(1).max(24).describe('Valor ya formateado con su unidad (p. ej. «5 kW», «S/ 17 900»).'),
+  tone: z.enum(['save', 'warn', 'info']).optional().describe('save = ahorro o buena noticia; warn = un problema o un gasto que conviene reducir; info = dato neutro (úsalo para consumos normales y porcentajes).'),
+})
 const value = (input: unknown, key: string) => z.record(z.string(), z.unknown()).safeParse(input).data?.[key]
 
 function lookup(data: Dataset, id: string) {
@@ -189,16 +196,55 @@ export const definitions = {
         ? `Moviendo el reloj a las ${clock(requested)}` : 'Ajustando el reloj de la maqueta'
     },
     ({ ui }, { hour }) => ui({ type: 'set_hour', hour })),
+  go_to_zone: tool(z.strictObject({ zone: zoneId }),
+    'Mueve la cámara a una zona del edificio sin seleccionar ningún equipo. Úsalo para mostrar un piso, la azotea, el patio o el cuarto de tableros, o para alejarte a todo el edificio.',
+    () => 'Moviendo la cámara por el edificio',
+    async ({ ui }, { zone }) => { await ui({ type: 'zone', zone }) }),
+  show_overview: tool(noArgs,
+    'Vuelve a la vista general: aleja la cámara, quita selecciones, resaltados y tarjetas, y detiene el reloj. Úsalo al terminar un tema o cuando la persona pida volver.',
+    () => 'Volviendo a la vista general',
+    async ({ ui }) => { await ui({ type: 'overview' }) }),
+  set_view: tool(z.strictObject({ view: z.enum(['building', 'unifilar']).describe('building = edificio 3D; unifilar = diagrama eléctrico.') }),
+    'Cambia entre el edificio en 3D y el diagrama unifilar (cómo se conecta la electricidad).',
+    (_data, input) => value(input, 'view') === 'unifilar' ? 'Mostrando el diagrama eléctrico' : 'Mostrando el edificio en 3D',
+    async ({ ui }, { view }) => { await ui({ type: 'set_view', view }) }),
+  play_clock: tool(z.strictObject({
+    playing: z.boolean().describe('true para que el día avance solo, false para pausarlo.'),
+    fromHour: hour.lt(24).optional().describe('Hora de Lima desde la que empieza; omítela para seguir donde está.'),
+  }),
+    'Pone en marcha o pausa el reloj de la maqueta para que la persona vea cómo cambia el consumo a lo largo del día.',
+    (_data, input) => value(input, 'playing') === false ? 'Pausando el reloj' : 'Dejando correr el día en la maqueta',
+    async ({ ui }, { playing, fromHour }) => { await ui({ type: 'play', playing, ...(fromHour !== undefined ? { fromHour } : {}) }) }),
+  show_figures: tool(z.strictObject({
+    title: z.string().trim().min(1).max(40).describe('Título corto de la tarjeta (p. ej. «Chiller 1 de noche»).'),
+    items: z.array(figure).min(1).max(3),
+    note: z.string().trim().max(90).optional().describe('Aclaración breve, p. ej. «Estimación sin IGV».'),
+  }),
+    'Muestra en pantalla una tarjeta con 1 a 3 cifras grandes que refuerzan lo que estás diciendo. Úsala solo con cifras que obtuviste de las herramientas y que ya mencionaste o vas a mencionar.',
+    () => 'Preparando las cifras clave',
+    async ({ ui }, card) => { await ui({ type: 'card', card }) }),
 }
+
+/** Herramientas que solo tienen sentido en la conversación por voz. */
+const voiceOnly = new Set<string>(['show_figures'])
 
 export type ToolName = keyof typeof definitions
 
-export const anthropicTools: Tool[] = Object.entries(definitions).map(([name, def]) => {
-  const { $schema: _schema, ...inputSchema } = z.toJSONSchema(def.schema)
-  const input_schema: Tool.InputSchema = { ...inputSchema, type: 'object' }
-  return { name, description: def.description, input_schema }
-})
-anthropicTools[anthropicTools.length - 1].cache_control = { type: 'ephemeral' }
+/** Herramientas para Anthropic; la última lleva el marcador de caché. `voice` añade las que solo se usan hablando. */
+export function toolsFor(voice: boolean): Tool[] {
+  const list: Tool[] = Object.entries(definitions)
+    .filter(([name]) => voice || !voiceOnly.has(name))
+    .map(([name, def]) => {
+      const { $schema: _schema, ...inputSchema } = z.toJSONSchema(def.schema)
+      const input_schema: Tool.InputSchema = { ...inputSchema, type: 'object' }
+      return { name, description: def.description, input_schema }
+    })
+  list[list.length - 1].cache_control = { type: 'ephemeral' }
+  return list
+}
+export const anthropicTools: Tool[] = toolsFor(false)
+const voiceTools: Tool[] = toolsFor(true)
+export const toolsForMode = (voice: boolean | undefined): Tool[] => (voice ? voiceTools : anthropicTools)
 
 export function createToolRunner(data: Dataset, emit: Emit, signal: AbortSignal) {
   let counter = 0

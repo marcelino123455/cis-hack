@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createApp } from '../src/app.js'
+import { createVoiceService } from '../src/voice/sol.js'
 import { createDatasetLoader, dataNames } from '../src/dataset.js'
 import { loadSample, post } from './support.js'
 
@@ -48,9 +49,9 @@ test('se publica una versión completa al cambiar summary.json y se conserva la 
 })
 
 test('salud, datos y simulación respetan el contrato HTTP', async () => {
-  const app = createApp({ loadDataset: loadSample, liveClient: null })
+  const app = createApp({ loadDataset: loadSample, liveClient: null, voice: createVoiceService({}) })
   const health = await app.request('/api/health')
-  assert.deepEqual(await health.json(), { ok: true, llm: 'offline', dataset: 'sample' })
+  assert.deepEqual(await health.json(), { ok: true, llm: 'offline', dataset: 'sample', voice: false })
   const root = await app.request('/')
   assert.equal(root.status, 200)
   assert.match(await root.text(), /no la aplicación/)

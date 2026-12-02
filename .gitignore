@@ -28,6 +28,8 @@ try-m/bedrock/out/
 
 # Acumulado local del tope de gasto de IA
 server/.gasto.json
+# Acumulado local del tope de uso de voz (Sol)
+server/.voz.json
 
 # Toda la data original del reto es confidencial: nada de data/raw se versiona (salvo su README)
 data/raw/*

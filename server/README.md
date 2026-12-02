@@ -41,6 +41,8 @@ El chat devuelve eventos `tool_start` y `tool_end`, fragmentos `text`, acciones 
 | `list_findings`, `get_finding` | Oportunidades de ahorro ordenadas y sus evidencias, supuestos y niveles de confianza. |
 | `simulate_saving`, `query_period` | Ahorro en soles bajo un supuesto, o consumo y potencia observados para un equipo y un tramo en hora de Lima. |
 | `focus_equipment`, `highlight_equipment`, `open_finding`, `set_hour` | Cámara, resaltado, ficha de un hallazgo y reloj de la maqueta. |
+| `go_to_zone`, `show_overview`, `set_view`, `play_clock` | Cámara a una zona (azotea, patio, pisos…), vuelta a la vista general, edificio 3D o unifilar, y reloj corriendo. |
+| `show_figures` | Solo en modo voz: tarjeta con una a tres cifras ya formateadas. |
 
 ## Simulaciones
 
@@ -60,3 +62,22 @@ curl http://localhost:8788/api/simulate \
 | `power_factor_fix` | `{}` | Recargos por exceso de energía reactiva que se evitarían en un año. |
 
 Los cálculos de energía usan fracciones de hora, omiten huecos y proyectan el periodo a 365 días. El resultado trae los supuestos de cada escenario y usa los precios sin IGV. Los cambios de horario valoran el ahorro de energía. El recorte de demanda considera el cargo mensual por kW. Los valores son estimaciones para evaluar una prueba operativa.
+
+## Voz (Sol)
+
+Modo conversación: la web transcribe lo que la persona dice y Vatio responde hablando. Sol pone la voz y los oídos; Claude sigue razonando. Detalle completo (contrato verificado, arquitectura, límites) en [`docs/11-voz-sol.md`](../docs/11-voz-sol.md).
+
+```sh
+# En server/.env (la clave nunca va al repo ni al navegador). Sin ella todo sigue por escrito.
+SOL_API_KEY=...
+curl http://localhost:8788/api/voice/status            # ¿hay voz?, voces de Perú y si se alcanzó el tope
+node --import tsx scripts/sol-prueba.ts                # prueba REAL contra Sol: texto a voz → voz a texto (gasta centavos)
+```
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /api/voice/status` | Estado de la voz, voz elegida y catálogo de Perú. |
+| `POST /api/voice/speak` | `{ "text", "voiceId"? }` → audio `audio/pcm` (PCM16 mono, `X-Sample-Rate`) en streaming, una frase por llamada (máx. 600 caracteres). |
+| `POST /api/voice/transcription-session` | Token de un solo uso (60 s) y URL del WebSocket de Sol para transcribir en vivo desde el navegador. |
+
+`/api/voice/*` no es un proxy abierto: rechaza orígenes ajenos, limita por cliente y respeta un tope global de caracteres y sesiones guardado en `server/.voz.json` (ver `GET /api/gasto` → `voz`). `VATIO_VOZ=0` apaga la voz.

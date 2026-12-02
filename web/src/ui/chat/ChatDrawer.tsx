@@ -12,14 +12,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import type { ChatEvent, ChatRequest, UiAction } from '@shared/types'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
 import { fmtHour } from '../../theme'
 import { plainName } from '../plainNames'
 import { useChatStore } from './chatStore'
 import type { ChatMessage, ChatToolChip } from './chatStore'
-import { ChatClientError, streamChat } from './client'
+import { abortChat, chatBusy, sendChat } from './session'
 import { ChatMarkdown } from './markdown'
 
 const STARTER_QUESTIONS: readonly string[] = [
@@ -27,35 +26,6 @@ const STARTER_QUESTIONS: readonly string[] = [
   '¿Y si arranco los chillers 1 hora más tarde?',
   '¿Qué debería hacer primero?',
 ]
-
-function applyUiAction(action: UiAction): void {
-  const ui = useUI.getState()
-  switch (action.type) {
-    case 'focus':
-      ui.flyTo(action.equipmentId)
-      ui.select(action.equipmentId)
-      return
-    case 'highlight':
-      ui.highlight(action.equipmentIds, action.label ?? null)
-      return
-    case 'clear_highlight':
-      ui.clearHighlight()
-      return
-    case 'open_finding':
-      ui.openFinding(action.findingId)
-      return
-    case 'set_hour':
-      ui.setHour(action.hour)
-      return
-    case 'set_view':
-      ui.setView(action.view)
-      return
-    default: {
-      const exhaustive: never = action
-      void exhaustive
-    }
-  }
-}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -222,7 +192,6 @@ export function ChatDrawer(): JSX.Element {
 
   const [draft, setDraft] = useState('')
 
-  const abortRef = useRef<AbortController | null>(null)
   const sendMessageRef = useRef<((text: string) => Promise<void>) | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -275,15 +244,6 @@ export function ChatDrawer(): JSX.Element {
     }, 120)
   }, [chatDraft])
 
-  // Cancelar cualquier stream activo si el componente se desmonta
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort()
-      abortRef.current = null
-      useChatStore.getState().setStreaming(false)
-    }
-  }, [])
-
   // Auto-ajuste de altura del textarea
   useEffect(() => {
     const el = textareaRef.current
@@ -323,113 +283,12 @@ export function ChatDrawer(): JSX.Element {
     stickToBottomRef.current = distanceFromBottom < 48
   }, [])
 
-  const stopStreaming = useCallback(() => {
-    if (abortRef.current) {
-      abortRef.current.abort()
-      abortRef.current = null
-    }
-    const store = useChatStore.getState()
-    const lastMsg = store.messages[store.messages.length - 1]
-    if (lastMsg && lastMsg.role === 'assistant' && lastMsg.streaming) {
-      store.finishAssistantMessage(lastMsg.id)
-    } else {
-      store.setStreaming(false)
-    }
-  }, [])
+  const stopStreaming = useCallback(() => abortChat(), [])
 
   const sendMessage = useCallback(async (rawText: string, options?: { skipUserAdd?: boolean }) => {
-    const content = rawText.trim()
-    if (!content) return
-
-    const store = useChatStore.getState()
-    if (store.streaming) return
-
+    if (!rawText.trim() || chatBusy()) return
     stickToBottomRef.current = true
-    if (!options?.skipUserAdd) {
-      store.addUserMessage(content)
-    }
-
-    const historyForApi: ChatRequest['messages'] = useChatStore
-      .getState()
-      .messages.filter((m) => m.content.trim().length > 0 && !m.error)
-      .map((m) => ({ role: m.role, content: m.content }))
-
-    const ui = useUI.getState()
-    const request: ChatRequest = {
-      messages: historyForApi,
-      context: {
-        selectedId: ui.selectedId,
-        activeFindingId: ui.activeFindingId,
-        hour: ui.hour,
-      },
-    }
-
-    const assistantId = store.startAssistantMessage()
-    const controller = new AbortController()
-    abortRef.current = controller
-
-    let finished = false
-    const handleEvent = (event: ChatEvent) => {
-      const s = useChatStore.getState()
-      switch (event.type) {
-        case 'text':
-          s.appendDelta(assistantId, event.delta)
-          break
-        case 'tool_start':
-          s.upsertToolStart(assistantId, {
-            id: event.id,
-            name: event.name,
-            label: event.label,
-          })
-          break
-        case 'tool_end':
-          s.finishTool(assistantId, event.id, event.ok)
-          break
-        case 'ui':
-          applyUiAction(event.action)
-          break
-        case 'suggestions':
-          s.setSuggestions(assistantId, event.items)
-          break
-        case 'error':
-          finished = true
-          s.setMessageError(assistantId, event.message)
-          break
-        case 'done':
-          finished = true
-          s.finishAssistantMessage(assistantId)
-          break
-        default: {
-          const exhaustive: never = event
-          void exhaustive
-        }
-      }
-    }
-
-    try {
-      await streamChat({
-        request,
-        signal: controller.signal,
-        onEvent: handleEvent,
-      })
-      if (!finished) {
-        useChatStore.getState().finishAssistantMessage(assistantId)
-      }
-    } catch (err) {
-      if (controller.signal.aborted) {
-        useChatStore.getState().finishAssistantMessage(assistantId)
-      } else {
-        const message =
-          err instanceof ChatClientError
-            ? err.message
-            : 'No pudimos obtener respuesta de Vatio en este momento. Intenta nuevamente.'
-        useChatStore.getState().setMessageError(assistantId, message)
-      }
-    } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null
-      }
-    }
+    await sendChat(rawText, options)
   }, [])
   sendMessageRef.current = (text: string) => sendMessage(text)
 

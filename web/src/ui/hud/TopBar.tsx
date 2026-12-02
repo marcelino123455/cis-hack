@@ -5,6 +5,7 @@ import { useDataset } from '../../data/useDataset'
 import { CHAT_W, EDGE, TOP_H } from './model'
 import { Segmented, Skeleton, cx, useViewport } from './kit'
 import { useHud } from './layout'
+import { VoiceButton } from '../../voice/VoiceButton'
 
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
@@ -131,8 +132,9 @@ export function TopBar() {
         </div>
       </div>
 
-      {/* 3. Pregúntale a Vatio */}
-      <div className="pointer-events-auto flex h-full items-center">
+      {/* 3. Hablar + Pregúntale a Vatio */}
+      <div className="pointer-events-auto flex h-full items-center gap-2">
+        <VoiceButton compact={iconOnly} />
         <button
           type="button"
           onClick={() => setChatOpen(!chatOpen)}

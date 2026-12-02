@@ -4,8 +4,8 @@ import type {
 import type { ChatRequest } from '../../../shared/types.js'
 import type { Dataset } from '../dataset.js'
 import { defaultSuggestions } from './offline.js'
-import { FOLLOWUP_MARKER, systemPrompt } from './prompt.js'
-import { anthropicTools, createToolRunner, type Emit } from './tools.js'
+import { FOLLOWUP_MARKER, systemBlocks } from './prompt.js'
+import { createToolRunner, toolsForMode, type Emit } from './tools.js'
 
 type MessageStream = AsyncIterable<RawMessageStreamEvent> & {
   finalMessage(): Promise<Pick<Message, 'content' | 'stop_reason'>>
@@ -24,7 +24,8 @@ function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): Mes
   const last = messages.at(-1)!
   last.content = [
     { type: 'text', text: String(last.content) },
-    { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}.` },
+    { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}.${
+      request.voice ? ` La persona te habla por voz.${request.userName ? ` Se llama ${request.userName}.` : ''}` : ''}` },
   ]
   return messages
 }
@@ -37,10 +38,27 @@ function holdMarkerPrefix(buffer: string) {
   return 0
 }
 
-function textStream(emit: Emit) {
+/**
+ * `gap`: ya salió texto en una ronda anterior (antes de consultar herramientas). El texto de la ronda nueva se pega justo
+ * detrás («…más tarde.Ahora…»), así que se le antepone un espacio.
+ */
+function textStream(rawEmit: Emit, gap = false) {
   let pending = ''
   let followups: string | undefined
+  let emitted = false
+  let needsGap = gap
+  const emit: Emit = async (event) => {
+    if (event.type === 'text' && event.delta) {
+      emitted = true
+      if (needsGap) {
+        needsGap = false
+        if (!/^\s/.test(event.delta)) return rawEmit({ ...event, delta: ` ${event.delta}` })
+      }
+    }
+    return rawEmit(event)
+  }
   return {
+    get emitted() { return emitted },
     async push(delta: string) {
       if (followups !== undefined) {
         followups += delta
@@ -83,16 +101,17 @@ export async function streamLive(
 ) {
   const messages = buildHistory(request, source)
   const tools = createToolRunner(data, emit, signal)
+  let spoke = false   // ¿alguna ronda anterior ya escribió texto?
   for (let turn = 0; turn < 8; turn++) {
     signal.throwIfAborted()
     const stream = client.messages.stream({
       model,
-      max_tokens: 1000,
-      system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
-      tools: anthropicTools,
+      max_tokens: request.voice ? 1600 : 1000,
+      system: systemBlocks(request.voice, data.catalog.equipment),
+      tools: toolsForMode(request.voice),
       messages: [...messages],
     }, { signal })
-    const response = textStream(emit)
+    const response = textStream(emit, spoke)
 
     for await (const event of stream) {
       signal.throwIfAborted()
@@ -104,10 +123,11 @@ export async function streamLive(
     }
 
     signal.throwIfAborted()
+    spoke ||= response.emitted
     const message = await stream.finalMessage()
     onUsage?.((message as { usage?: unknown }).usage)
     if (message.stop_reason === 'refusal' || message.stop_reason === 'max_tokens') {
-      throw new Error('La respuesta en línea quedó incompleta.')
+      throw new Error(`La respuesta en línea quedó incompleta (${message.stop_reason}).`)
     }
     const calls = message.content.filter((block) => block.type === 'tool_use')
     if (!calls.length) {

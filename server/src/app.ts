@@ -1,6 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk'
 import { registerBi } from './bi/routes.js'
+import { createVoiceBudget, type VoiceBudget } from './voice/limits.js'
+import { registerVoice } from './voice/routes.js'
+import { createVoiceService, type VoiceService } from './voice/sol.js'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { streamSSE } from 'hono/streaming'
@@ -22,7 +25,11 @@ const chatSchema = z.strictObject({
     selectedId: z.string().max(120).nullish(),
     activeFindingId: z.string().max(120).nullish(),
     hour: z.number().min(0).max(24).optional(),
+    view: z.enum(['building', 'unifilar']).optional(),
   }).optional(),
+  voice: z.boolean().optional(),
+  // El nombre va dentro del prompt: solo letras, espacios y signos de nombre propio.
+  userName: z.string().trim().max(30).regex(/^[\p{L}\p{M} .'-]*$/u).optional(),
 })
 
 interface AppOptions {
@@ -31,9 +38,14 @@ interface AppOptions {
   offlinePace?: number
   /** Tope de gasto (tests). Por defecto: VATIO_LIMITE_USD y server/.gasto.json. */
   spend?: SpendTracker
+  /** Voz (Sol). Por defecto: SOL_API_KEY. En tests se inyecta uno simulado. */
+  voice?: VoiceService
+  voiceBudget?: VoiceBudget
 }
 
 const LIVE_TIMEOUT_MS = 18_000
+/** Un turno por voz encadena más consultas (y cada una se escucha): se le da más margen. */
+const LIVE_VOICE_TIMEOUT_MS = 40_000
 const LIVE_RETRY_MS = 30_000
 
 export function createApp(options: AppOptions = {}) {
@@ -53,6 +65,21 @@ export function createApp(options: AppOptions = {}) {
   const spend = options.spend ?? createSpendTracker({
     file: process.env.VATIO_GASTO_FILE || fileURLToPath(new URL('../.gasto.json', import.meta.url)),
     limitUsd: Number(process.env.VATIO_LIMITE_USD) || null,
+  })
+  // Voz con Sol (texto a voz y transcripción en vivo). Sin SOL_API_KEY la app funciona igual, solo escrita.
+  const voice = options.voice ?? createVoiceService({
+    apiKey: process.env.SOL_API_KEY,
+    disabled: process.env.VATIO_VOZ === '0',
+    voiceId: process.env.SOL_VOICE_ID?.trim() || undefined,
+    country: process.env.SOL_VOICE_COUNTRY?.trim() || undefined,
+    gender: process.env.SOL_VOICE_GENDER === 'male' ? 'male' : 'female',
+    speed: Number(process.env.SOL_SPEED) || 1,
+    instruction: process.env.SOL_INSTRUCTION?.trim() || undefined,
+  })
+  const voiceBudget = options.voiceBudget ?? createVoiceBudget({
+    file: process.env.VATIO_VOZ_FILE || fileURLToPath(new URL('../.voz.json', import.meta.url)),
+    limitCharacters: Number(process.env.VATIO_VOZ_LIMITE_CARACTERES) || 400_000,
+    limitSessions: Number(process.env.VATIO_VOZ_LIMITE_SESIONES) || 800,
   })
   let degradedUntil = 0
   const llm = () => liveClient && Date.now() >= degradedUntil && !spend.exceeded() ? 'anthropic' : 'offline'
@@ -74,14 +101,14 @@ export function createApp(options: AppOptions = {}) {
 
   app.get('/api/health', (c) => {
     try {
-      return c.json({ ok: true, llm: llm(), dataset: loadDataset().source })
+      return c.json({ ok: true, llm: llm(), dataset: loadDataset().source, voice: voice.enabled })
     } catch {
       return c.json({ ok: false, llm: llm(), error: 'No pudimos cargar los datos de la tienda.' }, 503)
     }
   })
 
   // Gasto de IA acumulado (USD estimados) y tope configurado.
-  app.get('/api/gasto', (c) => c.json({ ...spend.snapshot(), model, cortado: spend.exceeded() }))
+  app.get('/api/gasto', (c) => c.json({ ...spend.snapshot(), model, cortado: spend.exceeded(), voz: voiceBudget.snapshot() }))
 
   app.get('/api/data/:name', (c) => {
     const name = dataNames.find((key) => key === c.req.param('name'))
@@ -114,13 +141,15 @@ export function createApp(options: AppOptions = {}) {
       try {
         let answered = false
         if (liveClient && llm() === 'anthropic') {
-          const liveSignal = AbortSignal.any([signal, AbortSignal.timeout(LIVE_TIMEOUT_MS)])
+          const liveSignal = AbortSignal.any([signal, AbortSignal.timeout(request.data.voice ? LIVE_VOICE_TIMEOUT_MS : LIVE_TIMEOUT_MS)])
           try {
             await streamLive(liveClient, model, data, source, request.data, emit, liveSignal,
               (usage) => spend.record(model, usage as Parameters<SpendTracker['record']>[1]))
             answered = true
           } catch (error) {
             signal.throwIfAborted()
+            // Diagnóstico para quien opera el servidor: solo el mensaje del fallo (nunca claves ni el contenido de la charla).
+            console.warn(`Vatio · el agente en vivo falló y se pasa a modo sin conexión ${LIVE_RETRY_MS / 1000} s: ${error instanceof Error ? error.message.slice(0, 300) : 'error desconocido'}`)
             degradedUntil = Date.now() + LIVE_RETRY_MS
             if (hasText) throw error
           }
@@ -136,6 +165,7 @@ export function createApp(options: AppOptions = {}) {
     })
   })
 
+  registerVoice(app, { service: voice, budget: voiceBudget })   // voz (Sol): quitar esta línea la desactiva
   registerBi(app, loadDataset, { spend })   // módulo BI (/bi): quitar esta línea lo desactiva; comparte el tope de gasto
 
   app.onError((_error, c) => c.json({ error: 'No pudimos completar la consulta con los datos de la tienda.' }, 503))

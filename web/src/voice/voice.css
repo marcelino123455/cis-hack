@@ -1,0 +1,310 @@
+/* Estilos y animaciones del modo conversación por voz (Mascot + VoiceStage).
+ * Usan los tokens de index.css y el lenguaje visual de hud.css. */
+
+@keyframes vatio-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -4.5px, 0); }
+}
+
+@keyframes vatio-shadow-breathe {
+  0%, 100% { transform: scaleX(1); opacity: 0.72; }
+  50% { transform: scaleX(0.87); opacity: 0.46; }
+}
+
+@keyframes vatio-micro-idle {
+  0%, 100% { transform: rotate(0deg); }
+  28% { transform: rotate(-2.2deg); }
+  62% { transform: rotate(1.8deg); }
+  84% { transform: rotate(-0.8deg); }
+}
+
+@keyframes vatio-micro-think {
+  0%, 100% { transform: rotate(2.5deg) translateY(0); }
+  50% { transform: rotate(-1.5deg) translateY(-1.5px); }
+}
+
+@keyframes vatio-bolt-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(3.2deg); }
+}
+
+@keyframes vatio-bolt-listen {
+  0%, 100% { transform: rotate(2deg) translateY(-2px) scale(1.06); }
+  50% { transform: rotate(-2.5deg) translateY(-3px) scale(1.09); }
+}
+
+@keyframes vatio-bolt-flicker {
+  0%, 100% { opacity: 1; transform: rotate(-2deg) scale(1); filter: brightness(1); }
+  45% { opacity: 0.76; transform: rotate(2.5deg) scale(1.04); filter: brightness(1.26); }
+  75% { opacity: 0.96; transform: rotate(-1deg) scale(1.01); filter: brightness(0.95); }
+}
+
+@keyframes vatio-think-spin {
+  0% { transform: rotate(0deg) scale(0.98); opacity: 0.48; }
+  50% { transform: rotate(180deg) scale(1.03); opacity: 0.74; }
+  100% { transform: rotate(360deg) scale(0.98); opacity: 0.48; }
+}
+
+@keyframes vatio-invite-ring {
+  0% { transform: scale(0.95); opacity: 0.55; }
+  65% { transform: scale(1.13); opacity: 0; }
+  100% { transform: scale(1.13); opacity: 0; }
+}
+
+@keyframes vatio-mic-invite {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgb(200 243 60 / 0.42) inset, 0 0 0 0 rgb(200 243 60 / 0.38);
+  }
+  55% {
+    box-shadow: 0 0 0 1px rgb(200 243 60 / 0.62) inset, 0 0 0 7px rgb(200 243 60 / 0);
+  }
+}
+
+@keyframes vatio-orbit-dot {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.84); opacity: 0.36; }
+  50% { transform: translate3d(0, -4.5px, 0) scale(1.18); opacity: 1; }
+}
+
+@keyframes vatio-cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes vatio-think-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+/* ───────── Mascota ───────── */
+.vatio-mascot-svg {
+  display: block;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.vatio-mascot-float {
+  will-change: transform;
+  transform-origin: 64px 74px;
+}
+
+.vatio-mascot-float[data-phase='idle'] {
+  animation: vatio-float 3.6s ease-in-out infinite;
+}
+
+.vatio-mascot-float[data-phase='listening'] {
+  animation: vatio-float 2.3s ease-in-out infinite;
+}
+
+.vatio-mascot-float[data-phase='thinking'] {
+  animation: vatio-float 2.8s ease-in-out infinite;
+}
+
+.vatio-mascot-micro {
+  transform-origin: 64px 96px;
+}
+
+.vatio-mascot-micro[data-phase='idle'] {
+  animation: vatio-micro-idle 6.4s ease-in-out infinite;
+}
+
+.vatio-mascot-micro[data-phase='thinking'] {
+  animation: vatio-micro-think 3.2s ease-in-out infinite;
+}
+
+.vatio-mascot-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.vatio-mascot-shadow[data-phase='idle'],
+.vatio-mascot-shadow[data-phase='listening'],
+.vatio-mascot-shadow[data-phase='thinking'] {
+  animation: vatio-shadow-breathe 3.6s ease-in-out infinite;
+}
+
+.vatio-mascot-tilt {
+  transform-origin: 64px 74px;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vatio-mascot-tilt[data-mood='curious'] {
+  transform: rotate(-5deg);
+}
+
+.vatio-mascot-tilt[data-mood='happy'] {
+  transform: translateY(-2px) scale(1.025);
+}
+
+.vatio-mascot-tilt[data-mood='concerned'] {
+  transform: rotate(-1.5deg) translateY(0.5px);
+}
+
+.vatio-mascot-bolt {
+  transform-origin: 64px 31px;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.vatio-mascot-bolt[data-phase='idle'],
+.vatio-mascot-bolt[data-phase='speaking'] {
+  animation: vatio-bolt-sway 3.1s ease-in-out infinite;
+}
+
+.vatio-mascot-bolt[data-phase='listening'] {
+  animation: vatio-bolt-listen 1.9s ease-in-out infinite;
+}
+
+.vatio-mascot-bolt[data-phase='thinking'] {
+  animation: vatio-bolt-flicker 1.45s ease-in-out infinite;
+}
+
+.vatio-mascot-think-ring {
+  transform-origin: 64px 74px;
+  animation: vatio-think-spin 6.5s linear infinite;
+}
+
+.vatio-mascot-invite-ring {
+  transform-origin: 64px 74px;
+  animation: vatio-invite-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.vatio-mascot-eyes {
+  transform-origin: 64px 73px;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vatio-mascot-eyes[data-phase='thinking'] {
+  transform: translate(5px, -4.5px);
+}
+
+.vatio-mascot-eyes[data-phase='listening'] {
+  transform: scale(1.05);
+}
+
+.vatio-mascot-eye-lid {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 72ms ease-in-out;
+}
+
+.vatio-mascot-eye-lid[data-blink='true'] {
+  transform: scaleY(0.08);
+}
+
+.vatio-mascot-orbit-1 { animation: vatio-orbit-dot 1.4s ease-in-out infinite; }
+.vatio-mascot-orbit-2 { animation: vatio-orbit-dot 1.4s ease-in-out 0.28s infinite; }
+.vatio-mascot-orbit-3 { animation: vatio-orbit-dot 1.4s ease-in-out 0.56s infinite; }
+
+/* ───────── Controles y subtítulos del escenario ───────── */
+.vatio-mic-invite {
+  animation: vatio-mic-invite 2.1s ease-out infinite;
+}
+
+.vatio-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--color-volt);
+  animation: vatio-cursor-blink 1s steps(1, end) infinite;
+}
+
+.vatio-think-dots span {
+  display: inline-block;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: var(--color-cool);
+  animation: vatio-think-dot 1.2s ease-in-out infinite;
+}
+.vatio-think-dots span:nth-child(2) { animation-delay: 0.2s; }
+.vatio-think-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+/* Tarjeta de cifras con vidrio más opaco para buena lectura sobre el 3D */
+.vatio-card-surface {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.05) 0, rgb(255 255 255 / 0) 90px),
+    rgb(9 14 22 / 0.9);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.1) inset,
+    0 1px 0 0 rgb(255 255 255 / 0.13) inset,
+    0 28px 60px -24px rgb(0 0 0 / 0.88);
+}
+
+.vatio-card-surface[data-save='true'] {
+  background:
+    radial-gradient(110% 100% at 0% 0%, rgb(200 243 60 / 0.1), rgb(200 243 60 / 0) 60%),
+    rgb(9 14 22 / 0.91);
+  box-shadow:
+    0 0 0 1px rgb(200 243 60 / 0.22) inset,
+    0 1px 0 0 rgb(255 255 255 / 0.13) inset,
+    0 28px 60px -24px rgb(0 0 0 / 0.88);
+}
+
+/* Burbuja de subtítulos con opacidad sólida para leer bien sobre el 3D */
+.vatio-bubble-surface {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.045) 0, rgb(255 255 255 / 0) 80px),
+    rgb(8 12 19 / 0.89);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.1) inset,
+    0 1px 0 0 rgb(255 255 255 / 0.12) inset,
+    0 24px 52px -22px rgb(0 0 0 / 0.88);
+  transition: box-shadow 240ms ease;
+}
+
+.vatio-bubble-surface[data-phase='listening'] {
+  box-shadow:
+    0 0 0 1px rgb(200 243 60 / 0.36) inset,
+    0 1px 0 0 rgb(200 243 60 / 0.18) inset,
+    0 24px 52px -22px rgb(0 0 0 / 0.88);
+}
+
+.vatio-bubble-surface[data-phase='thinking'] {
+  box-shadow:
+    0 0 0 1px rgb(76 201 240 / 0.3) inset,
+    0 1px 0 0 rgb(76 201 240 / 0.15) inset,
+    0 24px 52px -22px rgb(0 0 0 / 0.88);
+}
+
+.vatio-bubble-surface[data-phase='speaking'] {
+  box-shadow:
+    0 0 0 1px rgb(229 255 96 / 0.24) inset,
+    0 1px 0 0 rgb(255 255 255 / 0.13) inset,
+    0 24px 52px -22px rgb(0 0 0 / 0.88);
+}
+
+/* Respeto estricto a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .vatio-mascot-float,
+  .vatio-mascot-micro,
+  .vatio-mascot-shadow,
+  .vatio-mascot-bolt,
+  .vatio-mascot-think-ring,
+  .vatio-mascot-invite-ring,
+  .vatio-mic-invite,
+  .vatio-mascot-orbit-1,
+  .vatio-mascot-orbit-2,
+  .vatio-mascot-orbit-3,
+  .vatio-cursor,
+  .vatio-think-dots span {
+    animation: none !important;
+  }
+
+  .vatio-mascot-tilt,
+  .vatio-mascot-bolt,
+  .vatio-mascot-eyes,
+  .vatio-mascot-eye-lid,
+  .vatio-bubble-surface {
+    transition: opacity 150ms ease !important;
+  }
+}

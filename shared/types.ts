@@ -239,6 +239,22 @@ export type UiAction =
   | { type: 'open_finding'; findingId: string }
   | { type: 'set_hour'; hour: number }
   | { type: 'set_view'; view: 'building' | 'unifilar' }
+  /** Vuela a una zona del edificio (sin seleccionar un equipo): 'building' | 'roof' | 'yard' | 'tech-room' | 'floor-1'… */
+  | { type: 'zone'; zone: string }
+  /** Vuelve a la vista general: deselecciona, quita resaltados y la tarjeta, y aleja la cámara. */
+  | { type: 'overview' }
+  /** Pone o pausa el reloj de la maqueta (opcionalmente desde una hora). */
+  | { type: 'play'; playing: boolean; fromHour?: number }
+  /** Muestra una tarjeta con 1–3 cifras clave mientras Vatio habla. */
+  | { type: 'card'; card: VoiceCard }
+  | { type: 'clear_card' }
+
+/** Tarjeta de cifras clave que acompaña a lo que dice Vatio (valores ya formateados: «S/ 18 450», «5 kW»). */
+export interface VoiceCard {
+  title: string
+  items: { label: string; value: string; tone?: 'save' | 'warn' | 'info' }[]
+  note?: string
+}
 
 export type ChatEvent =
   | { type: 'text'; delta: string }
@@ -252,7 +268,11 @@ export type ChatEvent =
 export interface ChatRequest {
   messages: { role: 'user' | 'assistant'; content: string }[]
   /** Contexto de la UI (qué está viendo la persona). */
-  context?: { selectedId?: string | null; activeFindingId?: string | null; hour?: number }
+  context?: { selectedId?: string | null; activeFindingId?: string | null; hour?: number; view?: 'building' | 'unifilar' }
+  /** Modo conversación por voz: el agente habla en frases cortas, sin formato, y acompaña con acciones en pantalla. */
+  voice?: boolean
+  /** Cómo llamar a la persona (opcional, solo en modo voz; lo escribe ella misma). */
+  userName?: string
 }
 
 /** Endpoints servidos por server/:
@@ -260,4 +280,5 @@ export interface ChatRequest {
  *  GET  /api/health                      → { ok, llm: 'anthropic' | 'offline', dataset: 'processed' | 'sample' }
  *  POST /api/simulate  (SimRequest)      → SimResult
  *  POST /api/chat      (ChatRequest)     → text/event-stream de ChatEvent (data: <json>\n\n)
+ *  Voz (Sol): ver shared/voice.ts → GET /api/voice/status · POST /api/voice/speak · POST /api/voice/transcription-session
  */

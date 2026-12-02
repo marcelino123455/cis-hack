@@ -15,6 +15,9 @@ import { ErrorState } from './hud/States'
 import { showFinding } from './hud/Findings'
 import { useHud, welcomeSeen } from './hud/layout'
 import { DemoTour } from './demo'
+import { VoiceStage } from '../voice/VoiceStage'
+import { useVoice } from '../voice/voiceStore'
+import { initVoice, startVoice, stopVoice } from '../voice/engine'
 
 /* ───────── Querystrings de depuración (se leen una sola vez al montar) ─────────
  *  ?select=chiller-1  ?finding=<id>  ?chat=1  ?view=unifilar  ?hour=19  ?tab=hallazgos  ?welcome=0|1  ?playing=1
@@ -128,6 +131,13 @@ function useHotkeys() {
           e.preventDefault()
           ui.setChatOpen(true)
           return
+        case 'v':
+        case 'V':
+          if (typing) return
+          e.preventDefault()
+          if (useVoice.getState().active) stopVoice()
+          else void startVoice()
+          return
       }
     }
     // En un botón con foco, la barra espaciadora "hace clic" al soltar: lo evitamos para que solo sea play/pausa.
@@ -145,14 +155,16 @@ function useAutoCollapse() {
   const selectedId = useUI((s) => s.selectedId)
   const chatOpen = useUI((s) => s.chatOpen)
   const view = useUI((s) => s.view)
+  const voiceActive = useVoice((s) => s.active)
   const auto = useRef(false)
   useEffect(() => {
     // El diagrama unifilar es ancho: ahí el resumen estorba, así que se pliega solo (y vuelve al salir).
-    const need = view === 'unifilar' || (window.innerWidth < 1360 && (chatOpen || !!selectedId))
+    // En modo conversación también se pliega para que la pantalla quede limpia y el escenario de Vatio (centrado abajo) respire.
+    const need = view === 'unifilar' || voiceActive || (window.innerWidth < 1360 && (chatOpen || !!selectedId))
     const hud = useHud.getState()
     if (need && hud.leftOpen) { hud.setLeftOpen(false); auto.current = true }
     else if (!need && auto.current) { hud.setLeftOpen(true); auto.current = false }
-  }, [selectedId, chatOpen, view])
+  }, [selectedId, chatOpen, view, voiceActive])
 }
 
 /** Abrir un hallazgo (también desde el chat) lleva el panel a la pestaña Hallazgos. */
@@ -168,6 +180,7 @@ function useTabSync() {
 }
 
 export function Hud() {
+  useEffect(() => { void initVoice() }, [])
   useDebugParams()
   useClock()
   useHotkeys()
@@ -184,6 +197,7 @@ export function Hud() {
         <EquipmentPanel />
         <Dock />
         <ChatDrawer />
+        <VoiceStage />
         <Welcome />
         <ErrorState />
         <DemoTour />

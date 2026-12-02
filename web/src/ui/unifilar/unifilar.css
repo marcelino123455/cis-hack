@@ -1,0 +1,75 @@
+/* Estilos encapsulados para la vista de diagrama unifilar de Vatio */
+
+.unifilar-stage {
+  position: absolute;
+  top: 84px;
+  bottom: 124px;
+}
+
+@keyframes vatio-edge-flow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes vatio-node-pulse {
+  0%,
+  100% {
+    opacity: 0.95;
+    stroke-width: 2.2;
+  }
+  50% {
+    opacity: 0.35;
+    stroke-width: 4.5;
+  }
+}
+
+@keyframes vatio-shimmer {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.unifilar-flow-line {
+  stroke-dasharray: 9 9;
+  animation-name: vatio-edge-flow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.unifilar-pulse-ring {
+  animation: vatio-node-pulse 1.8s ease-in-out infinite;
+}
+
+.unifilar-skeleton-pulse {
+  animation: vatio-shimmer 1.6s ease-in-out infinite;
+}
+
+.unifilar-node-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.unifilar-node-group:focus-visible .unifilar-focus-ring {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unifilar-flow-line {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .unifilar-pulse-ring {
+    animation: none;
+  }
+  .unifilar-skeleton-pulse {
+    animation: none;
+  }
+}

@@ -1,0 +1,193 @@
+import { useEffect, useRef } from 'react'
+import { MotionConfig } from 'framer-motion'
+import './hud.css'
+import { useUI } from '../store'
+import { useDataset } from '../data/useDataset'
+import { ChatDrawer } from './chat/ChatDrawer'
+import { UnifilarView } from './unifilar/Unifilar'
+import { TopBar } from './hud/TopBar'
+import { LeftPanel } from './hud/LeftPanel'
+import { EquipmentPanel, closeEquipment, selectEquipment } from './hud/EquipmentPanel'
+import { Dock, BASE_SPEED } from './hud/Dock'
+import { Legend } from './hud/Legend'
+import { Welcome } from './hud/Welcome'
+import { ErrorState } from './hud/States'
+import { showFinding } from './hud/Findings'
+import { useHud, welcomeSeen } from './hud/layout'
+import { DemoTour } from './demo'
+
+/* ───────── Querystrings de depuración (se leen una sola vez al montar) ─────────
+ *  ?select=chiller-1  ?finding=<id>  ?chat=1  ?view=unifilar  ?hour=19  ?tab=hallazgos  ?welcome=0|1  ?playing=1
+ *  extras: ?metric=cost  ?day=weekend  ?speed=2  ?left=0  ?hudstate=loading|error */
+function useDebugParams() {
+  const status = useDataset((s) => s.status)
+  const applied = useRef(false)
+  const decided = useRef(false)
+
+  useEffect(() => {
+    if (applied.current) return
+    applied.current = true
+    const q = new URLSearchParams(window.location.search)
+    const ui = useUI.getState()
+    const hud = useHud.getState()
+    const hour = Number(q.get('hour'))
+    if (q.has('hour') && Number.isFinite(hour)) ui.setHour(hour)
+    if (q.get('view') === 'unifilar' || q.get('view') === 'building') ui.setView(q.get('view') as 'building' | 'unifilar')
+    if (q.get('metric') === 'cost' || q.get('metric') === 'power') ui.setMetric(q.get('metric') as 'cost' | 'power')
+    if (q.get('day') === 'weekend' || q.get('day') === 'weekday') ui.setDayType(q.get('day') as 'weekday' | 'weekend')
+    const speed = Number(q.get('speed'))
+    if (q.has('speed') && speed > 0) ui.setSpeed(speed * BASE_SPEED)
+    if (q.get('playing') === '1') ui.setPlaying(true)
+    if (q.get('chat') === '1') ui.setChatOpen(true)
+    if (q.get('left') === '0') hud.setLeftOpen(false)
+    const tab = q.get('tab')
+    if (tab === 'hallazgos' || tab === 'findings') { hud.setTab('findings'); ui.setPanel('findings') }
+    if (tab === 'resumen' || tab === 'overview') hud.setTab('overview')
+    const forced = q.get('hudstate')
+    if (forced === 'loading' || forced === 'error') hud.setForced(forced)
+    const sel = q.get('select')
+    if (sel) selectEquipment(sel)
+    const fid = q.get('finding')
+    if (fid) { hud.setTab('findings'); ui.openFinding(fid) }
+  }, [])
+
+  // Cuando los datos están listos: bienvenida y resaltado del hallazgo pedido por la URL.
+  useEffect(() => {
+    if (status !== 'ready' || decided.current) return
+    decided.current = true
+    const q = new URLSearchParams(window.location.search)
+    const w = q.get('welcome')
+    useHud.getState().setWelcome(w === '1' ? true : w === '0' ? false : !welcomeSeen())
+    const fid = q.get('finding')
+    const f = fid ? useDataset.getState().findings.find((x) => x.id === fid) : undefined
+    if (f) showFinding(f)
+  }, [status])
+}
+
+/* ───────── Reloj: un único bucle rAF que avanza la hora ───────── */
+function useClock() {
+  const playing = useUI((s) => s.playing)
+  useEffect(() => {
+    if (!playing) return
+    let raf = 0
+    let last = performance.now()
+    const tick = (t: number) => {
+      const dt = Math.min(0.25, (t - last) / 1000)
+      last = t
+      const { hour, speed, setHour } = useUI.getState()
+      setHour(hour + dt * speed)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing])
+}
+
+/* ───────── Atajos: Espacio, ←/→, Esc, 1/2, / ───────── */
+function useHotkeys() {
+  useEffect(() => {
+    const typingIn = (t: EventTarget | null) => {
+      const el = t as HTMLElement | null
+      if (!el) return false
+      if (el.isContentEditable) return true
+      if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true
+      return el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'range'
+    }
+    const onDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (useHud.getState().welcome) return
+      const ui = useUI.getState()
+      const typing = typingIn(e.target)
+      const onRange = (e.target as HTMLElement | null)?.tagName === 'INPUT'
+      switch (e.key) {
+        case 'Escape': {
+          if (typing) return
+          if (ui.selectedId) closeEquipment()
+          else if (ui.activeFindingId) { ui.openFinding(null); ui.clearHighlight() }
+          else if (ui.highlightIds.length) ui.clearHighlight()
+          return
+        }
+        case ' ':
+          if (typing) return
+          e.preventDefault()
+          ui.setPlaying(!ui.playing)
+          return
+        case 'ArrowLeft':
+        case 'ArrowRight':
+          if (typing || onRange) return
+          e.preventDefault()
+          ui.setHour(Math.round(ui.hour) + (e.key === 'ArrowRight' ? 1 : -1))
+          return
+        case '1':
+        case '2':
+          if (typing) return
+          ui.setView(e.key === '1' ? 'building' : 'unifilar')
+          return
+        case '/':
+          if (typing) return
+          e.preventDefault()
+          ui.setChatOpen(true)
+          return
+      }
+    }
+    // En un botón con foco, la barra espaciadora "hace clic" al soltar: lo evitamos para que solo sea play/pausa.
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key === ' ' && !typingIn(e.target) && !useHud.getState().welcome) e.preventDefault()
+    }
+    window.addEventListener('keydown', onDown)
+    window.addEventListener('keyup', onUp)
+    return () => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp) }
+  }, [])
+}
+
+/** En pantallas angostas, el panel izquierdo se pliega solo cuando se abre el panel de equipo o el chat (y vuelve al cerrarlos). */
+function useAutoCollapse() {
+  const selectedId = useUI((s) => s.selectedId)
+  const chatOpen = useUI((s) => s.chatOpen)
+  const view = useUI((s) => s.view)
+  const auto = useRef(false)
+  useEffect(() => {
+    // El diagrama unifilar es ancho: ahí el resumen estorba, así que se pliega solo (y vuelve al salir).
+    const need = view === 'unifilar' || (window.innerWidth < 1360 && (chatOpen || !!selectedId))
+    const hud = useHud.getState()
+    if (need && hud.leftOpen) { hud.setLeftOpen(false); auto.current = true }
+    else if (!need && auto.current) { hud.setLeftOpen(true); auto.current = false }
+  }, [selectedId, chatOpen, view])
+}
+
+/** Abrir un hallazgo (también desde el chat) lleva el panel a la pestaña Hallazgos. */
+function useTabSync() {
+  const activeId = useUI((s) => s.activeFindingId)
+  const panel = useUI((s) => s.panel)
+  useEffect(() => {
+    if (activeId) { useHud.getState().setTab('findings'); useHud.getState().setLeftOpen(true) }
+  }, [activeId])
+  useEffect(() => {
+    if (panel === 'findings') useHud.getState().setTab('findings')
+  }, [panel])
+}
+
+export function Hud() {
+  useDebugParams()
+  useClock()
+  useHotkeys()
+  useTabSync()
+  useAutoCollapse()
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="hud-root pointer-events-none absolute inset-0 z-10 overflow-hidden font-sans text-ink">
+        <UnifilarView />
+        <TopBar />
+        <Legend />
+        <LeftPanel />
+        <EquipmentPanel />
+        <Dock />
+        <ChatDrawer />
+        <Welcome />
+        <ErrorState />
+        <DemoTour />
+      </div>
+    </MotionConfig>
+  )
+}

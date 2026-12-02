@@ -1,0 +1,47 @@
+Tracks · HACK[CIS] UNI 2026
+
+[HACK[CIS]UNI 2026](/)
+[Iniciar sesión](/mi-inscripcion)Menú ≡
+
+Tracks
+
+# Elige tu
+batalla
+Tres sponsors, tres retos reales: Energía con Zeia (S/ 500 al equipo ganador), Educación con Manantial (S/ 500) y Fintech con Millennium, el track dorado: S/ 1 000 y una carta oferta para cada integrante del equipo ganador.
+
+Track revelado
+
+### Energía
+IA & Energía
+Zeia es una empresa peruana de monitoreo energético en tiempo real: sensores IoT y software que muestran dónde se va cada sol de energía. El equipo ganador se lleva S/ 500.
+[Click aquí para conocer más ](/tracks/energia)Powered by![Zeia](/logos/zeia-blanco.png)
+
+Track revelado
+
+### Educación
+IA & Educación
+Manantial es una consultora peruana de tecnología, especialista en migración cloud, DevOps y ciberseguridad, partner de AWS, Google Cloud, Oracle y Anthropic (Claude). El equipo ganador se lleva S/ 500.
+[Click aquí para conocer más ](/tracks/cloud)Powered by![Manantial](/logos/manantial-color.png)
+
+★ Track dorado
+
+### Fintech
+IA & Fintech
+Millennium es un grupo peruano de finanzas con foco en la inclusión financiera impulsada por IA, con las marcas Lima Bikes y Lizzo. El equipo ganador se lleva S/ 1 000 y cada integrante, una carta oferta para trabajar en Millennium.
+[Click aquí para conocer más ](/tracks/fintech)Powered by![Millennium](/logos/millennium-blanco.png)
+
+## Cómo funcionan
+
+- Cada sponsor presenta su reto el viernes 27 de noviembre a las 8:30 p. m.
+- El líder del equipo elige el track cuando terminen los tres pitches, desde la página de cada track: se une y, automáticamente, todo su equipo se une con él.
+- Todos los equipos construyen con su agente de IA: 112 horas, del sábado 28 de noviembre a las 00:00 al miércoles 2 de diciembre a las 4:00 p. m.
+- Fintech acepta hasta la mitad de los equipos habilitados (máximo 40), para los primeros que lo elijan. Energía y Educación no tienen tope. El sábado 5, en la Gran Final, se anuncian los 15 finalistas que hacen pitch, 5 por track; los de Fintech los elige Millennium.
+- Un ganador por track, que se anuncia en la Gran Final del sábado 5 de diciembre.
+- La autoría es de tu equipo. Las soluciones quedan como repositorio open source con licencia MIT, a total disposición del sponsor del track para pilotearlas. [Lee las bases](/bases).
+[Iniciar sesión ](/mi-inscripcion)[ Volver al inicio](/)
+
+Organizado por IEEE CIS UNI y DSC UNI.
+[LinkedIn ↗](https://www.linkedin.com/company/ieee-cis-uni/)[Instagram ↗](https://www.instagram.com/ieeecisuni)
+
+![IEEE Student Branch UNI e IEEE Computational Intelligence Society](/logos/ieee-cis-uni.webp)![Developer Student Club UNI](/logos/dsc-uni.webp)
+HACK[CIS]

@@ -1,0 +1,234 @@
+import type { Tool } from '@anthropic-ai/sdk/resources/messages/messages'
+import { z } from 'zod'
+import type { ChatEvent, UiAction } from '../../../shared/types.js'
+import type { Dataset } from '../dataset.js'
+import { HOUR_MS, clock, limaStart, sum } from '../series.js'
+import { actionLabels, simulate, simRequestSchema } from '../simulate.js'
+
+export type Emit = (event: ChatEvent) => void | Promise<void>
+type ToolContext = { data: Dataset; ui: (action: UiAction) => Promise<void> }
+
+function tool<S extends z.ZodType, R>(
+  schema: S,
+  description: string,
+  label: (data: Dataset, input: unknown) => string,
+  execute: (ctx: ToolContext, args: z.output<S>) => R,
+) {
+  return { schema, description, label, execute: (ctx: ToolContext, input: unknown) => {
+    const parsed = schema.safeParse(input)
+    if (!parsed.success) throw new Error('Revisa los parámetros de la herramienta.')
+    return execute(ctx, parsed.data)
+  } }
+}
+
+const noArgs = z.strictObject({})
+const equipmentId = z.string().min(1).describe('ID del equipo en el catálogo.')
+const oneEquipment = z.strictObject({ equipmentId })
+const equipmentIds = z.array(equipmentId).min(1).max(8)
+const dayType = z.enum(['weekday', 'weekend']).describe('Día laborable o fin de semana.')
+const hour = z.number().min(0).max(24)
+const findingId = z.string().min(1).describe('ID del hallazgo.')
+const value = (input: unknown, key: string) => z.record(z.string(), z.unknown()).safeParse(input).data?.[key]
+
+function lookup(data: Dataset, id: string) {
+  const entry = data.catalog.equipment.find((item) => item.id === id)
+  if (!entry) throw new Error('No encontré ese equipo en el catálogo.')
+  return entry
+}
+
+function labelEquipment(prefix: string) {
+  return (data: Dataset, input: unknown) => {
+    const id = value(input, 'equipmentId')
+    const name = data.catalog.equipment.find((item) => item.id === id)?.name ?? 'equipo solicitado'
+    const article = /^(Iluminación|Ventilación|Celda|Unidad|Transferencia|Fuerza|Red)\b/u.test(name) ? 'la '
+      : name.startsWith('Bombas') ? 'las ' : 'el '
+    const subject = article + name
+    return / (?:a|de)$/.test(prefix) && article === 'el '
+      ? `${prefix}l ${name}` : `${prefix} ${subject}`
+  }
+}
+
+function equipmentStats(data: Dataset, id: string) {
+  const { csvPoint: _csvPoint, rawUnit: _rawUnit, ...equipment } = lookup(data, id)
+  const record = data.monthly.points[id]
+  const kwh = record ? sum(record.kwh) : null
+  const total = data.summary.energy.totalMeasuredKwh
+  return {
+    ...equipment,
+    periodKwh: kwh,
+    pctOfMeasured: kwh !== null && total > 0 ? kwh / total * 100 : null,
+    estimatedVariableCostPEN: kwh === null ? null : kwh * data.summary.money.marginalPricePerKwhPEN,
+    profile: data.profiles[id] ?? null,
+    children: data.catalog.equipment.filter((item) => item.parentId === id).map(({ id, name }) => ({ id, name })),
+  }
+}
+
+function finding(data: Dataset, id: string) {
+  const found = data.findings.find((entry) => entry.id === id)
+  if (!found) throw new Error('No encontré ese hallazgo.')
+  return found
+}
+
+export const definitions = {
+  get_installation: tool(noArgs,
+    'Describe el unifilar: transformadores, tableros, conexiones y capacidades nominales. La ubicación en la maqueta es referencial.',
+    () => 'Revisando cómo se conecta la tienda',
+    ({ data }) => ({
+      site: data.catalog.site,
+      equipment: data.catalog.equipment.map(({ csvPoint: _csvPoint, rawUnit: _rawUnit, ...entry }) => entry),
+      topology: data.topology,
+    })),
+  get_summary: tool(noArgs,
+    'Devuelve el gasto de la sede, el consumo por grupo, el horario estimado, la demanda, los ahorros en rango y la cobertura frente al recibo.',
+    () => 'Revisando el gasto y el consumo de la tienda',
+    ({ data }) => data.summary),
+  get_equipment: tool(oneEquipment,
+    'Consulta el consumo del periodo, porcentaje de la energía medida, costo variable estimado, perfil típico y equipos conectados al punto. Los tableros incluyen sus circuitos.',
+    labelEquipment('Revisando el consumo de'),
+    ({ data }, { equipmentId }) => equipmentStats(data, equipmentId)),
+  get_profile: tool(z.strictObject({ equipmentId, dayType }),
+    'Lee los 24 valores horarios de potencia (kW) para un día típico laborable o de fin de semana. Devuelve null si el equipo carece de perfil.',
+    labelEquipment('Consultando el perfil horario de'),
+    ({ data }, { equipmentId, dayType }) => ({
+      equipment: lookup(data, equipmentId).name, dayType, kw: data.profiles[equipmentId]?.[dayType] ?? null,
+    })),
+  compare_equipment: tool(z.strictObject({ equipmentIds: equipmentIds.min(2) }),
+    'Compara dos o más equipos por consumo del periodo y costo variable estimado. Evita sumar tableros y sus hijos.',
+    () => 'Comparando el consumo de los equipos',
+    ({ data }, { equipmentIds }) => equipmentIds.map((id) => equipmentStats(data, id))),
+  get_bill: tool(z.strictObject({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
+    .describe('Mes AAAA-MM. Omite el campo para ver todos los recibos.') }),
+    'Consulta los recibos, sus cargos, demanda, exceso de energía reactiva y observaciones. Incluye sus monedas.',
+    (_data, input) => value(input, 'month') ? 'Revisando el recibo del mes' : 'Revisando los recibos de luz',
+    ({ data }, { month }) => {
+      const bills = data.bills.filter((bill) => !month || bill.month === month)
+      if (!bills.length) throw new Error('No hay recibos para ese periodo.')
+      return bills.map(({ file: _file, ...bill }) => bill)
+    }),
+  list_findings: tool(z.strictObject({ limit: z.number().int().min(1).max(20).optional() }),
+    'Enumera los hallazgos por prioridad con su rango de ahorro, esfuerzo y nivel de confianza.',
+    () => 'Ordenando las oportunidades de ahorro',
+    ({ data }, { limit }) => [...data.findings].sort((a, b) => a.rank - b.rank).slice(0, limit)
+      .map(({ id, rank, title, category, equipmentIds, savings, effort, confidence }) =>
+        ({ id, rank, title, category, equipmentIds, savings, effort, confidence }))),
+  get_finding: tool(z.strictObject({ findingId }),
+    'Lee el detalle de un hallazgo: explicación, evidencias, acciones, supuestos y cálculo.',
+    () => 'Revisando el detalle del hallazgo',
+    ({ data }, { findingId }) => finding(data, findingId)),
+  simulate_saving: tool(simRequestSchema,
+    'Calcula el ahorro anual sin IGV de un escenario. Usa hours con chiller_late_start, chiller_early_stop y lights_off_hours; percent de 0 a 100 con night_baseload_cut; kw con peak_shave; {} con power_factor_fix. El resultado es una estimación condicional, no un ahorro garantizado.',
+    (_data, input) => {
+      const result = simRequestSchema.safeParse(input)
+      return result.success ? `Simulando qué pasa al ${actionLabels[result.data.action]}` : 'Revisando el escenario de ahorro'
+    },
+    ({ data }, request) => simulate(data, request)),
+  query_period: tool(z.strictObject({
+    equipmentId,
+    startDate: z.iso.date().describe('Primera fecha AAAA-MM-DD, incluida, en Lima.'),
+    endDate: z.iso.date().describe('Última fecha AAAA-MM-DD, incluida, en Lima.'),
+    fromHour: hour.optional().describe('Hora inicial diaria, incluida. Usa 0 al omitirla.'),
+    toHour: hour.optional().describe('Hora final diaria, excluida. Usa 24 al omitirla.'),
+  }),
+    'Suma la energía observada y devuelve potencia media y máximo horario para un equipo en un rango de fechas y horas de Lima. Indica cobertura de lecturas. Para tramos que cruzan medianoche, consulta ambos lados por separado.',
+    labelEquipment('Buscando las lecturas del periodo de'),
+    ({ data }, { equipmentId, startDate, endDate, fromHour = 0, toHour = 24 }) => {
+      lookup(data, equipmentId)
+      if (startDate > endDate || fromHour >= toHour) throw new Error('El inicio debe ir antes del fin.')
+      const series = data.hourly.kw[equipmentId]
+      const start = limaStart(data.hourly)
+      const lower = Date.parse(startDate)
+      const upper = Date.parse(endDate) + 24 * HOUR_MS
+      let availableHours = 0
+      let hoursInDataset = 0
+      let kwh = 0
+      let peakKw: number | null = null
+      for (let index = 0; index < data.hourly.hours; index++) {
+        const time = start + index * HOUR_MS
+        if (time < lower || time >= upper) continue
+        const hour = new Date(time).getUTCHours()
+        const fraction = Math.max(0, Math.min(hour + 1, toHour) - Math.max(hour, fromHour))
+        if (fraction === 0) continue
+        hoursInDataset += fraction
+        const kw = series?.[index]
+        if (kw == null) continue
+        availableHours += fraction
+        kwh += kw * fraction
+        peakKw = peakKw === null ? kw : Math.max(peakKw, kw)
+      }
+      const requestedHours = (upper - lower) / (24 * HOUR_MS) * (toHour - fromHour)
+      return { kwh: availableHours ? kwh : null, avgKw: availableHours ? kwh / availableHours : null, peakKw, availableHours, hoursInDataset, requestedHours }
+    }),
+  focus_equipment: tool(oneEquipment,
+    'Mueve la cámara y selecciona el equipo indicado.',
+    labelEquipment('Acercando la cámara a'),
+    async ({ data, ui }, { equipmentId }) => {
+      lookup(data, equipmentId)
+      await ui({ type: 'focus', equipmentId })
+    }),
+  highlight_equipment: tool(z.strictObject({
+    equipmentIds, label: z.string().max(100).optional().describe('Etiqueta breve de lo resaltado en la maqueta.'),
+  }),
+    'Resalta en la maqueta hasta ocho equipos por ID.',
+    () => 'Resaltando los equipos en la maqueta',
+    async ({ data, ui }, args) => {
+      args.equipmentIds.forEach((id) => lookup(data, id))
+      await ui({ type: 'highlight', ...args })
+    }),
+  open_finding: tool(z.strictObject({ findingId }),
+    'Abre un hallazgo en el panel de la interfaz.',
+    () => 'Abriendo el hallazgo en el panel',
+    async ({ data, ui }, { findingId }) => {
+      finding(data, findingId)
+      await ui({ type: 'open_finding', findingId })
+    }),
+  set_hour: tool(z.strictObject({ hour: hour.lt(24).describe('Hora de Lima, de 0 a menos de 24. Usa 7.5 para las 07:30.') }),
+    'Ajusta la hora de la maqueta para mostrar el efecto del horario sobre el consumo.',
+    (_data, input) => {
+      const requested = value(input, 'hour')
+      return typeof requested === 'number' && requested >= 0 && requested < 24
+        ? `Moviendo el reloj a las ${clock(requested)}` : 'Ajustando el reloj de la maqueta'
+    },
+    ({ ui }, { hour }) => ui({ type: 'set_hour', hour })),
+}
+
+export type ToolName = keyof typeof definitions
+
+export const anthropicTools: Tool[] = Object.entries(definitions).map(([name, def]) => {
+  const { $schema: _schema, ...inputSchema } = z.toJSONSchema(def.schema)
+  const input_schema: Tool.InputSchema = { ...inputSchema, type: 'object' }
+  return { name, description: def.description, input_schema }
+})
+anthropicTools[anthropicTools.length - 1].cache_control = { type: 'ephemeral' }
+
+export function createToolRunner(data: Dataset, emit: Emit, signal: AbortSignal) {
+  let counter = 0
+  async function invoke(name: string, input: unknown, id = `vatio-${++counter}`) {
+    signal.throwIfAborted()
+    const def = Object.hasOwn(definitions, name) ? definitions[name as ToolName] : undefined
+    await emit({ type: 'tool_start', id, name, label: def?.label(data, input) ?? 'Revisando la consulta' })
+    try {
+      if (!def) throw new Error('La herramienta solicitada no está disponible.')
+      const value = await def.execute({
+        data,
+        ui: async (action) => {
+          signal.throwIfAborted()
+          await emit({ type: 'ui', action })
+        },
+      }, input)
+      signal.throwIfAborted()
+      await emit({ type: 'tool_end', id, ok: true })
+      return { ok: true as const, value: value ?? { aplicado: true } }
+    } catch (error) {
+      signal.throwIfAborted()
+      await emit({ type: 'tool_end', id, ok: false })
+      return { ok: false as const, error: error instanceof Error ? error.message : 'La consulta falló.' }
+    }
+  }
+
+  async function call<K extends ToolName>(name: K, input: z.input<(typeof definitions)[K]['schema']>) {
+    const result = await invoke(name, input)
+    if (!result.ok) throw new Error(result.error)
+    return result.value as Awaited<ReturnType<(typeof definitions)[K]['execute']>>
+  }
+  return { invoke, call }
+}

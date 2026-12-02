@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vatio · Láminas de entrega · HACK[CIS] UNI 2026</title>
+<style>
+  @font-face { font-family: 'Geist'; src: url('fonts/geist-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'GeistMono'; src: url('fonts/geist-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @page { size: 1920px 1080px; margin: 0; }
+  :root {
+    --bg: #05070b; --bg2: #0a0e15; --ink: #eef2f7; --ink2: #aab4c3; --ink3: #6c7889;
+    --line: rgba(255,255,255,.10); --volt: #c8f33c; --save: #3ee08f; --warn: #ffb938; --hot: #ff5d6c; --cool: #4cc9f0;
+    --hvac: #5eb6ff; --light: #ffd166; --emerg: #c084fc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body { font-family: 'Geist', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: 'GeistMono', ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .slide { width: 1920px; height: 1080px; position: relative; overflow: hidden; page-break-after: always; break-after: page;
+    background: radial-gradient(1200px 700px at 85% -10%, rgba(200,243,60,.07), transparent 60%), var(--bg); padding: 72px 96px; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .top { position: absolute; left: 96px; right: 96px; top: 48px; display: flex; justify-content: space-between; align-items: center; color: var(--ink3); font-size: 22px; }
+  .brand { display: flex; align-items: center; gap: 14px; color: var(--ink); font-weight: 650; font-size: 26px; }
+  .bolt { width: 40px; height: 40px; border-radius: 11px; background: linear-gradient(135deg, #d9ff4d, #9ad20f); display: grid; place-items: center; }
+  .bolt svg { width: 22px; height: 22px; }
+  .pg { font-family: 'GeistMono'; }
+  .kicker { font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: var(--volt); font-weight: 600; }
+  h1 { font-size: 112px; line-height: 1.0; letter-spacing: -0.035em; font-weight: 700; }
+  h2 { font-size: 72px; line-height: 1.05; letter-spacing: -0.03em; font-weight: 680; }
+  h3 { font-size: 34px; font-weight: 620; letter-spacing: -0.015em; }
+  p, li { font-size: 30px; line-height: 1.42; color: var(--ink2); }
+  b, strong { color: var(--ink); font-weight: 600; }
+  .v { color: var(--volt); }
+  .glass { background: rgba(14,19,28,.72); border: 1px solid var(--line); border-radius: 26px; box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 30px 80px -30px rgba(0,0,0,.8); }
+  .shot { border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 40px 100px -30px rgba(0,0,0,.9); overflow: hidden; background: #000; }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .foot { position: absolute; left: 96px; right: 96px; bottom: 40px; display: flex; justify-content: space-between; color: var(--ink3); font-size: 20px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; font-size: 22px; border: 1px solid var(--line); color: var(--ink2); }
+  .chip.g { color: var(--save); border-color: rgba(62,224,143,.35); background: rgba(62,224,143,.08); }
+  .chip.w { color: var(--warn); border-color: rgba(255,185,56,.35); background: rgba(255,185,56,.08); }
+  .chip.r { color: var(--hot); border-color: rgba(255,93,108,.35); background: rgba(255,93,108,.08); }
+
+  /* 1 portada */
+  .s1 .copy { position: absolute; left: 96px; top: 250px; width: 860px; }
+  .s1 h1 span { display: block; }
+  .s1 .lead { margin-top: 36px; font-size: 36px; line-height: 1.38; max-width: 780px; }
+  .s1 .tag { margin-top: 56px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .s1 .shot { position: absolute; right: 70px; top: 235px; width: 960px; height: 616px; }
+  .s1 .shot img { object-position: 50% 50%; }
+
+  /* 2 problema */
+  .s2 h2 { margin-top: 26px; max-width: 1400px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 48px; }
+  .card { padding: 36px 40px 40px; min-height: 350px; display: flex; flex-direction: column; }
+  .card .big { font-family: 'GeistMono'; font-size: 76px; letter-spacing: -0.04em; font-weight: 600; line-height: 1; }
+  .card h3 { margin-top: 26px; }
+  .card p { margin-top: 14px; font-size: 27px; }
+  .s2 .note { margin-top: 34px; display: flex; gap: 18px; align-items: center; font-size: 28px; color: var(--ink2); }
+
+  /* 3 solución */
+  .s3 h2 { margin-top: 26px; }
+  .flow { display: grid; grid-template-columns: 1fr 120px 1.15fr 120px 1fr; align-items: center; margin-top: 70px; }
+  .col { display: flex; flex-direction: column; gap: 22px; }
+  .node { padding: 28px 32px; }
+  .node h3 { font-size: 30px; }
+  .node p { font-size: 24px; margin-top: 6px; line-height: 1.35; }
+  .arrow { text-align: center; color: var(--volt); font-size: 64px; }
+  .core { padding: 40px; border-color: rgba(200,243,60,.35); background: linear-gradient(180deg, rgba(200,243,60,.09), rgba(14,19,28,.75)); }
+  .core h3 { font-size: 44px; }
+  .core ul { margin-top: 22px; list-style: none; display: grid; gap: 14px; }
+  .core li { font-size: 26px; padding-left: 34px; position: relative; }
+  .core li::before { content: ''; position: absolute; left: 0; top: 13px; width: 14px; height: 14px; border-radius: 50%; background: var(--volt); box-shadow: 0 0 14px var(--volt); }
+
+  /* 4 producto */
+  .s4 .shot { position: absolute; left: 96px; top: 150px; width: 1290px; height: 780px; }
+  .s4 .side { position: absolute; right: 96px; top: 150px; width: 400px; display: flex; flex-direction: column; gap: 16px; }
+  .s4 .pt { padding: 20px 26px; }
+  .s4 .pt .n { font-family: 'GeistMono'; color: var(--volt); font-size: 22px; }
+  .s4 .pt h3 { font-size: 28px; margin-top: 4px; }
+  .s4 .pt p { font-size: 21px; margin-top: 4px; line-height: 1.32; }
+  .s4 .title { position: absolute; left: 96px; top: 950px; font-size: 40px; font-weight: 650; letter-spacing: -0.02em; }
+  .s4 .title span { color: var(--ink2); font-weight: 400; }
+
+  /* 5 agente */
+  .s5 .shot { position: absolute; right: 80px; top: 130px; width: 940px; height: 820px; }
+  .s5 .shot img { object-position: 100% 30%; }
+  .s5 .copy { position: absolute; left: 96px; top: 150px; width: 800px; }
+  .s5 h2 { font-size: 64px; margin-top: 22px; }
+  .s5 ul { margin-top: 36px; list-style: none; display: grid; gap: 24px; }
+  .s5 li { padding-left: 46px; position: relative; font-size: 28px; }
+  .s5 li::before { content: ''; position: absolute; left: 0; top: 11px; width: 22px; height: 22px; border-radius: 7px; background: var(--volt); }
+  .s5 .stack { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+  /* 6 hallazgos */
+  .s6 h2 { font-size: 56px; margin-top: 16px; }
+  .s6 .shot { position: absolute; left: 96px; top: 335px; width: 620px; height: 640px; }
+  .s6 .shot img { object-position: 0% 50%; }
+  .tbl { position: absolute; left: 770px; right: 96px; top: 335px; }
+  .row { display: grid; grid-template-columns: 48px 1fr 190px 170px; gap: 16px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .row.h { color: var(--ink3); font-size: 21px; letter-spacing: .08em; text-transform: uppercase; padding-top: 0; }
+  .row .t { font-size: 25px; color: var(--ink); line-height: 1.25; }
+  .row .m { font-family: 'GeistMono'; font-size: 30px; color: var(--volt); text-align: right; }
+  .row .r { font-family: 'GeistMono'; font-size: 23px; color: var(--ink2); text-align: right; }
+  .row .k { font-family: 'GeistMono'; color: var(--ink3); font-size: 24px; }
+  .total { margin-top: 20px; padding: 18px 30px; display: flex; justify-content: space-between; align-items: center; border-color: rgba(200,243,60,.35); }
+  .total .lbl { font-size: 24px; color: var(--ink2); }
+  .total .num { font-family: 'GeistMono'; font-size: 56px; color: var(--volt); letter-spacing: -0.04em; font-weight: 600; }
+  .upside { margin-top: 14px; padding: 16px 30px; display: flex; justify-content: space-between; align-items: center; }
+  .upside .num { font-family: 'GeistMono'; font-size: 36px; color: var(--cool); }
+
+  /* 7 viabilidad */
+  .s7 h2 { font-size: 64px; margin-top: 22px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 50px; }
+  .box { padding: 36px 38px; min-height: 560px; }
+  .box h3 { color: var(--volt); font-size: 26px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+  .box ul { list-style: none; margin-top: 24px; display: grid; gap: 18px; }
+  .box li { font-size: 26px; padding-left: 30px; position: relative; line-height: 1.38; }
+  .box li::before { content: ''; position: absolute; left: 0; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink3); }
+  .box.next li::before { background: var(--volt); }
+  .s7 .honest { margin-top: 30px; font-size: 24px; color: var(--ink3); }
+</style>
+</head>
+<body>
+
+<!-- 1 · PORTADA -->
+<section class="slide s1">
+  <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0a0e15"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">01 / 07</div></div>
+  <div class="copy">
+    <div class="kicker">HACK[CIS] UNI 2026 · Track IA &amp; Energía</div>
+    <h1 style="margin-top:28px"><span>Tu tienda,</span><span class="v">en energía.</span></h1>
+    <p class="lead">Vatio es el agente de IA que lee el <b>diagrama unifilar</b>, el <b>consumo minuto a minuto</b> y los <b>recibos de luz</b>, y le explica a la gerencia —sin jerga— <b>dónde se va la plata y qué hacer para ahorrarla</b>.</p>
+    <div class="tag"><span class="chip">Reto de Zeia</span><span class="chip">Agente de Eficiencia Energética</span><span class="chip g">Open source · MIT</span></div>
+  </div>
+  <div class="shot"><img src="img/hero.jpg" alt="Edificio 3D de Vatio"></div>
+  <div class="foot"><span>Imágenes con datos de muestra anonimizados</span><span>Equipo Vatio</span></div>
+</section>
+
+<!-- 2 · PROBLEMA -->
+<section class="slide s2">
+  <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0a0e15"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">02 / 07</div></div>
+  <div style="margin-top:96px" class="kicker">El problema</div>
+  <h2>Las gerencias pagan una factura de luz que <span class="v">no pueden leer</span>.</h2>
+  <div class="cards">
+    <div class="card glass"><div class="big v">USD 50 mil</div><h3>es lo máximo que se pierde al año</h3><p>Las empresas con varias sedes no conocen su infraestructura energética, así que no detectan ineficiencias ni proyectan ahorros.</p></div>
+    <div class="card glass"><div class="big" style="color:var(--warn)">×3,3</div><h3>subió el precio de la energía</h3><p>De US$ 39 a US$ 128 por MWh en seis meses. Es la mayor palanca del recibo y nadie la explica con claridad.</p></div>
+    <div class="card glass"><div class="big" style="color:var(--cool)">3 fuentes</div><h3>que nadie cruza</h3><p>Un plano unifilar (DWG), 4,5 millones de lecturas (CSV) y recibos en PDF. Cada una dice una parte de la historia.</p></div>
+  </div>
+  <div class="note"><span class="chip">Usuario</span>Gerencias generales de empresas multisede (retail, bancos, comida rápida) que gastan más de S/ 50 000 al mes en energía — sin formación técnica.</div>
+  <div class="foot"><span>Fuente: reto de Zeia y datos del reto (cifras de precio, de los recibos)</span><span>Vatio</span></div>
+</section>
+
+<!-- 3 · SOLUCIÓN -->
+<section class="slide s3">
+  <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0a0e15"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">03 / 07</div></div>
+  <div style="margin-top:96px" class="kicker">La solución</div>
+  <h2>Un agente que <span class="v">lee, entiende y explica</span>.</h2>
+  <div class="flow">
+    <div class="col">
+      <div class="node glass"><h3>Diagrama unifilar</h3><p>Transformadores, tableros y equipos: el árbol eléctrico de la tienda.</p></div>
+      <div class="node glass"><h3>Consumo (CSV)</h3><p>4,5 M de lecturas, 18 puntos de medición, 6 meses.</p></div>
+      <div class="node glass"><h3>Recibos de luz</h3><p>Potencia contratada, reactiva, precios y cargos.</p></div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="core glass">
+      <h3>Vatio</h3>
+      <ul>
+        <li>Limpia y cruza las 3 fuentes con DuckDB (4 s para 4,5 M de filas).</li>
+        <li>Detecta patrones: arranques, picos, consumo con la tienda cerrada.</li>
+        <li>Calcula cada ahorro con fórmula reproducible y rango.</li>
+        <li>Agente con 14 herramientas: consulta, simula y mueve la cámara.</li>
+      </ul>
+    </div>
+    <div class="arrow">→</div>
+    <div class="col">
+      <div class="node glass"><h3>Edificio 3D vivo</h3><p>Cada equipo brilla según lo que consume; un reloj lo hace "respirar".</p></div>
+      <div class="node glass"><h3>Hallazgos en soles</h3><p>Qué pasa, cuánto cuesta, qué hacer y qué tan seguros estamos.</p></div>
+      <div class="node glass"><h3>Conversación</h3><p>Preguntas en lenguaje de gerencia, con cifras reales.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Criterio del sponsor: claridad para alguien sin conocimientos técnicos</span><span>Vatio</span></div>
+</section>
+
+<!-- 4 · PRODUCTO -->
+<section class="slide s4">
+  <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0a0e15"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">04 / 07</div></div>
+  <div class="shot"><img src="img/finding.jpg" alt="Hallazgo abierto con los equipos resaltados en el edificio"></div>
+  <div class="side">
+    <div class="pt glass"><div class="n">01</div><h3>La tienda, en 3D</h3><p>4 pisos, azotea con chillers y patio con transformadores.</p></div>
+    <div class="pt glass"><div class="n">02</div><h3>Color = consumo</h3><p>De azul (poco) a rojo (mucho), a la hora que elijas.</p></div>
+    <div class="pt glass"><div class="n">03</div><h3>Del número al lugar</h3><p>Un hallazgo ilumina en el edificio los equipos implicados.</p></div>
+    <div class="pt glass"><div class="n">04</div><h3>Unifilar animado</h3><p>El plano que Vatio leyó, con el flujo de energía.</p></div>
+  </div>
+  <div class="title">Del recibo al equipo: <span>se ve dónde está el ahorro.</span></div>
+  <div class="foot"><span>Captura real del prototipo · datos de muestra anonimizados</span><span>Vatio</span></div>
+</section>
+
+<!-- 5 · AGENTE -->
+<section class="slide s5">
+  <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0a0e15"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">05 / 07</div></div>
+  <div class="copy" style="top:150px">
+    <div class="kicker" style="margin-top:34px">El agente de IA</div>
+    <h2>No inventa: <span class="v">consulta, calcula y muestra</span>.</h2>
+    <ul>
+      <li><b>Bucle de herramientas:</b> el agente decide qué consultar —perfil de un equipo, recibos, hallazgos, simulador— y responde solo con lo que devuelven.</li>
+      <li><b>Actúa sobre la interfaz:</b> mueve la cámara, resalta equipos y cambia la hora mientras explica.</li>
+      <li><b>Lenguaje de gerencia:</b> "qué pasa → cuánto cuesta → qué hacer → qué tan seguros estamos".</li>
+      <li><b>Funciona sin internet:</b> un modo determinista usa las mismas herramientas, así la demo nunca falla.</li>
+    </ul>
+    <div class="stack"><span class="chip">Claude · tool use · streaming</span><span class="chip">14 herramientas</span><span class="chip">Simulador what-if</span><span class="chip g">Modo sin conexión</span></div>
+  </div>
+  <div class="shot"><img src="img/chat.jpg" alt="Chat con Vatio respondiendo con cifras y enfocando el Chiller 1"></div>
+  <div class="foot"><span>Captura real del prototipo · datos de muestra anonimizados</span><span>Vatio</span></div>
+</section>
+
+<!-- 6 · HALLAZGOS -->
+<section class="slide s6">
+  <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0a0e15"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">06 / 07</div></div>
+  <div style="margin-top:96px" class="kicker">Resultados sobre la tienda de muestra</div>
+  <h2>Siete hallazgos, ordenados por <span class="v">soles al año</span>.</h2>
+  <div class="shot"><img src="img/findings.jpg" alt="Lista de hallazgos en la interfaz"></div>
+  <div class="tbl">
+    <div class="row h"><span></span><span>Hallazgo</span><span style="text-align:right">Ahorro / año</span><span style="text-align:right">Rango</span></div>
+    <div class="row"><span class="k">01</span><span class="t">Bajar la carga al medir la potencia</span><span class="m">S/ 17 900</span><span class="r">10–36 mil</span></div>
+    <div class="row"><span class="k">02</span><span class="t">Cargo evitable por mala eficiencia</span><span class="m">S/ 10 200</span><span class="r">8–11 mil</span></div>
+    <div class="row"><span class="k">03</span><span class="t">Aire que arranca antes de tiempo</span><span class="m">S/ 6 200</span><span class="r">2,8–11 mil</span></div>
+    <div class="row"><span class="k">04</span><span class="t">Luces de madrugada (sobre todo piso 2)</span><span class="m">S/ 5 200</span><span class="r">3,5–14 mil</span></div>
+    <div class="row"><span class="k">05</span><span class="t">Aire una hora más desde agosto</span><span class="m">S/ 4 400</span><span class="r">2,9–5,9 mil</span></div>
+    <div class="total glass"><div><div class="lbl">Ahorro operativo identificado</div><div class="chip g" style="margin-top:10px">3,4 % del recibo · sin IGV</div></div><div class="num">S/ 43 900</div></div>
+    <div class="upside glass"><div class="lbl" style="font-size:24px;color:var(--ink2)">Aparte: renegociar el precio de la energía</div><div class="num">hasta S/ 95 mil</div></div>
+  </div>
+  <div class="foot"><span>Rangos conservador–optimista, sin IGV. Cada cifra tiene fórmula reproducible. Datos de muestra anonimizados.</span><span>Vatio</span></div>
+</section>
+
+<!-- 7 · VIABILIDAD -->
+<section class="slide s7">
+  <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0a0e15"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">07 / 07</div></div>
+  <div style="margin-top:96px" class="kicker">Viabilidad y siguientes pasos</div>
+  <h2>Listo para un <span class="v">piloto con Zeia</span>.</h2>
+  <div class="g3">
+    <div class="box glass"><h3>Técnica</h3><ul>
+      <li>Procesa 4,5 M de lecturas en ~4 s en un portátil; la web solo recibe series horarias.</li>
+      <li>React + three.js, servidor Node y DuckDB: sin infraestructura pesada.</li>
+      <li>La IA corre vía API; el modo sin conexión cubre la demo.</li>
+      <li>Código abierto (MIT), a disposición de Zeia para pilotear.</li>
+    </ul></div>
+    <div class="box glass"><h3>Negocio</h3><ul>
+      <li>Capa que <b>explica</b> el monitoreo de Zeia a la gerencia: de datos a decisiones.</li>
+      <li>Modelo propuesto: suscripción por sede, ligada al ahorro identificado (≈&nbsp;3&nbsp;% del recibo y más con la renegociación).</li>
+      <li>Diseñado para varias sedes: misma tubería y un catálogo de equipos por sede (hoy, una sede piloto).</li>
+    </ul></div>
+    <div class="box glass next"><h3>Siguiente paso</h3><ul>
+      <li>Piloto en 1 sede con medidores reales de Zeia en línea.</li>
+      <li>Vista multisede: ranking y comparativa entre tiendas.</li>
+      <li>Alertas automáticas y propuestas listas para aprobar.</li>
+      <li>Cerrar la brecha de medición (hoy 82&nbsp;% de lo facturado) y sumar temperatura.</li>
+    </ul></div>
+  </div>
+  <div class="honest">Honestidad de los datos: los ahorros anuales proyectan abril–setiembre; falta temperatura para confirmar confort; los medidores explican ≈&nbsp;82&nbsp;% de la energía facturada.</div>
+  <div class="foot"><span>Repositorio abierto · licencia MIT</span><span>Vatio · HACK[CIS] UNI 2026</span></div>
+</section>
+
+</body>
+</html>

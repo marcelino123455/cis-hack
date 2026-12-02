@@ -1,0 +1,23 @@
+{
+  "name": "vatio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Vatio — agente de eficiencia energética con edificio 3D (HACK[CIS] UNI 2026 · Track IA & Energía)",
+  "license": "MIT",
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web",
+    "data": "cd pipeline && uv run build.py",
+    "data:sample": "cd pipeline && uv run build.py --anonymize",
+    "dev:sample": "VATIO_DATASET=sample VATIO_DATA_DIR=../data/sample npm run dev",
+    "test": "npm test -w server && cd pipeline && uv run pytest -q",
+    "typecheck": "npm run typecheck -w server && npm run build -w web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}

@@ -1,0 +1,34 @@
+# La data del reto es confidencial ("solo para tu equipo y solo para este reto")
+# Archivos demasiado grandes para GitHub (límite 100 MB):
+data/raw/Data Zeia Prueba - 2026-04-01 al 2026-09-30.csv
+data/raw/Diagrama unifilar.blend
+
+# Vatio
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+data/processed/
+pipeline/.venv/
+__pycache__/
+*.tsbuildinfo
+.vite/
+
+# Análisis local (try-m): entorno y salidas con data confidencial
+.venv/
+try-m/data/*.parquet
+try-m/rendimiento/out/
+try-m/eda/out/
+
+# El equipo usa npm (package-lock.json); archivos de pnpm solo locales
+pnpm-lock.yaml
+pnpm-workspace.yaml
+try-m/bedrock/out/
+
+# Acumulado local del tope de gasto de IA
+server/.gasto.json
+
+# Toda la data original del reto es confidencial: nada de data/raw se versiona (salvo su README)
+data/raw/*
+!data/raw/README.md

@@ -1,0 +1,103 @@
+{
+  "generatedAt": "2026-12-01T00:03:43+00:00",
+  "mode": "sample",
+  "anonymized": true,
+  "period": {
+    "start": "2026-04-01",
+    "end": "2026-09-30",
+    "days": 183,
+    "hours": 4392,
+    "timezone": "America/Lima (UTC−5)"
+  },
+  "fx": {
+    "PENperUSD": 3.5,
+    "source": "supuesto de referencia: los recibos no indican tipo de cambio",
+    "sensitivity": "±S/ 0,20 por US$ cambia el recibo medio en ±3,4 %, el precio marginal en ±4,7 % y el precio por kW en ±2,2 %"
+  },
+  "peakHours": {
+    "definition": "18:00–23:00 de lunes a sábado, excepto feriados nacionales (domingos y feriados todo el día es fuera de punta)",
+    "holidays": [
+      "2026-04-02",
+      "2026-04-03",
+      "2026-05-01",
+      "2026-06-07",
+      "2026-06-29",
+      "2026-07-23",
+      "2026-07-28",
+      "2026-07-29",
+      "2026-08-06",
+      "2026-08-30"
+    ],
+    "validation": "ver quality.json → hp"
+  },
+  "currencyNote": "Soles sin IGV (el IGV se recupera como crédito fiscal); los recibos traen total con IGV (18 %).",
+  "annualization": {
+    "factor": 1.9945,
+    "note": "ahorros de energía = valor diario del patrón reciente × 365; los de recibo (reactiva, potencia) = promedio mensual × 12"
+  },
+  "prices": {
+    "marginalPENperKwh": {
+      "base": 0.3208,
+      "preSpike": 0.1893,
+      "recent": 0.4617,
+      "lastMonth": 0.5113
+    },
+    "marginalDefinition": "generación (US$/MWh × FX) + peajes secundarios AD15-MT y AD6-MT + LER + FISE, sin IGV, por kWh evitado; no incluye FOSE (no es proporcional al kWh evitado)",
+    "pricePerKwPeakPENmonth": {
+      "principalPlusPower": 59.62,
+      "withVad": 75.05
+    },
+    "monthly": {
+      "months": [
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "energyUSDperMWh": [
+        38.59,
+        39.15,
+        39.2,
+        103.85,
+        110.67,
+        127.52
+      ],
+      "marginalPENperKwh": [
+        0.17872,
+        0.1947,
+        0.19396,
+        0.42655,
+        0.44986,
+        0.51133
+      ],
+      "kwPENperMonth": [
+        59.155,
+        60.511,
+        60.642,
+        60.747,
+        58.703,
+        57.971
+      ]
+    }
+  },
+  "glossary": {
+    "hora punta (HP)": "las 5 horas más caras del día (18:00 a 23:00, de lunes a sábado, sin feriados); el resto es «fuera de punta» (HFP)",
+    "potencia o demanda": "la mayor cantidad de kW que la tienda usa a la vez; la empresa eléctrica la cobra cada mes por kW",
+    "potencia contratada": "el límite de kW acordado con el proveedor; pasarse puede generar cargos extra",
+    "energía reactiva (kVArh)": "electricidad que los motores usan para magnetizarse y no para trabajar; si pasa de un límite, se cobra recargo",
+    "banco de condensadores": "equipo que corrige la energía reactiva y evita el recargo",
+    "BRG": "punto de la red donde la empresa eléctrica mide y factura lo que consume la tienda",
+    "MWh / kWh": "unidades de energía: 1 MWh = 1 000 kWh"
+  },
+  "tools": {
+    "python": "3.14.7",
+    "duckdb": "2.0.1",
+    "numpy": "2.5.5"
+  },
+  "sources": {
+    "csv": "1 archivo (18 puntos de medición, 1 lectura/minuto)",
+    "receipts": "6 PDF mensuales (abril–setiembre 2026)"
+  }
+}

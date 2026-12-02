@@ -1,0 +1,436 @@
+{
+  "rows": {
+    "raw": 4508280,
+    "clean": 4507485
+  },
+  "duplicates": {
+    "keys": 785,
+    "rowsRemoved": 795,
+    "treatment": "promedio de la clave (punto, minuto)"
+  },
+  "gaps": {
+    "minutesTotal": 263520,
+    "minutesWithAnyReading": 261901,
+    "missingMinutesGlobal": 1619,
+    "eventsOver5min": 30,
+    "eventsOver15minPerPoint": 548,
+    "longestMinutes": 258,
+    "longestStart": "2026-09-15T14:21:00",
+    "longest": [
+      {
+        "minutes": 258,
+        "start": "2026-09-15T14:21:00",
+        "end": "2026-09-15T18:38:00"
+      },
+      {
+        "minutes": 245,
+        "start": "2026-07-15T11:33:00",
+        "end": "2026-07-15T15:37:00"
+      },
+      {
+        "minutes": 142,
+        "start": "2026-06-24T12:45:00",
+        "end": "2026-06-24T15:06:00"
+      },
+      {
+        "minutes": 123,
+        "start": "2026-07-16T15:34:00",
+        "end": "2026-07-16T17:36:00"
+      },
+      {
+        "minutes": 112,
+        "start": "2026-07-07T09:32:00",
+        "end": "2026-07-07T11:23:00"
+      }
+    ],
+    "treatment": "las horas con menos de 30 minutos de lectura quedan en null; los totales usan el promedio del mismo mes/día/hora"
+  },
+  "pointCoveragePct": {
+    "tg-tr1": 95.38,
+    "light-1": 96.45,
+    "light-2": 96.62,
+    "light-3": 96.65,
+    "light-4": 96.3,
+    "tta-normal": 94.55,
+    "tta-emergency": 94.87,
+    "tge": 94.45,
+    "td-fe": 96.32,
+    "tg-tr2": 93.88,
+    "chiller-1": 95.23,
+    "chiller-2": 94.27,
+    "pump-primary": 96.07,
+    "pump-secondary": 95.26,
+    "ahu-1": 91.09,
+    "ahu-2": 94.58,
+    "ventilation": 94.76,
+    "hvac-sub": 93.77
+  },
+  "scales": {
+    "tg-tr1": "MW",
+    "light-1": "kW",
+    "light-2": "kW",
+    "light-3": "kW",
+    "light-4": "kW",
+    "tta-normal": "MW",
+    "tta-emergency": "MW",
+    "tge": "MW",
+    "td-fe": "kW",
+    "tg-tr2": "MW",
+    "chiller-1": "MW",
+    "chiller-2": "MW",
+    "pump-primary": "MW",
+    "pump-secondary": "MW",
+    "ahu-1": "MW",
+    "ahu-2": "MW",
+    "ventilation": "MW",
+    "hvac-sub": "MW"
+  },
+  "scaleCheck": {
+    "tg-tr1": {
+      "counterKwh": 339365,
+      "integratedKwh": 337550,
+      "ratio": 0.995,
+      "counterJumps": 0
+    },
+    "light-1": {
+      "counterKwh": 103956,
+      "integratedKwh": 104350,
+      "ratio": 1.004,
+      "counterJumps": 61
+    },
+    "light-2": {
+      "counterKwh": 101127,
+      "integratedKwh": 101488,
+      "ratio": 1.004,
+      "counterJumps": 42
+    },
+    "light-3": {
+      "counterKwh": 80608,
+      "integratedKwh": 80860,
+      "ratio": 1.003,
+      "counterJumps": 28
+    },
+    "light-4": {
+      "counterKwh": 78753,
+      "integratedKwh": 79051,
+      "ratio": 1.004,
+      "counterJumps": 89
+    },
+    "tta-normal": {
+      "counterKwh": 153856,
+      "integratedKwh": 153671,
+      "ratio": 0.999,
+      "counterJumps": 0
+    },
+    "tge": {
+      "counterKwh": 161710,
+      "integratedKwh": 161726,
+      "ratio": 1.0,
+      "counterJumps": 0
+    },
+    "td-fe": {
+      "counterKwh": 33321,
+      "integratedKwh": 33432,
+      "ratio": 1.003,
+      "counterJumps": 12
+    },
+    "tg-tr2": {
+      "counterKwh": 481753,
+      "integratedKwh": 478221,
+      "ratio": 0.993,
+      "counterJumps": 0
+    },
+    "chiller-1": {
+      "counterKwh": 178821,
+      "integratedKwh": 178644,
+      "ratio": 0.999,
+      "counterJumps": 0
+    },
+    "chiller-2": {
+      "counterKwh": 148913,
+      "integratedKwh": 148880,
+      "ratio": 1.0,
+      "counterJumps": 0
+    },
+    "pump-primary": {
+      "counterKwh": 17880,
+      "integratedKwh": 17852,
+      "ratio": 0.998,
+      "counterJumps": 0
+    },
+    "pump-secondary": {
+      "counterKwh": 36503,
+      "integratedKwh": 36411,
+      "ratio": 0.997,
+      "counterJumps": 0
+    },
+    "ahu-1": {
+      "counterKwh": 33170,
+      "integratedKwh": 33105,
+      "ratio": 0.998,
+      "counterJumps": 0
+    },
+    "ahu-2": {
+      "counterKwh": 27735,
+      "integratedKwh": 27687,
+      "ratio": 0.998,
+      "counterJumps": 0
+    },
+    "ventilation": {
+      "counterKwh": 5950,
+      "integratedKwh": 5879,
+      "ratio": 0.988,
+      "counterJumps": 0
+    },
+    "hvac-sub": {
+      "counterKwh": 27804,
+      "integratedKwh": 27835,
+      "ratio": 1.001,
+      "counterJumps": 0
+    }
+  },
+  "negativeReadings": {
+    "chiller-1": {
+      "count": 5490,
+      "minKw": -1.92
+    },
+    "chiller-2": {
+      "count": 8304,
+      "minKw": -3.143
+    },
+    "tg-tr2": {
+      "count": 3058,
+      "minKw": -1.91
+    },
+    "tta-emergency": {
+      "count": 11083,
+      "minKw": -0.018
+    },
+    "tta-normal": {
+      "count": 17,
+      "minKw": -0.779
+    },
+    "treatment": "> −3 kW → 0 (ruido de medición); el resto → null"
+  },
+  "subMeterBias": {
+    "lightsOverTgTr1Pct": 8.35,
+    "correctionFactor": 0.9229,
+    "note": "los sub-medidores por pinza TD-A1..A4 leen más que su tablero padre (TG-TR1)"
+  },
+  "suspiciousReadings": {
+    "voltageGlitchesByPoint": {
+      "light-2": 2,
+      "light-4": 1,
+      "td-fe": 2
+    },
+    "unreliableReactive": [
+      "light-1",
+      "light-2",
+      "light-3",
+      "light-4",
+      "td-fe"
+    ],
+    "note": "los puntos de pinza reportan reactiva con valores imposibles (±miles de var): no se usan; la corriente de TG-TR1 no cuadra con su potencia (S < P): se confía en la potencia y en los contadores"
+  },
+  "powerQuality": {
+    "voltageImbalancePct": 0.29,
+    "thdVoltageAvgPct": 3.88,
+    "thdVoltageMaxPct": 6.5,
+    "thdCurrentAvgPct": 23.1,
+    "verdict": "sin desbalance de tensión relevante (< 0,5 %) ni distorsión de tensión fuera de norma (< 8 %); no genera hallazgo"
+  },
+  "coverage": {
+    "monthlyPct": [
+      82.19,
+      81.43,
+      80.78,
+      83.09,
+      82.04,
+      82.58
+    ],
+    "avgPct": 81.99,
+    "measuredMWh": 977.5,
+    "billedMWh": 1192.1,
+    "definition": "TG-TR1 + TG-TR2 + TGE frente a la energía activa en la barra (BRG) del recibo"
+  },
+  "hp": {
+    "adopted": "18:00–23:00 de lunes a sábado, excepto feriados nacionales (domingos y feriados todo el día es fuera de punta)",
+    "ranking": [
+      {
+        "definition": "18–23 h, lunes a sábado, sin feriados (adoptada)",
+        "rmsErrorPct": 0.45,
+        "scaleOnMeasured": 1.146,
+        "unmeteredFlatKw": 26.2,
+        "monthlyErrorPct": [
+          0.19,
+          -0.07,
+          -0.85,
+          0.07,
+          -0.03,
+          0.67
+        ]
+      },
+      {
+        "definition": "18–23 h, lunes a viernes, sin feriados",
+        "rmsErrorPct": 1.97,
+        "scaleOnMeasured": 2.06,
+        "unmeteredFlatKw": -166.0,
+        "monthlyErrorPct": [
+          -0.72,
+          -1.68,
+          -0.59,
+          1.88,
+          -2.52,
+          3.13
+        ]
+      },
+      {
+        "definition": "19–23 h, todos los días",
+        "rmsErrorPct": 3.32,
+        "scaleOnMeasured": 0.665,
+        "unmeteredFlatKw": 193.5,
+        "monthlyErrorPct": [
+          4.23,
+          -0.51,
+          -2.7,
+          3.78,
+          0.93,
+          -5.06
+        ]
+      },
+      {
+        "definition": "18–23 h, todos los días",
+        "rmsErrorPct": 3.41,
+        "scaleOnMeasured": 0.421,
+        "unmeteredFlatKw": 173.8,
+        "monthlyErrorPct": [
+          4.62,
+          -0.97,
+          -2.33,
+          3.84,
+          0.7,
+          -5.16
+        ]
+      },
+      {
+        "definition": "18–23 h, lunes a sábado",
+        "rmsErrorPct": 3.82,
+        "scaleOnMeasured": 0.78,
+        "unmeteredFlatKw": 116.4,
+        "monthlyErrorPct": [
+          4.42,
+          -2.45,
+          -1.81,
+          6.16,
+          -1.46,
+          -4.32
+        ]
+      },
+      {
+        "definition": "18–23 h, lunes a viernes",
+        "rmsErrorPct": 5.13,
+        "scaleOnMeasured": 1.423,
+        "unmeteredFlatKw": -4.8,
+        "monthlyErrorPct": [
+          4.45,
+          -4.74,
+          -1.6,
+          9.23,
+          -4.28,
+          -3.12
+        ]
+      },
+      {
+        "definition": "17–22 h, lunes a viernes",
+        "rmsErrorPct": 5.51,
+        "scaleOnMeasured": 0.632,
+        "unmeteredFlatKw": 190.5,
+        "monthlyErrorPct": [
+          5.95,
+          -6.91,
+          -0.86,
+          8.55,
+          -4.3,
+          -2.57
+        ]
+      }
+    ]
+  },
+  "billedDemandVsMeasured": [
+    {
+      "month": "2026-04",
+      "measuredPeak15minKw": 474.7,
+      "billedMaxKw": 534.97,
+      "ratio": 1.127
+    },
+    {
+      "month": "2026-05",
+      "measuredPeak15minKw": 498.1,
+      "billedMaxKw": 560.7,
+      "ratio": 1.126
+    },
+    {
+      "month": "2026-06",
+      "measuredPeak15minKw": 516.4,
+      "billedMaxKw": 581.07,
+      "ratio": 1.125
+    },
+    {
+      "month": "2026-07",
+      "measuredPeak15minKw": 494.0,
+      "billedMaxKw": 560.7,
+      "ratio": 1.135
+    },
+    {
+      "month": "2026-08",
+      "measuredPeak15minKw": 472.6,
+      "billedMaxKw": 547.12,
+      "ratio": 1.158
+    },
+    {
+      "month": "2026-09",
+      "measuredPeak15minKw": 517.2,
+      "billedMaxKw": 588.57,
+      "ratio": 1.138
+    }
+  ],
+  "reactiveCheck": [
+    {
+      "month": "2026-04",
+      "measuredKvarh": 65634,
+      "measuredExcessOver30pct": 17014,
+      "billedExcessKvarh": 20508
+    },
+    {
+      "month": "2026-05",
+      "measuredKvarh": 70158,
+      "measuredExcessOver30pct": 18726,
+      "billedExcessKvarh": 21452
+    },
+    {
+      "month": "2026-06",
+      "measuredKvarh": 71304,
+      "measuredExcessOver30pct": 20643,
+      "billedExcessKvarh": 22866
+    },
+    {
+      "month": "2026-07",
+      "measuredKvarh": 66336,
+      "measuredExcessOver30pct": 16806,
+      "billedExcessKvarh": 20174
+    },
+    {
+      "month": "2026-08",
+      "measuredKvarh": 57227,
+      "measuredExcessOver30pct": 10251,
+      "billedExcessKvarh": 14681
+    },
+    {
+      "month": "2026-09",
+      "measuredKvarh": 59675,
+      "measuredExcessOver30pct": 13645,
+      "billedExcessKvarh": 17878
+    }
+  ],
+  "billChecks": "los 6 recibos cuadran aritméticamente (HP + HFP = BRG; subtotales + IGV = totales; peajes; total a pagar en S/ y US$)"
+}

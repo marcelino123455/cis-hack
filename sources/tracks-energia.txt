@@ -1,0 +1,97 @@
+Zeia · IA & Energía · HACK[CIS] UNI 2026
+
+[![Zeia](/logos/zeia.png)](https://zeia.com.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[Track de  HACK[CIS] UNI 2026](/tracks)
+
+Track IA & Energía · HACK[CIS] UNI 2026[Track powered by![Zeia](/logos/zeia.png)](https://zeia.com.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)
+
+# El reto de Zeia
+Zeia es una empresa peruana de monitoreo energético en tiempo real. Instala sensores en los tableros eléctricos, conecta todo a la nube y da visibilidad total sobre cada sol que se consume. En HACK[CIS] propone un reto real para resolver junto a un agente de IA, el quinto miembro de tu equipo.
+[Unirme a este track ](#unete)[Data del reto](#data)[Conocer Zeia ↗](https://zeia.com.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)
+
+- S/ 500 al equipo ganador
+- 5 equipos pasan a la final
+- Gran Final · sáb 5 dic · UNI
+
++26 mil horasde monitoreo en la Clínica Ricardo Palma
+Minuto a minutoalertas automáticas sobre el consumo
+Sin internetsensores LoRaWAN que siguen midiendo
+
+Quién es Zeia
+
+## No puedes optimizar lo que no puedes medir
+Zeia ayuda a empresas peruanas a dejar de pagar de más en energía: mide cada tablero, detecta el desperdicio y convierte los datos en decisiones.
+
+### Monitoreo en tiempo real
+Mira cómo cada decisión operativa impacta en tu tarifa, al segundo.
+
+### Detección de sobreconsumo
+Descubre qué equipos inflan la factura y dónde se va el presupuesto energético.
+
+### Anticípate a tu factura
+Proyecta el cierre de mes con datos reales, no con suposiciones.
+
+### Alertas automáticas
+Avisos minuto a minuto cuando algo se sale de lo normal.
+
+### Automatización energética
+Apaga o regula equipos de forma automática.
+
+### Informes a medida
+Comparativos claros y reportes personalizados para decidir rápido.
+Información de [zeia.com.pe](https://zeia.com.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026).
+
+El reto
+
+## Agente de Eficiencia Energética
+
+Premio del track: S/ 500 al equipo ganador
+Visibilizar la infraestructura energética de una empresa y plantear estrategias de ahorro.
+
+### Problemática
+Las empresas no conocen su infraestructura energética, por eso les cuesta detectar eficiencias y proyectar ahorros. Esto genera pérdidas financieras de hasta USD 50 000 al año.
+
+### Solución esperada
+Prototipo web o chatbot con un agente de IA que lea los datos de los diagramas unifilares y del consumo, detecte patrones y explique las recomendaciones.
+
+### Usuarios
+Gerencias generales de empresas con varias sedes (por ejemplo, cadenas de comida rápida, bancos o tiendas por departamento) que consumen más de S/ 50 000 al mes en energía.
+
+### Restricciones
+No hay conexión a medidores reales: se les entregan los datos.
+
+### Criterio del sponsor
+Claridad de las recomendaciones para alguien sin conocimientos técnicos.
+
+### Material de apoyo
+
+- Diagrama unifilar
+- Archivo CSV con 6 meses de consumo
+- Recibos de luz
+
+Material de apoyo
+
+### Data del reto
+ Un segundo…
+
+#### Canales oficiales del track
+En unas horas se unirán los responsables de cada reto para resolver sus consultas.
+En [Discord](https://discord.gg/CdhVv8DBjv): verifícate con tu código de inscripción y pulsa «Obtener mi Track» en #info-tracks. Si cambias de track, púlsalo de nuevo.[Elegir este track](#unete)
+
+Cómo participar
+
+## Del Bootcamp a la Gran Final
+
+El viernes 27 de noviembre, cuando los tres sponsors terminen sus pitches (desde las 8:30 p. m.), cada equipo elige su track, con plazo hasta el domingo 29 a las 12:00 m.
+El líder se une al track y, automáticamente, todo su equipo se une con él.
+Equipos de 2 a 4 personas, de las carreras o facultades que quieran. A pedido de ustedes, ya no es obligatorio que sean distintas.
+Del sábado 28 a las 00:00 al miércoles 2 a las 4:00 p. m. construyen y entregan su proyecto. Los 5 finalistas del track se anuncian el sábado 5.
+El ganador del track se anuncia en la Gran Final del sábado 5 de diciembre, en el Auditorio de la FIIS de la UNI.
+
+Únete a este track
+
+## ¿Listos para el reto de Zeia?
+El líder del equipo se une desde aquí, el viernes 27, cuando se active la elección.
+
+ Un segundo…
+[Track powered by![Zeia](/logos/zeia-blanco.png)](https://zeia.com.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)
+[Todos los tracks](/tracks)[Bases](/bases)[HACK[CIS] UNI 2026](/)

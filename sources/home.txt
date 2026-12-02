@@ -1,0 +1,292 @@
+HACK[CIS] UNI 2026 · The Agentic Era | Hackathon de IA en Perú
+
+[HACK[CIS]UNI 2026](/)
+[Iniciar sesión](/mi-inscripcion)Menú ≡
+
+![IEEE Student Branch UNI e IEEE Computational Intelligence Society](/logos/ieee-cis-uni.webp)![Developer Student Club UNI](/logos/dsc-uni.webp)
+
+# TheAgenticEra
+Preparados para el despegue…
+[Iniciar sesión →](/mi-inscripcion)
+Inscripciones abren el 13/11
+--d--h--m--s
+![Un cohete listo para despegar y el robot de CIS UNI gritando por un megáfono desde la luna](/scene.webp)
+¡La era agéntica ya despegó!¡La era agéntica ya despegó!
+
+Atención
+Revelamos el tercer track: el track dorado
+Gracias a Millennium, Fintech es el track dorado: S/ 1 000 para el equipo ganador y una carta oferta para cada integrante para entrar a trabajar en Millennium, con una entrevista de por medio.
+Acepta hasta la mitad de los equipos (máximo 40) y todos construyen.![Millennium](/logos/millennium-blanco.png)[Conocer el track dorado ](/tracks/fintech)
+
+Nuevo
+¡Todos los equipos construyen!
+A pedido del público y por el gran interés, con más de 350 personas registradas, eliminamos el filtro de 25 equipos.
+112 horas: del sábado 28 de noviembre a las 00:00 al miércoles 2 de diciembre a las 4:00 p. m. Los 15 finalistas que hacen pitch se anuncian en la misma Gran Final, el sábado 5.
+Asistencia: equipos de 4, mínimo 2; de 2 o 3, mínimo 1. Provincia o extranjero, mínimo 1.
+Más tiempo para armar equipo: hasta el sábado 28 a las 11:59 p. m., y eligen track hasta el domingo 29 a las 12:00 m.[Ver las bases ](/bases)
+
+La misión
+250cupos
+
+### Bootcamp
+23 → 27 nov · virtual
+Hasta 250 personas entran. Una semana para aprender, conocerse y armar equipo.
+
+### Retos
+Vie 27 nov · 8:30 p. m.
+Los equipos escuchan los retos de los sponsors y eligen su track (hasta el domingo 29 a las 12:00 m.).
+
+### Build
+Sáb 28 nov · 00:00 → mié 2 dic · 4:00 p. m.
+Todos los equipos construyen: 112 horas con su agente de IA, con mentores y mini-retos con premios de por medio.
+
+### Finalistas
+Revisión: mié 2 → vie 4 dic
+Revisamos los proyectos entregados. Los 15 finalistas, 5 por track, se anuncian el mismo sábado 5, en la Gran Final.
+
+### Gran Final
+Sáb 5 dic · todo el día · Auditorio FIIS
+Pitch y demo frente al jurado. Un ganador por Track.
+
+Bootcamp
+
+## Llega listo
+Una semana de charlas y talleres con expertos para que todos arranquen el hackathon en igualdad de condiciones. Es virtual y está abierto a todos los inscritos.
+23–27nov · virtual
+
+- Armas tu equipo de 2 a 4 personas
+- Pitch de los sponsors: 27/11, 8:30 p. m.
+- Mismo material para todos[Conoce más ](/bootcamp)
+
+-
+
+### Design Thinking & Design Sprint
+Entender al usuario y convertir una idea en algo que se pueda probar en días.
+-
+
+### Validación de negocio y estructura del pitch
+Comprobar que tu solución le importa a alguien: usuario, propuesta de valor y viabilidad.
+-
+
+### Fundamentos de SDLC
+Cómo se planifica, construye y entrega software de punta a punta.
+-
+
+### Desarrollo con IA y SDD
+Construir con un agente de IA como quinto miembro, guiado por especificaciones.
+-
+
+### Buenas prácticas de seguridad, testing y entregables
+Lo que separa un prototipo vistoso de una solución que un sponsor puede pilotear.
+
+Tracks
+
+## Elige tu batalla
+Tres sponsors, tres retos reales: Energía con Zeia, Educación con Manantial y Fintech con Millennium, el track dorado. Cada sponsor presenta su reto el viernes 27 a las 8:30 p. m. y tú decides en cuál competir.
+
+Track revelado
+
+### Energía
+IA & Energía
+Zeia es una empresa peruana de monitoreo energético en tiempo real: sensores IoT y software que muestran dónde se va cada sol de energía. El equipo ganador se lleva S/ 500.
+[Click aquí para conocer más ](/tracks/energia)Powered by![Zeia](/logos/zeia-blanco.png)
+
+Track revelado
+
+### Educación
+IA & Educación
+Manantial es una consultora peruana de tecnología, especialista en migración cloud, DevOps y ciberseguridad, partner de AWS, Google Cloud, Oracle y Anthropic (Claude). El equipo ganador se lleva S/ 500.
+[Click aquí para conocer más ](/tracks/cloud)Powered by![Manantial](/logos/manantial-color.png)
+
+★ Track dorado
+
+### Fintech
+IA & Fintech
+Millennium es un grupo peruano de finanzas con foco en la inclusión financiera impulsada por IA, con las marcas Lima Bikes y Lizzo. El equipo ganador se lleva S/ 1 000 y cada integrante, una carta oferta para trabajar en Millennium.
+[Click aquí para conocer más ](/tracks/fintech)Powered by![Millennium](/logos/millennium-blanco.png)[Conoce más ](/tracks)
+
+El 5.º miembro
+
+## Tu equipo
+ahora es de cinco
+
+2 a 4 humanos + 1 agente de IA
+Cada equipo suma un agente autónomo a su flujo de trabajo. No es el producto final: es parte del equipo que lo construye. En el Bootcamp aprendes a usar herramientas gratuitas para estudiantes.
+
+agente@hack-cis · rol: code reviewer
+Ejemplo ilustrativo de lo que hace un agente en tu equipo.
+
+Gran Final
+
+## Un día,
+tres ganadores
+Sábado 5 de diciembre, todo el día, en el Auditorio de la FIIS de la UNI. Habrá feria de stands, los 15 finalistas (5 por track) hacen pitch y demo, y hay mini-retos con premios para todas las personas que asistan, no solo para quienes participan en la hackathon.
+[Abrir en Google Maps ↗](https://www.google.com/maps/search/?api=1&query=FIIS+UNI+Lima)
+
+- 8:00 – 9:00Llegada de equipos y juradosPrueba técnica y armado de stands
+- 9:00 – 9:30Registro e ingresoFeria abierta · pasaporte de stands
+- 9:30 – 9:50InauguraciónBienvenida, anuncio de los 15 finalistas, agenda, mini-retos, sorteo y agradecimiento a los sponsors generales
+- 9:50 – 10:40Track EnergíaReto del sponsor (5 min) + 5 pitches
+- 10:40 – 10:55DinámicaPremios de los mini-retos · el jurado de Energía delibera
+- 10:55 – 11:45Track EducaciónReto del sponsor + 5 pitches
+- 11:45 – 12:15Coffee break en la feria de standsDelibera el jurado del track anterior
+- 12:15 – 1:05Track Fintech (dorado)Reto del sponsor + 5 pitches
+- 1:05 – 2:05Almuerzo libreFuera del campus o en los comedores de la UNI · no se ofrece almuerzo
+- 2:05 – 2:45Feria de stands y networkingÚltimo plazo del pasaporte
+- 2:45 – 3:00Dinámica finalPremios de los mini-retos
+- 3:00 – 3:45PremiaciónGanadores por track, becas de los partners, mención a sponsors generales y sorteo final · solo gana quien está en la sala
+- 3:45 – 4:05Cierre y foto grupal
+
+La feria
+
+## Feria de
+stands
+El día de la Gran Final, afuera del auditorio, se arma una feria con las empresas aliadas: el espacio para conocerlas de cerca, conversar y llevarte contactos para tu carrera. Está abierta a todas las personas que asistan.
+
+### Conoce a las empresas aliadas
+Descubre qué hacen, en qué problemas trabajan y cómo usan la IA en su día a día.
+
+### Conversa sobre oportunidades laborales
+Habla directo con sus equipos sobre prácticas, empleo y cómo entrar a su industria.
+
+### Conecta con expertos del rubro
+Haz preguntas, pide consejos y suma contactos de especialistas del sector.
+Sábado 5 de diciembre · Auditorio FIIS, UNI. Recibes tu pasaporte de stands al registrarte, desde las 9:00 a. m.
+
+Premios
+
+## Lo que
+te llevas
+Hay premios para los equipos ganadores y sorteos para animar la Gran Final. Los mini-retos también reparten premios entre todas las personas que asistan.
+Equipos ganadores
+S/ 2 000
+
+### En premios
+S/ 1 000 para el ganador de Fintech, el track dorado, y S/ 500 para el ganador de cada uno de los otros dos tracks: Energía y Educación.★ Track dorado
+Cartas oferta
+
+### Fintech · Millennium
+Cada integrante del equipo ganador de Fintech recibe una carta oferta para entrar a trabajar en Millennium, con una entrevista de por medio. Además de los S/ 1 000.En vivo
+Cursos
+
+### Sorteo en vivo
+Sorteamos cursos durante la semana y en la Gran Final.Para ti
+Merch
+
+### Sorteo de merch
+También sorteamos merch durante el evento, con el apoyo de ToDoStudents.
+En la Gran Final, los sorteos son solo para quienes están en la sala.
+
+Hay algo en la oscuridad · HACK[CIS] UNI 2026 presenta
+
+## Próximamente
+Mentores y jurados
+Los anunciamos muy pronto.
+Estreno · 13/11
+--d--h--m--s
+
+¡Shhh! Es secreto
+
+Quiénes lo hacen posible
+
+## Marcas que
+apuestan por ti
+
+Organizan
+![IEEE Student Branch UNI e IEEE Computational Intelligence Society](/logos/ieee-cis-uni.webp)![Developer Student Club UNI](/logos/dsc-uni.webp)
+
+Sponsor oficial
+[![Ravn · Sponsor oficial](/logos/ravn.svg)](https://www.ravn.com/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)
+
+Sponsors de track
+[![Zeia · Track Energía](/logos/zeia-blanco.png)](https://zeia.com.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[![Manantial · Track Educación](/logos/manantial-color.png)](https://manantial.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[![Millennium · Track Fintech](/logos/millennium-blanco.png)](https://millennium.ky/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)
+
+Sponsors del evento
+[¡Vengo con cursos y más!![Futura](/logos/futura.png)](https://futuradata.pe/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[¡Vengo con la merch y mucho más!![ToDoStudents](/logos/todostudents-blanco.png)](https://todostudents.com/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[¡Vengo a hacer hablar a tu proyecto!![Sol AI](/logos/sol-ai-blanco.svg)](https://www.buildsol.ai/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)
+
+Con el apoyo de
+[![We Educación Ejecutiva](/logos/we-educacion.png)](https://www.we-educacion.com/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[MayuGo](https://www.mayugo.net/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[![Datux Perú](/logos/datux.png)](https://www.datuxonline.com/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)
+![DSC PUCP](/logos/dsc-pucp.webp)
+
+Aliados de difusión
+[![START Perú](/logos/start-peru.svg)](https://www.startperu.org/?utm_source=hackcis.lat&utm_medium=sponsor&utm_campaign=hackcis-uni-2026)[Conoce más de ellos ](/sponsors)
+
+### Sé sponsor
+Patrocina un track, plantea tu reto y conoce a quienes lo resuelven.
+
+- Exclusividad: un solo sponsor por track.
+- Stand en la feria de la Gran Final, afuera del auditorio.
+- Una sección con tu marca en la web del evento.
+- Acceso a las 5 soluciones finalistas de tu track.[Quiero ser sponsor ](https://wa.me/51948223332?text=Hola%2C%20vi%20en%20la%20web%20de%20HACK%5BCIS%5D%20UNI%202026%20que%20puedo%20ser%20sponsor%20y%20quisiera%20m%C3%A1s%20informaci%C3%B3n.)
+
+### Sé mentor o jurado
+No pedimos dinero: pedimos tu tiempo y tu criterio.
+
+- Mentor. Acompañas a los equipos de un track durante el build, entre 1 y 2 horas al día.
+- Jurado de la Gran Final. Evalúas los pitch y las demos de los finalistas el sábado 5 de diciembre.
+- Revisor de proyectos. Opcional: del 2 al 4 de diciembre revisas los proyectos entregados para elegir a los finalistas.[Quiero ser mentor o jurado ](https://wa.me/51948223332?text=Hola%2C%20vi%20en%20la%20web%20de%20HACK%5BCIS%5D%20UNI%202026%20que%20puedo%20postular%20como%20mentor%20o%20jurado%20y%20quisiera%20m%C3%A1s%20informaci%C3%B3n.)
+
+Comunidad
+
+## Entra antes
+que nadie
+[
+
+### WhatsApp
+Avisos oficiales, fechas y links de las sesiones. Solo lectura, sin ruido.](https://chat.whatsapp.com/K2kUuRiNwT80ioQOrtQCwv)[
+
+### Discord
+Material gratuito del Bootcamp para todos. Los canales de hackers se abren con tu código al inscribirte.](https://discord.gg/CdhVv8DBjv)
+
+Dudas
+
+## Preguntas
+frecuentes
+
+¿Qué es HACK[CIS] UNI 2026 y quién lo organiza?
+Es una hackathon nacional de IA agéntica en el Perú: The Agentic Era. La organizan IEEE CIS UNI y DSC UNI. Reúne un Bootcamp virtual, unas 100 horas de construcción y una Gran Final presencial en la UNI, en Lima.
+
+¿Quién puede participar?
+Estudiantes universitarios y de institutos de todo el país, con carné o código de matrícula. Hay 250 cupos y, al llenarse, una lista de espera de hasta 50 personas.
+
+¿Me inscribo solo o con mi equipo?
+Te inscribes solo. Armas tu equipo hasta el sábado 28 de noviembre a las 11:59 p. m.: de 2 a 4 integrantes, de las carreras o facultades que quieran (a pedido de ustedes, ya no es obligatorio que sean distintas).
+
+¿Qué pasa si no paso a finalista?
+Todos los equipos construyen. Los 15 finalistas, 5 por track, se anuncian el sábado 5 en la misma Gran Final y hacen pitch ese día. Para pitchear, los equipos de 4 necesitan al menos 2 personas presentes y los de 2 o 3, al menos 1; los de provincia o del extranjero, al menos 1. Si no quedas, igual te llevas lo que construiste, el Bootcamp: entrenamiento en prototipado rápido y pitch, además de la comunidad.
+
+¿Necesito experiencia con IA?
+No. En el Bootcamp te enseñamos a usar herramientas de IA gratuitas para estudiantes.
+
+¿De quién es la solución que construyo?
+La autoría es de tu equipo. Las soluciones quedan como repositorio open source con licencia MIT, a total disposición de los sponsors para pilotearlas sin comprarlas.
+
+¿Cuándo y dónde es?
+El Bootcamp es virtual, del 23 al 27 de noviembre. El hackathon va del 28 de noviembre al 5 de diciembre, y la Gran Final es presencial el sábado 5 en el Auditorio de la FIIS de la UNI.
+
+¿Todavía puedo inscribirme?
+No: las inscripciones ya cerraron. Si ya te inscribiste, entra con «Iniciar sesión» para ver tu panel, tu equipo y la data de los retos.
+
+¿Cuánto dura el build?
+112 horas, del sábado 28 de noviembre a las 00:00 al miércoles 2 de diciembre a las 4:00 p. m. Construyen todos los equipos. Después viene la revisión y, el sábado 5, la Gran Final.
+
+¿Cuáles son los tracks?
+Hay tres: IA & Energía, con Zeia como sponsor; IA & Educación, con Manantial; e IA & Fintech, con Millennium, el track dorado. Cada sponsor presenta su reto el viernes 27 de noviembre a las 8:30 p. m.
+
+¿Y si no vivo en Lima?
+Puedes participar desde cualquier parte del país. La Gran Final es presencial en Lima, así que lo ideal es que tu equipo tenga al menos una persona que pueda asistir.
+
+![Robot de CIS UNI con un megáfono](/robot.webp)
+¡A construir!
+
+## Ya empezó.
+A construir.
+[Iniciar sesión →](/mi-inscripcion)
+Inscripciones abren el 13/11
+--d--h--m--s
+
+Organizado por IEEE CIS UNI y DSC UNI.
+[LinkedIn ↗](https://www.linkedin.com/company/ieee-cis-uni/)[Instagram ↗](https://www.instagram.com/ieeecisuni)
+
+![IEEE Student Branch UNI e IEEE Computational Intelligence Society](/logos/ieee-cis-uni.webp)![Developer Student Club UNI](/logos/dsc-uni.webp)
+HACK[CIS]

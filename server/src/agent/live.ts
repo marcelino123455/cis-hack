@@ -1,0 +1,135 @@
+import type {
+  Message, MessageParam, MessageStreamParams, RawMessageStreamEvent, ToolResultBlockParam,
+} from '@anthropic-ai/sdk/resources/messages/messages'
+import type { ChatRequest } from '../../../shared/types.js'
+import type { Dataset } from '../dataset.js'
+import { defaultSuggestions } from './offline.js'
+import { FOLLOWUP_MARKER, systemPrompt } from './prompt.js'
+import { anthropicTools, createToolRunner, type Emit } from './tools.js'
+
+type MessageStream = AsyncIterable<RawMessageStreamEvent> & {
+  finalMessage(): Promise<Pick<Message, 'content' | 'stop_reason'>>
+}
+
+export interface LiveClient {
+  messages: {
+    stream(params: MessageStreamParams, options: { signal: AbortSignal }): MessageStream
+  }
+}
+
+function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): MessageParam[] {
+  const recent = request.messages.slice(-40)
+  const firstUser = recent.findIndex(({ role }) => role === 'user')
+  const messages: MessageParam[] = recent.slice(firstUser).map(({ role, content }) => ({ role, content }))
+  const last = messages.at(-1)!
+  last.content = [
+    { type: 'text', text: String(last.content) },
+    { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}.` },
+  ]
+  return messages
+}
+
+/** Retiene únicamente el sufijo que podría pertenecer a un marcador partido entre dos eventos. */
+function holdMarkerPrefix(buffer: string) {
+  for (let size = Math.min(FOLLOWUP_MARKER.length - 1, buffer.length); size > 0; size--) {
+    if (FOLLOWUP_MARKER.startsWith(buffer.slice(-size))) return size
+  }
+  return 0
+}
+
+function textStream(emit: Emit) {
+  let pending = ''
+  let followups: string | undefined
+  return {
+    async push(delta: string) {
+      if (followups !== undefined) {
+        followups += delta
+        return
+      }
+      pending += delta
+      const marker = pending.indexOf(FOLLOWUP_MARKER)
+      if (marker >= 0) {
+        const body = pending.slice(0, marker)
+        if (body) await emit({ type: 'text', delta: body })
+        followups = pending.slice(marker + FOLLOWUP_MARKER.length)
+        pending = ''
+        return
+      }
+      const end = pending.length - holdMarkerPrefix(pending)
+      if (end) await emit({ type: 'text', delta: pending.slice(0, end) })
+      pending = pending.slice(end)
+    },
+    finish() {
+      // Un marcador truncado no debe aparecer como parte de la respuesta.
+      const suggestions = (followups ?? '').split(/\r?\n/)
+        .map((line) => line.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, ''))
+        .filter((line) => line.endsWith('?') && line.length <= 160)
+      const unique = [...new Set(suggestions)]
+      return unique.length >= 2 ? unique.slice(0, 3) : [...new Set([...unique, ...defaultSuggestions])].slice(0, 2)
+    },
+  }
+}
+
+export async function streamLive(
+  client: LiveClient,
+  model: string,
+  data: Dataset,
+  source: 'processed' | 'sample',
+  request: ChatRequest,
+  emit: Emit,
+  signal: AbortSignal,
+  /** Opcional: se llama con el `usage` de cada respuesta (tope de gasto, ver spend.ts). */
+  onUsage?: (usage: unknown) => void,
+) {
+  const messages = buildHistory(request, source)
+  const tools = createToolRunner(data, emit, signal)
+  for (let turn = 0; turn < 8; turn++) {
+    signal.throwIfAborted()
+    const stream = client.messages.stream({
+      model,
+      max_tokens: 1000,
+      system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
+      tools: anthropicTools,
+      messages: [...messages],
+    }, { signal })
+    const response = textStream(emit)
+
+    for await (const event of stream) {
+      signal.throwIfAborted()
+      if (event.type === 'content_block_start' && event.content_block.type === 'text' && event.content_block.text) {
+        await response.push(event.content_block.text)
+      } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+        await response.push(event.delta.text)
+      }
+    }
+
+    signal.throwIfAborted()
+    const message = await stream.finalMessage()
+    onUsage?.((message as { usage?: unknown }).usage)
+    if (message.stop_reason === 'refusal' || message.stop_reason === 'max_tokens') {
+      throw new Error('La respuesta en línea quedó incompleta.')
+    }
+    const calls = message.content.filter((block) => block.type === 'tool_use')
+    if (!calls.length) {
+      if (!message.content.some((block) => block.type === 'text' && block.text.trim())) {
+        throw new Error('El agente en línea devolvió una respuesta vacía.')
+      }
+      await emit({ type: 'suggestions', items: response.finish() })
+      return
+    }
+
+    messages.push({ role: 'assistant', content: message.content })
+    const results: ToolResultBlockParam[] = []
+    for (const { id, name, input } of calls) {
+      const result = await tools.invoke(name, input, id)
+      results.push({
+        type: 'tool_result',
+        tool_use_id: id,
+        content: result.ok ? JSON.stringify(result.value) : result.error,
+        is_error: !result.ok,
+      })
+    }
+    messages.push({ role: 'user', content: results })
+  }
+  throw new Error('Se alcanzó el límite de consultas del agente.')
+}

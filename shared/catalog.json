@@ -1,0 +1,198 @@
+{
+  "_nota": "Catálogo de equipos de la sede (derivado del unifilar y de los puntos del CSV). Es la ÚNICA fuente de ids/nombres: pipeline, servidor y web lo leen. 'rawUnit' es la unidad real de 'Potencia activa total' en el CSV: 'MW' => multiplicar x1000 para obtener kW. La jerarquía eléctrica (parentId) es la hipótesis de trabajo validada con correlaciones (ver docs/07). 'zone' es una ubicación REFERENCIAL para la maqueta 3D.",
+  "site": {
+    "id": "sede-piloto",
+    "name": "Tienda piloto",
+    "type": "Tienda por departamento",
+    "floors": 4,
+    "supplyMV_kV": 22.9,
+    "contractedKw": 686,
+    "tariffNote": "Cliente libre en media tensión; potencia contratada 686 kW en HP y HFP."
+  },
+  "equipment": [
+    {
+      "id": "grid",
+      "name": "Red eléctrica",
+      "short": "Red 22,9 kV",
+      "description": "Entrada de energía de la concesionaria en media tensión (22,9 kV). De aquí sale todo lo que paga en su recibo.",
+      "kind": "grid", "group": "supply", "zone": "yard",
+      "parentId": null, "csvPoint": null, "measured": false, "rawUnit": null
+    },
+    {
+      "id": "mv-cell",
+      "name": "Celda de llegada",
+      "short": "Celda MT",
+      "description": "Interruptor principal de media tensión (24 kV, 630 A) que protege y conecta la tienda a la red.",
+      "kind": "switchgear", "group": "supply", "zone": "yard",
+      "parentId": "grid", "csvPoint": null, "measured": false, "rawUnit": null
+    },
+    {
+      "id": "tr-1",
+      "name": "Transformador TR-1",
+      "short": "TR-1 · 630 kVA",
+      "description": "Baja la tensión de la red para alimentar la iluminación y los tableros de emergencia (630 kVA).",
+      "kind": "transformer", "group": "supply", "zone": "yard",
+      "parentId": "mv-cell", "csvPoint": null, "measured": false, "rawUnit": null, "ratedKva": 630
+    },
+    {
+      "id": "tr-2",
+      "name": "Transformador TR-2",
+      "short": "TR-2 · 1 250 kVA",
+      "description": "Transformador más grande: alimenta todo el aire acondicionado de la tienda (1 250 kVA).",
+      "kind": "transformer", "group": "supply", "zone": "yard",
+      "parentId": "mv-cell", "csvPoint": null, "measured": false, "rawUnit": null, "ratedKva": 1250
+    },
+    {
+      "id": "generator",
+      "name": "Grupo electrógeno",
+      "short": "Generador 300 kW",
+      "description": "Generador de respaldo (300 kW): entra solo si falla la red. En los 6 meses medidos no se usó.",
+      "kind": "generator", "group": "emergency", "zone": "yard",
+      "parentId": null, "csvPoint": null, "measured": false, "rawUnit": null, "ratedKw": 300
+    },
+    {
+      "id": "tg-tr1",
+      "name": "Tablero general de iluminación",
+      "short": "TG-TR1",
+      "description": "Tablero que reparte la energía del TR-1 a la iluminación de los 4 pisos.",
+      "kind": "board", "group": "lighting", "zone": "tech-room",
+      "parentId": "tr-1", "csvPoint": "Llave general TG-TR1", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "light-1",
+      "name": "Iluminación · Piso 1",
+      "short": "Luces P1",
+      "description": "Luces de la sala de ventas del primer piso (TD-A1).",
+      "kind": "lighting", "group": "lighting", "zone": "floor-1",
+      "parentId": "tg-tr1", "csvPoint": "Tablero TD-A1 (Alumbrado Primer Piso)", "measured": true, "rawUnit": "kW", "floor": 1
+    },
+    {
+      "id": "light-2",
+      "name": "Iluminación · Piso 2",
+      "short": "Luces P2",
+      "description": "Luces de la sala de ventas del segundo piso (TD-A2).",
+      "kind": "lighting", "group": "lighting", "zone": "floor-2",
+      "parentId": "tg-tr1", "csvPoint": "Tablero TD-A2 (Alumbrado Segundo Piso)", "measured": true, "rawUnit": "kW", "floor": 2
+    },
+    {
+      "id": "light-3",
+      "name": "Iluminación · Piso 3",
+      "short": "Luces P3",
+      "description": "Luces de la sala de ventas del tercer piso (TD-A3).",
+      "kind": "lighting", "group": "lighting", "zone": "floor-3",
+      "parentId": "tg-tr1", "csvPoint": "Tablero TD-A3 (Alumbrado  Tercer Piso)", "measured": true, "rawUnit": "kW", "floor": 3
+    },
+    {
+      "id": "light-4",
+      "name": "Iluminación · Piso 4",
+      "short": "Luces P4",
+      "description": "Luces de la sala de ventas del cuarto piso (TD-A4).",
+      "kind": "lighting", "group": "lighting", "zone": "floor-4",
+      "parentId": "tg-tr1", "csvPoint": "Tablero TD-A4 (Alumbrado Cuarto Piso)", "measured": true, "rawUnit": "kW", "floor": 4
+    },
+    {
+      "id": "tta-normal",
+      "name": "Transferencia · red normal",
+      "short": "TTA · normal",
+      "description": "Conmutador automático (TTA-TR1), lado red normal: alimenta el tablero de emergencia mientras hay corriente de la red.",
+      "kind": "transfer", "group": "emergency", "zone": "tech-room",
+      "parentId": "tr-1", "csvPoint": "Red normal", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "tta-emergency",
+      "name": "Transferencia · generador",
+      "short": "TTA · generador",
+      "description": "Mismo conmutador (TTA-TR1), lado generador: solo marca consumo si se corta la red. Registró 0 en los 6 meses.",
+      "kind": "transfer", "group": "emergency", "zone": "tech-room",
+      "parentId": "generator", "csvPoint": "Red de emergencia", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "tge",
+      "name": "Tablero general de emergencia",
+      "short": "TGE-TR1",
+      "description": "Tablero de los servicios que no pueden quedarse sin luz (emergencia, UPS, fuerza esencial).",
+      "kind": "board", "group": "emergency", "zone": "tech-room",
+      "parentId": "tta-normal", "csvPoint": "Llave General TGE-TR1", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "td-fe",
+      "name": "Fuerza de emergencia",
+      "short": "TD-FE",
+      "description": "Tablero de fuerza de emergencia (TD-FE): equipos esenciales alimentados desde el tablero de emergencia.",
+      "kind": "board", "group": "emergency", "zone": "tech-room",
+      "parentId": "tge", "csvPoint": "Tablero TD-FE", "measured": true, "rawUnit": "kW"
+    },
+    {
+      "id": "tg-tr2",
+      "name": "Tablero general de aire acondicionado",
+      "short": "TG-TR2 (TF-AA)",
+      "description": "Tablero que reparte la energía del TR-2 a todos los equipos de aire acondicionado. Es la suma de los 8 equipos de abajo.",
+      "kind": "board", "group": "hvac", "zone": "tech-room",
+      "parentId": "tr-2", "csvPoint": "TG-TR2 (TF-AA)", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "chiller-1",
+      "name": "Chiller 1",
+      "short": "Chiller 1",
+      "description": "Enfriador de agua n.º 1: fabrica el agua helada que enfría toda la tienda. Es el equipo individual que más consume.",
+      "kind": "chiller", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "Chiller 1", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "chiller-2",
+      "name": "Chiller 2",
+      "short": "Chiller 2",
+      "description": "Enfriador de agua n.º 2: trabaja junto al Chiller 1 en horas de tienda abierta.",
+      "kind": "chiller", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "Chiller 2", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "pump-primary",
+      "name": "Bombas de agua helada · primarias",
+      "short": "Bombas BAHP",
+      "description": "Bombas (TF-BAHP) que mueven el agua helada entre los chillers y el resto del sistema.",
+      "kind": "pump", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "TF-BAHP", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "pump-secondary",
+      "name": "Bombas de agua helada · secundarias",
+      "short": "Bombas BAHS",
+      "description": "Bombas (TF-BAHS) que reparten el agua helada hacia las unidades que enfrían cada piso.",
+      "kind": "pump", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "TF-BAHS", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "ahu-1",
+      "name": "Unidad manejadora de aire 1",
+      "short": "UMA 1",
+      "description": "Gran ventilador con serpentín (TF-UMAS 1) que sopla aire frío a la sala de ventas.",
+      "kind": "ahu", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "TF-UMAS 1", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "ahu-2",
+      "name": "Unidad manejadora de aire 2",
+      "short": "UMA 2",
+      "description": "Segundo ventilador con serpentín (TF-UMAS 2) que sopla aire frío a la sala de ventas.",
+      "kind": "ahu", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "TF-UMAS 2", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "ventilation",
+      "name": "Ventilación mecánica",
+      "short": "Ventilación",
+      "description": "Ventiladores de renovación de aire (TF-VM). Es el único equipo de aire que nunca se apaga del todo.",
+      "kind": "ventilation", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "TF-VM", "measured": true, "rawUnit": "MW"
+    },
+    {
+      "id": "hvac-sub",
+      "name": "Subtablero de aire acondicionado AA1",
+      "short": "Sub AA1",
+      "description": "Subtablero con los circuitos AA1 (unidades de aire acondicionado menores). Su punto de medición necesita confirmación en campo.",
+      "kind": "board", "group": "hvac", "zone": "roof",
+      "parentId": "tg-tr2", "csvPoint": "SUBTD TG-TR2 (TF-AA1)", "measured": true, "rawUnit": "MW"
+    }
+  ]
+}

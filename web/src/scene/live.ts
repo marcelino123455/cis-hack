@@ -1,0 +1,187 @@
+import { useFrame } from '@react-three/fiber'
+import { Color } from 'three'
+import type { Equipment, Profiles } from '@shared/types'
+import { useDataset } from '../data/useDataset'
+import { useUI } from '../store'
+import { type Atmosphere, makeAtmosphere, updateAtmosphere } from './atmosphere'
+import { clamp01, damp, heatColor } from './palette'
+
+/**
+ * Estado "vivo" de la escena. Se recalcula cada frame desde useUI/useDataset (sin re-renderizar React)
+ * y lo leen los componentes 3D de forma imperativa.
+ */
+export interface LiveItem {
+  /** kW suavizado a la hora del reloj */
+  kw: number
+  /** kW / pico propio (0..1): ritmo de ventiladores, % de luminarias encendidas… */
+  act: number
+  /** posición en la rampa de calor (0..1) */
+  t: number
+  /** S/ por hora (kW × precio marginal) */
+  cost: number
+  color: Color
+  /** 0..1: atenuación (otros equipos mientras algo está resaltado/seleccionado) */
+  dim: number
+  hov: number
+  sel: number
+  hl: number
+  /** tiene serie propia (medido) o derivada de sus hijos */
+  known: boolean
+  measured: boolean
+}
+
+export const live: Record<string, LiveItem> = {}
+export function getLive(id: string): LiveItem {
+  return (live[id] ??= {
+    kw: 0, act: 0, t: 0, cost: 0, color: heatColor(0), dim: 0, hov: 0, sel: 0, hl: 0, known: false, measured: false,
+  })
+}
+
+/** Estado global de la escena (hora, atmósfera, pulso…). */
+export const env = {
+  hour: 13,
+  time: 0,
+  pulse: 0,                // 0..1 oscilante (resaltados)
+  anyHl: false,
+  metric: 'power' as 'power' | 'cost',
+  price: 0.22,
+  atm: makeAtmosphere(),
+  intro: 1,                // 0..1 progreso de la intro (1 = terminada)
+  introActive: false,
+  shadowDirty: true,
+  lastShadowHour: -99,
+  night: 0,
+  frames: 0,
+  /** equipos de la cadena eléctrica resaltada (selección/resaltado + ancestros); null = nada que resaltar */
+  chain: null as Set<string> | null,
+}
+
+interface Series { wd: number[]; we: number[]; peak: number; measured: boolean; ref: number }
+let chainKeyPrev = ''
+let seriesKey: Profiles | undefined
+let seriesById: Record<string, Series> = {}
+
+function buildSeries(profiles: Profiles, byId: Record<string, Equipment>) {
+  const kids: Record<string, string[]> = {}
+  for (const e of Object.values(byId)) if (e.parentId) (kids[e.parentId] ??= []).push(e.id)
+  const out: Record<string, Series> = {}
+  const get = (id: string): Series => {
+    if (out[id]) return out[id]
+    const p = profiles[id]
+    if (p) {
+      return (out[id] = { wd: p.weekday, we: p.weekend, peak: Math.max(...p.weekday, ...p.weekend, 0), measured: true, ref: 1 })
+    }
+    const wd = new Array<number>(24).fill(0), we = new Array<number>(24).fill(0)
+    for (const k of kids[id] ?? []) {
+      const s = get(k)
+      for (let i = 0; i < 24; i++) { wd[i] += s.wd[i]; we[i] += s.we[i] }
+    }
+    return (out[id] = { wd, we, peak: Math.max(...wd, ...we, 0), measured: false, ref: 1 })
+  }
+  for (const id of Object.keys(byId)) get(id)
+
+  // Referencias de escala para la rampa de calor:
+  //  - hojas (cargas finales): pico mayor entre todas → permite comparar "quién gasta qué"
+  //  - tableros agregados: pico mayor entre agregados medidos
+  //  - transformadores: carga respecto de su potencia nominal (fp ≈ 0,9)
+  let leafRef = 1, aggRef = 1
+  for (const [id, s] of Object.entries(out)) {
+    if (!s.measured) continue
+    if ((kids[id] ?? []).length === 0) leafRef = Math.max(leafRef, s.peak)
+    else aggRef = Math.max(aggRef, s.peak)
+  }
+  for (const [id, s] of Object.entries(out)) {
+    const e = byId[id]
+    if (e.kind === 'transformer' && e.ratedKva) s.ref = e.ratedKva * 0.9
+    else if (!s.measured) s.ref = Math.max(s.peak, 1)
+    else s.ref = (kids[id] ?? []).length === 0 ? leafRef : aggRef
+  }
+  return out
+}
+
+const sample = (arr: number[], hour: number) => {
+  const h = ((hour % 24) + 24) % 24
+  const i = Math.floor(h)
+  const f = h - i
+  return arr[i % 24] + (arr[(i + 1) % 24] - arr[i % 24]) * f
+}
+
+/** kW (instantáneo, sin suavizar) de un equipo a la hora indicada; null si no hay datos. */
+export function kwAt(id: string, hour: number, dayType: 'weekday' | 'weekend'): number | null {
+  const s = seriesById[id]
+  if (!s) return null
+  return sample(dayType === 'weekday' ? s.wd : s.we, hour)
+}
+
+export function peakOf(id: string): number { return seriesById[id]?.peak ?? 0 }
+
+/** Componente "motor": actualiza `live` y `env` antes que cualquier otro useFrame. */
+export function Sim() {
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 0.1)
+    const ui = useUI.getState()
+    const ds = useDataset.getState()
+    env.time += dt
+    env.frames++
+    const snap = env.frames < 4 ? 1000 : 1   // primeros frames: sin transiciones (capturas y carga inicial)
+    env.hour = ui.hour
+    env.metric = ui.metric
+    env.pulse = 0.5 + 0.5 * Math.sin(env.time * 4.2)
+    env.price = ds.summary?.money.marginalPricePerKwhPEN ?? 0.22
+
+    updateAtmosphere(env.atm, ui.hour)
+    env.night = env.atm.night
+    if (Math.abs(ui.hour - env.lastShadowHour) > 0.2) { env.shadowDirty = true; env.lastShadowHour = ui.hour }
+
+    if (ds.profiles && ds.profiles !== seriesKey) {
+      seriesKey = ds.profiles
+      seriesById = buildSeries(ds.profiles, ds.byId)
+    }
+
+    const focusIds = ui.highlightIds.length ? ui.highlightIds : ui.selectedId ? [ui.selectedId] : []
+    const chainKey = focusIds.join('|') + ds.status
+    if (chainKey !== chainKeyPrev) {
+      chainKeyPrev = chainKey
+      if (!focusIds.length) env.chain = null
+      else {
+        const chain = new Set<string>()
+        for (const id of focusIds) {
+          let cur: string | null | undefined = id
+          let guard = 0
+          while (cur && guard++ < 12) { chain.add(cur); cur = ds.byId[cur]?.parentId }
+        }
+        env.chain = chain
+      }
+    }
+    const hlSet = new Set(ui.highlightIds)
+    env.anyHl = hlSet.size > 0
+    const focus = ui.selectedId !== null
+    for (const id of Object.keys(seriesById)) {
+      const s = seriesById[id]
+      const L = getLive(id)
+      const target = sample(ui.dayType === 'weekday' ? s.wd : s.we, ui.hour)
+      L.kw = L.known ? damp(L.kw, target, 7 * snap, dt) : target   // primer dato: sin transición
+      L.act = s.peak > 0 ? clamp01(L.kw / s.peak) : 0
+      L.t = clamp01(L.kw / s.ref)
+      L.cost = L.kw * env.price
+      heatColor(L.t, L.color)
+      L.known = true
+      L.measured = s.measured
+    }
+    // estados de interacción (también para ids sin serie, p. ej. si el catálogo aún no cargó)
+    for (const id of Object.keys(live)) {
+      const L = live[id]
+      const hl = hlSet.has(id)
+      const sel = ui.selectedId === id
+      const dimT = env.anyHl ? (hl ? 0 : 0.85) : focus ? (sel ? 0 : 0.45) : 0
+      L.dim = damp(L.dim, dimT, 6 * snap, dt)
+      L.hov = damp(L.hov, ui.hoveredId === id ? 1 : 0, 14 * snap, dt)
+      L.sel = damp(L.sel, sel ? 1 : 0, 8 * snap, dt)
+      L.hl = damp(L.hl, hl ? 1 : 0, 8 * snap, dt)
+    }
+    void state
+  }, -100)
+  return null
+}
+
+export type { Atmosphere }

@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Hono } from 'hono'
+import type { BiChartResponse } from '../../shared/bi.js'
+import { buildChart } from '../src/bi/charts.js'
+import type { BiClient } from '../src/bi/planner.js'
+import { registerBi } from '../src/bi/routes.js'
+import { planWithRules } from '../src/bi/rules.js'
+import { loadSample, post } from './support.js'
+
+const { data } = loadSample()
+
+function appWith(client: BiClient | null) {
+  const app = new Hono()
+  registerBi(app, loadSample, { client, model: 'm' })
+  return app
+}
+
+test('buildChart agrupa por mes, día, perfil y equipo con unidades coherentes', () => {
+  const months = buildChart(data, { title: 't', equipmentIds: ['chiller-1', 'chiller-2'], metric: 'kwh', groupBy: 'month' })
+  assert.equal(months.kind, 'bar')
+  assert.equal(months.labels.length, 6)
+  assert.equal(months.series.length, 2)
+  const sum = months.series[0].values.reduce<number>((a, v) => a + (v ?? 0), 0)
+  assert.ok(Math.abs(sum - months.totals[0].value) / months.totals[0].value < 0.01)
+
+  const profile = buildChart(data, { title: 't', equipmentIds: ['light-2'], metric: 'kw', groupBy: 'hourOfDay' })
+  assert.equal(profile.labels.length, 24)
+  assert.equal(profile.unit, 'kW')
+
+  const night = buildChart(data, { title: 't', equipmentIds: ['light-1'], metric: 'kwh', groupBy: 'hourOfDay', fromHour: 0, toHour: 7 })
+  assert.deepEqual(night.labels, ['00h', '01h', '02h', '03h', '04h', '05h', '06h'])
+
+  const ranking = buildChart(data, { title: 't', equipmentIds: ['tg-tr2', 'tg-tr1', 'tge'], metric: 'pen', groupBy: 'equipment' })
+  assert.equal(ranking.series.length, 1)
+  assert.equal(ranking.labels.length, 3)
+  assert.equal(ranking.unit, 'S/')
+})
+
+test('buildChart pasa a días si se piden demasiadas horas y rechaza equipos inválidos', () => {
+  const long = buildChart(data, { title: 't', equipmentIds: ['tg-tr1'], metric: 'kw', groupBy: 'hour' })
+  assert.ok(long.labels.length <= 400)
+  assert.match(long.note, /por día/)
+  const week = buildChart(data, { title: 't', equipmentIds: ['tg-tr1'], metric: 'kw', groupBy: 'hour', startDate: '2026-07-01', endDate: '2026-07-03' })
+  assert.equal(week.labels.length, 72)
+  assert.throws(() => buildChart(data, { title: 't', equipmentIds: ['nada'], metric: 'kw', groupBy: 'day' }), /No existe/)
+})
+
+test('las reglas entienden pedidos frecuentes en español', () => {
+  const a = planWithRules(data, 'Compárame los chillers en hora punta de julio')
+  assert.deepEqual(a.equipmentIds, ['chiller-1', 'chiller-2'])
+  assert.equal(a.fromHour, 18)
+  assert.equal(a.startDate?.slice(5, 7), '07')
+  const b = planWithRules(data, '¿Cuánto me cuestan las luces de noche?')
+  assert.equal(b.metric, 'pen')
+  assert.deepEqual([b.fromHour, b.toHour], [0, 7])
+  assert.ok(b.equipmentIds.every((id) => id.startsWith('light-')))
+  const c = planWithRules(data, 'ranking de qué consume más')
+  assert.equal(c.groupBy, 'equipment')
+  const d = planWithRules(data, 'perfil del piso 2')
+  assert.deepEqual(d.equipmentIds, ['light-2'])
+  assert.equal(d.groupBy, 'hourOfDay')
+})
+
+test('las reglas modifican el gráfico actual sin perder lo que no se menciona', () => {
+  const base = planWithRules(data, 'compara los chillers en hora punta de julio')
+  const soles = planWithRules(data, 'ahora en soles', base)
+  assert.equal(soles.metric, 'pen')
+  assert.deepEqual(soles.equipmentIds, base.equipmentIds)
+  assert.equal(soles.fromHour, 18)
+  assert.equal(soles.startDate, base.startDate)
+  const piso = planWithRules(data, 'solo el piso 2', soles)
+  assert.deepEqual(piso.equipmentIds, ['light-2'])
+  assert.equal(piso.metric, 'pen')
+  const todo = planWithRules(data, 'todo el día y todo el periodo', piso)
+  assert.equal(todo.fromHour, undefined)
+  assert.equal(todo.startDate, undefined)
+})
+
+test('/api/bi/chart envía el gráfico actual a la IA cuando se pide un ajuste', async () => {
+  let sent = ''
+  const client: BiClient = { messages: { async create(body) {
+    sent = String(body.messages[0].content)
+    return { content: [{ type: 'tool_use', id: 't', name: 'crear_grafico', caller: { type: 'direct' },
+      input: { title: 'x', equipmentIds: ['chiller-1'], metric: 'pen', groupBy: 'month' } }] as never }
+  } } }
+  const base = { title: 'b', equipmentIds: ['chiller-1'], metric: 'kwh', groupBy: 'month' }
+  const r = await (await appWith(client).request('/api/bi/chart', post({ prompt: 'en soles', base }))).json() as BiChartResponse
+  assert.match(sent, /Gráfico actual/)
+  assert.equal(r.chart.spec.metric, 'pen')
+})
+
+test('/api/bi/chart usa la IA si responde con la herramienta', async () => {
+  const client: BiClient = { messages: { async create() {
+    return { content: [
+      { type: 'tool_use', id: 't1', name: 'crear_grafico', caller: { type: 'direct' },
+        input: { title: 'Chillers por mes', equipmentIds: ['chiller-1'], metric: 'kwh', groupBy: 'month' } },
+      { type: 'text', text: 'Muestra el consumo mensual.', citations: null },
+    ] as never }
+  } } }
+  const res = await appWith(client).request('/api/bi/chart', post({ prompt: 'chillers por mes' }))
+  const body = await res.json() as BiChartResponse
+  assert.equal(res.status, 200)
+  assert.equal(body.source, 'ia')
+  assert.equal(body.chart.spec.title, 'Chillers por mes')
+  assert.equal(body.explanation, 'Muestra el consumo mensual.')
+})
+
+test('/api/bi/chart cae a las reglas si la IA falla o elige algo inválido', async () => {
+  const broken: BiClient = { messages: { async create() { throw new Error('cuota') } } }
+  const r1 = await (await appWith(broken).request('/api/bi/chart', post({ prompt: 'luces por mes' }))).json() as BiChartResponse
+  assert.equal(r1.source, 'reglas')
+  const invalid: BiClient = { messages: { async create() {
+    return { content: [{ type: 'tool_use', id: 't', name: 'crear_grafico', caller: { type: 'direct' }, input: { title: 'x', equipmentIds: [], metric: 'kwh', groupBy: 'month' } }] as never }
+  } } }
+  const r2 = await (await appWith(invalid).request('/api/bi/chart', post({ prompt: 'aire por mes' }))).json() as BiChartResponse
+  assert.equal(r2.source, 'reglas')
+  assert.deepEqual(r2.chart.spec.equipmentIds, ['tg-tr2'])
+})
+
+test('/api/bi/chart cuenta el gasto y no llama a la IA si se alcanzó el tope', async () => {
+  let calls = 0
+  const recorded: unknown[] = []
+  let over = false
+  const client: BiClient = { messages: { async create() {
+    calls++
+    return { usage: { input_tokens: 1000, output_tokens: 100 }, content: [{ type: 'tool_use', id: 't', name: 'crear_grafico', caller: { type: 'direct' },
+      input: { title: 'x', equipmentIds: ['tge'], metric: 'kwh', groupBy: 'month' } }] as never }
+  } } }
+  const app = new Hono()
+  registerBi(app, loadSample, { client, model: 'm', spend: { record: (_m, u) => recorded.push(u), exceeded: () => over } })
+  const r1 = await (await app.request('/api/bi/chart', post({ prompt: 'emergencia por mes' }))).json() as BiChartResponse
+  assert.equal(r1.source, 'ia')
+  assert.deepEqual(recorded, [{ input_tokens: 1000, output_tokens: 100 }])
+  over = true
+  const r2 = await (await app.request('/api/bi/chart', post({ prompt: 'emergencia por mes' }))).json() as BiChartResponse
+  assert.equal(r2.source, 'reglas')
+  assert.equal(calls, 1)
+  assert.equal((await (await app.request('/api/bi/health')).json()).ia, false)
+})
+
+test('/api/bi/chart acepta un spec directo y valida la entrada', async () => {
+  const app = appWith(null)
+  const ok = await app.request('/api/bi/chart', post({ spec: { title: 'x', equipmentIds: ['tge'], metric: 'kw', groupBy: 'day' } }))
+  assert.equal(ok.status, 200)
+  assert.equal((await app.request('/api/bi/chart', post({ prompt: '' }))).status, 400)
+  assert.equal((await app.request('/api/bi/chart', post({ spec: { title: 'x', equipmentIds: ['zzz'], metric: 'kw', groupBy: 'day' } }))).status, 422)
+  assert.deepEqual(await (await app.request('/api/bi/health')).json(), { ia: false, model: null })
+})

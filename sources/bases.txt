@@ -1,0 +1,182 @@
+Bases · HACK[CIS] UNI 2026
+
+[HACK[CIS]UNI 2026](/)
+[Iniciar sesión](/mi-inscripcion)Menú ≡
+
+Bases
+
+# Reglas del
+juego
+HACK[CIS] UNI 2026 · The Agentic Era. Organizado por IEEE CIS UNI y DSC UNI. Una hackathon nacional de 100 horas, con un bootcamp virtual de preparación y una Gran Final presencial.
+
+01
+
+## Quién puede participar
+
+- Hackathon: estudiantes universitarios y de institutos de todo el país, con correo institucional de su universidad o instituto. La inscripción se verifica con ese correo: sin confirmarlo, no hay inscripción.
+- Hay 250 cupos en la hackathon, por orden de inscripción. Al llenarse queda una lista de espera de hasta 50 personas: si alguien libera su lugar, quien sigue en la lista sube solo. Por eso se pide confirmar la asistencia antes del miércoles 25 de noviembre, 3:00 p. m. (hora de Lima); quien no confirma puede perder su lugar.
+- Quien sube de la lista de espera tiene su propio plazo para confirmar, indicado en el correo. Quien pierde su lugar por no confirmar y quiere volver, entra al final de la fila, si aún hay sitio.
+- Bootcamp: abierto a cualquier persona, sin costo y sin límite de cupos. Puedes entrar con cualquier correo, participes o no en la hackathon.
+- Te inscribes de forma individual, no en equipo.
+- Una persona, una inscripción. El documento de identidad no se puede repetir.
+
+02
+
+## Cómo inscribirte
+
+Las inscripciones abren el 13 de noviembre de 2026. Las de la hackathon cierran el miércoles 25 de noviembre a las 11:59 p. m. (hora de Lima); el bootcamp sigue abierto. Hay dos formas de entrar:
+
+- Hack + Bootcamp: la hackathon y las sesiones del bootcamp que quieras. El bootcamp va incluido para quien entra a la hackathon.
+- Solo Bootcamp: eliges las sesiones que te interesen, sin DNI ni correo institucional.
+Qué se pide
+
+- Para la hackathon: DNI, nombres y apellidos, correo institucional, celular, carrera (de una lista) y ciclo del 1 al 10. El nivel es opcional.
+- Para el bootcamp: nombres, apellidos y correo. El celular es opcional.
+- Opcional en ambos: LinkedIn, GitHub, usuario de Discord, cómo te enteraste del evento y si quieres que las empresas sponsor te conozcan (ver la sección 07).
+Los datos de nombre y DNI los escribes tú y tienen que ser los tuyos. La organización puede pedirte tu documento de identidad para comprobarlos, y puede anular las inscripciones que tengan datos falsos.
+Después de confirmar tu correo, la hackathon te da una card para compartir, a la que puedes sumar tu foto o la imagen que quieras, y un código personal para entrar a Discord.
+
+03
+
+## Etapas y fechas
+
+- Bootcamp — virtual, del 23 al 27 de noviembre. Cinco sesiones: Design Thinking & Design Sprint; Validación de negocio y estructura del pitch; Fundamentos de SDLC; Desarrollo con IA y SDD; Buenas prácticas de seguridad, testing y entregables.
+- Viernes 27 de noviembre, 8:30 p. m. — presentación de sponsors: cada uno expone su reto y, cuando terminan los tres pitches, se activan la elección de track y los retos.
+- Build · todos los equipos construyen — 112 horas, del sábado 28 de noviembre a las 00:00 al miércoles 2 de diciembre a las 4:00 p. m. (hora de Lima). Después de la presentación de retos del viernes 27 pueden planificar y diseñar; el reloj y los commits cuentan desde las 00:00 del sábado. La solución debe responder al reto que el sponsor presenta ese viernes; puedes apoyarte en herramientas, librerías y código abierto existentes.
+- Entrega — hasta el miércoles 2 de diciembre a las 4:00 p. m., en la página [«Mi equipo»](/equipos/mi-equipo): repositorio (no valen los commits fuera del plazo), video demo de máximo 1 minuto y láminas en PDF, máximo 7. Sin equipo no se puede entregar.
+- Revisión — del miércoles 2 al viernes 4 de diciembre, la organización revisa los proyectos entregados.
+- Finalistas — se anuncian el mismo sábado 5, temprano, en la Gran Final: 15 equipos, 5 por track. Quienes hacen pitch se conocen recién en la Gran Final, así que todos los equipos deben llegar preparados.
+- Gran Final — presencial, sábado 5 de diciembre, en el Auditorio de la FIIS de la UNI, durante todo el día. Habrá feria de stands, y los mini-retos y premios son para todas las personas que asistan, no solo para quienes participan en la hackathon.
+- Asistencia a la Gran Final — para hacer pitch, el equipo necesita personas presentes en la sala: los equipos de 4, mínimo 2; los de 2 o 3, mínimo 1. Los equipos de provincia o del extranjero, mínimo 1. Idealmente, que asista al menos la mitad del equipo.
+- Pitch final — formato libre: cada equipo finalista tiene hasta 4 minutos de pitch y hasta 2 minutos de preguntas.
+
+04
+
+## Equipos y tracks
+
+Los equipos se arman durante la semana del Bootcamp, no al inscribirse.
+
+- De 2 a 4 integrantes, que estén inscritos en la hackathon y no tengan otro equipo.
+- La plataforma de equipos abre el miércoles 25 de noviembre a las 8:00 p. m. y cierra el sábado 28 a las 11:59 p. m. (hora de Lima). Las 100 horas empiezan igual a las 00:00 del sábado. Ahí cada quien crea su equipo o se une a uno; el track se elige después.
+- A pedido de ustedes, ya no es obligatorio que el equipo tenga carreras o facultades distintas: es opcional. Un equipo diverso suele complementarse mejor, pero cada quien arma su equipo con quienes prefiera.
+- Hay tres tracks. Son IA & Energía, con Zeia como sponsor; IA & Educación, con Manantial; e IA & Fintech, con Millennium: el track dorado.
+- El track no se elige al inscribirse: el viernes 27, cuando terminen los pitches de los tres sponsors (desde las 8:30 p. m.), cada equipo elige el suyo.
+- Lo elige la persona líder para todo el equipo, que necesita al menos 2 integrantes, es decir, 2 personas en total contando a la persona líder. La elección se activa en vivo cuando terminan los tres pitches y cierra el domingo 29 a las 12:00 m.
+- Fintech acepta hasta la mitad de los equipos habilitados (los que tienen 2 o más integrantes, redondeando hacia arriba), con un máximo de 40, por orden de elección. Energía y Educación no tienen tope.
+- Cada equipo compite en un solo track. Mientras la elección siga abierta, la persona líder puede cambiarlo (a Fintech, solo si queda cupo).
+
+05
+
+## Evaluación y premios
+
+Revisión de proyectos · selección de los 15 finalistas (100 puntos)
+Se califica el proyecto que cada equipo entrega al cierre de las 100 horas, con esta rúbrica:
+
+Criterio y qué se revisa | Puntos |
+Problema y reto del track
+Entiende el reto del sponsor y lo resuelve: a quién afecta y por qué importa. | 20 |
+Prototipo funcionando
+Lo que se muestra en el video y está en el repositorio funciona y responde al problema. | 25 |
+Uso de agentes de IA
+Qué hace el agente, con qué herramientas se construyó y por qué la solución lo necesita. | 20 |
+Viabilidad técnica y de negocio
+Se puede llevar a la práctica: tecnología, costos y siguiente paso realistas. | 20 |
+Presentación de la entrega
+Video, láminas y repositorio claros, completos y fáciles de revisar. | 15 |
+Proceso de selección
+
+- Cada proyecto lo revisan 2 revisores internos por separado; el puntaje final es el promedio.
+- Si la diferencia entre ambos supera los 15 puntos, un tercer revisor también lo puntúa y se promedian los dos puntajes más cercanos.
+- Son finalistas los 5 mejores de cada track. En Fintech, los 5 los elige Millennium entre los proyectos entregados en su track.
+- Desempate: mayor puntaje en «Prototipo funcionando»; si sigue el empate, en «Viabilidad técnica y de negocio».
+- Conflicto de interés: quien revisa lo declara si conoce a un equipo, y no lo puntúa.
+- Los 15 finalistas se anuncian el sábado 5, temprano, en la Gran Final.
+Gran Final · rúbrica de evaluación
+
+Criterio | Peso |
+Impacto en el negocio (reto del track) | 50% |
+Viabilidad técnica y prototipo | 20% |
+Creatividad de la solución | 20% |
+Uso de agentes de IA | 5% |
+Calidad del pitch final | 5% |
+Premios
+Premios confirmados hasta ahora. Se entregan en vivo en la Gran Final o, a más tardar, en 5 días hábiles:
+
+- S/ 500 para el equipo ganador de cada uno de los tracks Energía y Educación (en total, S/ 2 000 en premios entre los tres tracks).
+- Track dorado (Fintech, con Millennium): S/ 1 000 para el equipo ganador y una carta oferta para cada integrante para entrar a trabajar en Millennium, con una entrevista de por medio.
+- Sorteo de cursos en vivo, durante la semana y en la Gran Final.
+- Sorteo de merch.
+- Mini-retos con premios para todas las personas que asistan a la Gran Final. Los sorteos de ese día son solo para quienes están en la sala.
+
+06
+
+## De quién es lo que construyes
+
+La autoría es de tu equipo. La organización no reclama propiedad sobre el código, el diseño ni la idea.
+Open source con licencia MIT: las soluciones quedan como un repositorio open source con licencia MIT. El equipo conserva su autoría (su nombre en el aviso de la licencia) y la solución queda a total disposición de las empresas, incluido el sponsor del track, para evaluarla y pilotearla sin comprarla.
+
+07
+
+## Tus datos personales
+
+Tratamos tus datos conforme a la Ley 29733 de Protección de Datos Personales y su reglamento, con la única finalidad de organizar este evento.
+Qué guardamos
+
+- Tu nombre, tu correo y tu número de celular.
+- Tu universidad o instituto (la deducimos del dominio de tu correo), tu carrera, tu ciclo y tu nivel.
+- Tu DNI no se guarda: de él solo conservamos una huella criptográfica irreversible, que sirve para impedir inscripciones duplicadas, y nada más.
+- Si los das: tu LinkedIn, tu GitHub, tu usuario de Discord, tu foto o imagen y cómo te enteraste del evento.
+- Tus inscripciones (hackathon y sesiones del bootcamp) y tu equipo.
+Para qué
+
+- Verificar que eres estudiante y que la inscripción es tuya.
+- Comunicarte lo del evento por correo y por mensajería.
+- Darte acceso a la comunidad y a los canales de la hackathon en Discord.
+- Armar y validar equipos.
+- Estadísticas agregadas y anónimas sobre participación.
+- Solo si tú lo autorizas: que las empresas sponsor te conozcan (abajo te contamos cómo).
+Qué puedes hacer
+
+- Ver y corregir tus datos cuando quieras en [tu panel](/mi-inscripcion).
+- Pedir que borremos tu inscripción escribiéndonos por [Instagram](https://www.instagram.com/ieeecisuni) o [LinkedIn](https://www.linkedin.com/company/ieee-cis-uni/), o al correo [ieee.cis@uni.edu.pe](mailto:ieee.cis@uni.edu.pe). La eliminamos completa, sin condiciones y sin pedirte explicaciones.
+Las empresas sponsor y tú
+Los sponsors apuestan por el talento joven y, al terminar el evento, les encantaría conocer a quienes participaron: para ofrecer prácticas, empleo o proyectos. Por eso te invitamos a marcar, si quieres, la casilla opcional «Quiero que las empresas sponsor me conozcan» al inscribirte.
+
+- Es tu decisión. No marcarla no afecta tu participación ni tus premios.
+- Qué compartiríamos: tu nombre, universidad o instituto, carrera, ciclo, nivel, correo, celular, y tu LinkedIn y GitHub si los pusiste. Tu DNI no, porque ni siquiera lo guardamos.
+- Cuándo: una sola vez, al terminar el evento, con las empresas sponsor del evento. Les pedimos que usen los datos solo para contactarte por oportunidades relacionadas con el evento.
+- Cámbialo cuando quieras desde [tu panel](/mi-inscripcion): si lo desmarcas, dejas de estar en esa lista.
+Si no lo marcas, tus datos individuales no se entregan a nadie: los sponsors solo reciben estadísticas agregadas y anónimas. No vendemos tus datos.
+
+08
+
+## Comunidad y Discord
+
+- Los avisos oficiales van por la [comunidad de WhatsApp](https://chat.whatsapp.com/K2kUuRiNwT80ioQOrtQCwv), y el material del bootcamp y los canales de la hackathon, por el [servidor de Discord](https://discord.gg/CdhVv8DBjv).
+- Quien entra a la hackathon recibe un código de 4 letras y 4 números. Es personal y de un solo uso: se canjea en el bot del servidor y no debe compartirse.
+
+09
+
+## Conducta
+
+Esperamos respeto. Queda fuera del evento quien acose, discrimine o agreda a otra persona, presente trabajo ajeno como propio o manipule el proceso de inscripción o evaluación.
+Las decisiones sobre conducta las toma la organización y son inapelables, pero siempre se comunican con su motivo.
+
+10
+
+## Cambios en estas bases
+
+Si algo cambia, se actualiza esta página y se avisa por la comunidad de WhatsApp. Nunca se cambian las reglas de una etapa que ya empezó, salvo para ampliar plazos a favor de quienes participan.
+
+- Nuevo 27 de noviembre: el armado de equipos se amplió hasta el sábado 28 a las 11:59 p. m. y la elección de track, hasta el domingo 29 a las 12:00 m.
+- 28 de noviembre: por motivos de fuerza mayor, los sponsors tienen dificultades para compartir los datos de los retos, así que el cierre de la entrega pasa del miércoles 2 de diciembre a las 4:00 a. m. a las 4:00 p. m. (12 horas más). El inicio no cambia.
+- 26 de noviembre: a pedido del público y por el gran interés, se eliminó el filtro de 25 equipos (todos los equipos construyen) y el armado de equipos se amplió hasta el viernes 27 a las 8:30 p. m. Se fijó la asistencia mínima a la Gran Final y Fintech pasa a aceptar hasta la mitad de los equipos habilitados (máximo 40). Las 100 horas van del sábado 28 de noviembre a las 00:00 al miércoles 2 de diciembre a las 4:00 a. m. y los 15 finalistas se anuncian el mismo día de la Gran Final.
+- 25 de noviembre: se publicaron las rúbricas y el proceso de selección, la presentación de sponsors quedó el viernes 27 a las 8:30 p. m. y se detallaron los plazos de tracks, entrega y premios.
+- 22 de noviembre: se eliminó la regla de que el equipo tuviera al menos 2 carreras o facultades distintas; ahora es opcional.
+[ Iniciar sesión](/mi-inscripcion)
+
+Organizado por IEEE CIS UNI y DSC UNI.
+[LinkedIn ↗](https://www.linkedin.com/company/ieee-cis-uni/)[Instagram ↗](https://www.instagram.com/ieeecisuni)
+
+![IEEE Student Branch UNI e IEEE Computational Intelligence Society](/logos/ieee-cis-uni.webp)![Developer Student Club UNI](/logos/dsc-uni.webp)
+HACK[CIS]

@@ -4,6 +4,7 @@ import { heatHex } from '../theme'
 /** Utilidades de color y matemáticas compartidas por la escena 3D. */
 
 export const VOLT = new Color('#c8f33c')
+export const ALERT = new Color('#ff4d4d')
 export const WHITE = new Color('#ffffff')
 export const EMERG = new Color('#c084fc')
 

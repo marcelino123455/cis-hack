@@ -29,6 +29,12 @@ export function applyUiAction(action: UiAction): void {
     case 'set_month':
       selectMonth(action.month)
       return
+    case 'open_site':
+      ui.openSite(action.siteId)
+      return
+    case 'show_portfolio':
+      ui.showPortfolio(action.siteIds)
+      return
     case 'zone':
       ui.setView('building')
       ui.select(null)

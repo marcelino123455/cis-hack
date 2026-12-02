@@ -7,7 +7,7 @@ Se entrega en https://hackcis.lat/equipos/mi-equipo (requiere login y tener equi
 
 - [ ] **Repositorio** (solo cuentan commits dentro del plazo: desde sáb 28 nov 00:00 hasta mié 2 dic 16:00). Licencia **MIT** con el nombre del equipo.
 - [ ] **Video demo de máximo 1 minuto.**
-- [ ] **Láminas en PDF, máximo 7.**
+- [ ] **Láminas en PDF, máximo 7 de contenido.** La portada y la lámina de cierre no cuentan (aclaración de la organización): se pueden entregar hasta 9 en total (portada + 7 + cierre). El PDF actual tiene 8 páginas (portada + 7 de contenido).
 
 ## Pasos previos
 - [ ] Tener equipo (2–4 inscritos) antes del sáb 28 nov 11:59 p. m.
@@ -23,6 +23,8 @@ Se entrega en https://hackcis.lat/equipos/mi-equipo (requiere login y tener equi
 | Uso de agentes de IA (20) | Explicar qué hace el agente, qué herramientas/modelos usa y por qué la solución lo necesita |
 | Viabilidad técnica y de negocio (20) | Costos, tecnología y siguiente paso realistas (pilotaje con Zeia). **Segundo desempate.** |
 | Presentación de la entrega (15) | Video, láminas y README claros y fáciles de revisar |
+
+**Gerencias con varias sedes.** Construido. El mapa reúne 11 tiendas Oechsle. Diez tienen cifras de demostración y la piloto usa datos de muestra anonimizados.
 
 ## Para la Gran Final (si se llega)
 Pesos: Impacto en el negocio 50% · Viabilidad y prototipo 20% · Creatividad 20% · Uso de agentes 5% · Pitch 5%.

@@ -5,6 +5,8 @@ import { useDataset } from '../../data/useDataset'
 import { EDGE, LEFT_W, PANEL_TOP, useModel } from './model'
 import { IconButton, Segmented, Skeleton } from './kit'
 import { useHud, type LeftTab } from './layout'
+import { useDemoBannerOffset } from './AttentionHeader'
+import { isAttentionActive } from '../../scene/attention'
 import { Overview } from './Overview'
 import { FindingDetail, FindingsList } from './Findings'
 
@@ -31,9 +33,17 @@ export function LeftPanel() {
   const tab = useHud((s) => s.tab)
   const setTab = useHud((s) => s.setTab)
   const activeId = useUI((s) => s.activeFindingId)
+  const screen = useUI((s) => s.screen)
+  const view = useUI((s) => s.view)
+  const attentionMode = useUI((s) => s.attentionMode)
+  const selectedId = useUI((s) => s.selectedId)
+  const highlightIds = useUI((s) => s.highlightIds)
   const setPanel = useUI((s) => s.setPanel)
   const findings = useDataset((s) => s.findings)
   const status = useDataset((s) => s.status)
+  const demoOffset = useDemoBannerOffset()
+  const top = PANEL_TOP + demoOffset
+  const attentionOn = isAttentionActive({ screen, view, attentionMode, selectedId, activeFindingId: activeId, highlightIds })
   const active = activeId ? findings.find((f) => f.id === activeId) : undefined
   const loading = !m || forced === 'loading'
 
@@ -52,7 +62,7 @@ export function LeftPanel() {
             initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="hud-panel pointer-events-auto absolute z-[25] flex flex-col overflow-hidden"
-            style={{ left: EDGE, top: PANEL_TOP, width: LEFT_W, maxHeight: `calc(100dvh - ${PANEL_TOP + EDGE}px)` }}
+            style={{ left: EDGE, top, width: LEFT_W, maxWidth: `calc(100vw - ${EDGE * 2}px)`, maxHeight: `calc(100dvh - ${top + EDGE}px)` }}
           >
             <div className="flex shrink-0 items-center gap-2 px-3 pb-2.5 pt-3">
               <Segmented
@@ -93,7 +103,7 @@ export function LeftPanel() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {!open && (
+        {!open && !attentionOn && (
           <motion.button
             key="reopen"
             type="button"
@@ -101,8 +111,8 @@ export function LeftPanel() {
             aria-label="Mostrar panel de resumen"
             title="Mostrar panel"
             initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}
-            className="hud-pill pointer-events-auto absolute z-[25] grid h-11 w-11 place-items-center text-ink-2 transition-colors hover:text-ink"
-            style={{ left: EDGE, top: PANEL_TOP }}
+            className="hud-pill hud-pressable pointer-events-auto absolute z-[25] grid h-11 w-11 place-items-center text-ink-2 transition-colors hover:text-ink"
+            style={{ left: EDGE, top }}
           >
             <PanelLeftOpen size={18} />
           </motion.button>

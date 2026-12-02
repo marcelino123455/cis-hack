@@ -254,6 +254,10 @@ export type UiAction =
   /** Muestra una tarjeta con 1–3 cifras clave mientras Vatio habla. */
   | { type: 'card'; card: VoiceCard }
   | { type: 'clear_card' }
+  /** Acerca el mapa a una tienda y, al llegar, pasa a su edificio 3D (`siteId` del catálogo de `shared/sites.ts`). */
+  | { type: 'open_site'; siteId: string }
+  /** Vuelve al mapa con todas las tiendas; si trae `siteIds`, las resalta (p. ej. «las tres que más pierden»). */
+  | { type: 'show_portfolio'; siteIds?: string[] }
 
 /** Tarjeta de cifras clave que acompaña a lo que dice Vatio (valores ya formateados: «S/ 18 450», «5 kW»). */
 export interface VoiceCard {
@@ -274,7 +278,7 @@ export type ChatEvent =
 export interface ChatRequest {
   messages: { role: 'user' | 'assistant'; content: string }[]
   /** Contexto de la UI (qué está viendo la persona). */
-  context?: { selectedId?: string | null; activeFindingId?: string | null; hour?: number; view?: 'building' | 'unifilar'; month?: string | null }
+  context?: { selectedId?: string | null; activeFindingId?: string | null; hour?: number; view?: 'map' | 'building' | 'unifilar'; month?: string | null; /** Tienda abierta (o en foco en el mapa). */ siteId?: string | null }
   /** Modo conversación por voz: el agente habla en frases cortas, sin formato, y acompaña con acciones en pantalla. */
   voice?: boolean
   /** Cómo llamar a la persona (opcional, solo en modo voz; lo escribe ella misma). */

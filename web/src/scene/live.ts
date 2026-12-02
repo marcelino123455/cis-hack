@@ -4,6 +4,7 @@ import type { Equipment, Profiles } from '@shared/types'
 import { useDataset } from '../data/useDataset'
 import { useUI } from '../store'
 import { type Atmosphere, makeAtmosphere, updateAtmosphere } from './atmosphere'
+import { type AttentionFocus, isAttentionActive, selectAttentionFoci } from './attention'
 import { clamp01, damp, heatColor } from './palette'
 
 /**
@@ -25,6 +26,8 @@ export interface LiveItem {
   hov: number
   sel: number
   hl: number
+  /** 0..1: foco rojo de pérdida en «modo atención» */
+  alert: number
   /** tiene serie propia (medido) o derivada de sus hijos */
   known: boolean
   measured: boolean
@@ -33,7 +36,7 @@ export interface LiveItem {
 export const live: Record<string, LiveItem> = {}
 export function getLive(id: string): LiveItem {
   return (live[id] ??= {
-    kw: 0, act: 0, t: 0, cost: 0, color: heatColor(0), dim: 0, hov: 0, sel: 0, hl: 0, known: false, measured: false,
+    kw: 0, act: 0, t: 0, cost: 0, color: heatColor(0), dim: 0, hov: 0, sel: 0, hl: 0, alert: 0, known: false, measured: false,
   })
 }
 
@@ -54,6 +57,14 @@ export const env = {
   frames: 0,
   /** equipos de la cadena eléctrica resaltada (selección/resaltado + ancestros); null = nada que resaltar */
   chain: null as Set<string> | null,
+  /** true cuando el modo atención (edificio atenuado + 3 focos rojos) está activo */
+  attention: false,
+  /** 0..1 suavizado del modo atención (para atenuar luces, flujos y bordes sin saltos) */
+  attentionMix: 0,
+  /** preferencia del sistema prefers-reduced-motion */
+  reducedMotion: typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  /** focos rojos cacheados por lista de hallazgos */
+  attentionFoci: [] as AttentionFocus[],
 }
 
 interface Series { wd: number[]; we: number[]; peak: number; measured: boolean; ref: number }
@@ -61,6 +72,13 @@ let chainKeyPrev = ''
 let seriesKey: Profiles | undefined
 let seriesRefKey: Profiles | undefined
 let seriesById: Record<string, Series> = {}
+let findingsKey: unknown
+let attentionPartSet = new Set<string>()
+let attentionByPart = new Map<string, AttentionFocus>()
+
+export function getAttentionFocusForPart(id: string): AttentionFocus | undefined {
+  return env.attention ? attentionByPart.get(id) : undefined
+}
 
 function buildRawSeries(profiles: Profiles, byId: Record<string, Equipment>, kids: Record<string, string[]>) {
   const out: Record<string, Series> = {}
@@ -139,9 +157,23 @@ export function Sim() {
     const snap = env.frames < 4 ? 1000 : 1   // primeros frames: sin transiciones (capturas y carga inicial)
     env.hour = ui.hour
     env.metric = ui.metric
-    env.pulse = 0.5 + 0.5 * Math.sin(env.time * 4.2)
+    env.reducedMotion = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    env.pulse = env.reducedMotion ? 0.65 : 0.5 + 0.5 * Math.sin(env.time * 3.6)
     const activeFacts = ui.month ? ds.monthFacts.find((f) => f.month === ui.month) : undefined
     env.price = activeFacts?.marginalPENperKwh ?? ds.summary?.money.marginalPricePerKwhPEN ?? 0.22
+
+    if (ds.findings !== findingsKey) {
+      findingsKey = ds.findings
+      const foci = selectAttentionFoci(ds.findings)
+      env.attentionFoci = foci
+      attentionPartSet = new Set(foci.flatMap((f) => f.partIds))
+      attentionByPart = new Map()
+      for (const f of foci) for (const pid of f.partIds) attentionByPart.set(pid, f)
+    }
+
+    const attentionNow = isAttentionActive(ui) && attentionPartSet.size > 0
+    env.attention = attentionNow
+    env.attentionMix = damp(env.attentionMix, attentionNow ? 1 : 0, 7 * snap, dt)
 
     updateAtmosphere(env.atm, ui.hour)
     env.night = env.atm.night
@@ -184,15 +216,27 @@ export function Sim() {
       L.measured = s.measured
     }
     // estados de interacción (también para ids sin serie, p. ej. si el catálogo aún no cargó)
+    const hoveredFocusPart = attentionNow && ui.hoveredFindingId
+      ? env.attentionFoci.find((f) => f.finding.id === ui.hoveredFindingId)?.anchorId ?? null
+      : null
     for (const id of Object.keys(live)) {
       const L = live[id]
       const hl = hlSet.has(id)
       const sel = ui.selectedId === id
-      const dimT = env.anyHl ? (hl ? 0 : 0.85) : focus ? (sel ? 0 : 0.45) : 0
+      const isAlert = attentionNow && attentionPartSet.has(id)
+      const isHovered = ui.hoveredId === id || hoveredFocusPart === id
+      let dimT = 0
+      if (attentionNow) {
+        if (isAlert) dimT = hoveredFocusPart && hoveredFocusPart !== id ? 0.35 : 0
+        else dimT = 0.92
+      } else {
+        dimT = env.anyHl ? (hl ? 0 : 0.85) : focus ? (sel ? 0 : 0.45) : 0
+      }
       L.dim = damp(L.dim, dimT, 6 * snap, dt)
-      L.hov = damp(L.hov, ui.hoveredId === id ? 1 : 0, 14 * snap, dt)
+      L.hov = damp(L.hov, isHovered ? 1 : 0, 14 * snap, dt)
       L.sel = damp(L.sel, sel ? 1 : 0, 8 * snap, dt)
       L.hl = damp(L.hl, hl ? 1 : 0, 8 * snap, dt)
+      L.alert = damp(L.alert, isAlert ? 1 : 0, 8 * snap, dt)
     }
     void state
   }, -100)

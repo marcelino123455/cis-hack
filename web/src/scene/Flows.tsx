@@ -113,11 +113,12 @@ function FlowTube({ spec }: { spec: FlowSpec }) {
     const reveal = env.intro >= 1 ? 1 : smoothstep(0.82, 1, env.intro)
     col.copy(off ? EMERG : T.color)
     if (hlK > 0) col.lerp(VOLT, 0.55 * hlK)
+    const attDim = 1 - 0.85 * env.attentionMix
     const u = mat.uniforms
     u.uPhase.value = phase.current
     u.uColor.value.copy(col)
-    u.uInt.value = (fl === 0 ? 0 : 0.18 + 0.82 * fl) * (1 - dim) * (1 + 0.7 * hlK) * reveal
-    u.uIdle.value = (off ? 0.05 : 0.035) * (1 - dim * 0.8) * reveal
+    u.uInt.value = (fl === 0 ? 0 : 0.18 + 0.82 * fl) * (1 - dim) * (1 + 0.7 * hlK) * reveal * attDim
+    u.uIdle.value = (off ? 0.05 : 0.035) * (1 - dim * 0.8) * reveal * attDim
     if (mesh.current) mesh.current.visible = reveal > 0.001
   })
   return <mesh ref={mesh} geometry={geo} material={mat} frustumCulled={false} renderOrder={2} raycast={noRaycast} />

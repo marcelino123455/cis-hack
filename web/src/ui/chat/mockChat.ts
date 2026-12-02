@@ -63,14 +63,14 @@ export async function* mockChat(
       action: {
         type: 'highlight',
         equipmentIds: ['chiller-1', 'chiller-2'],
-        label: 'Chillers · arranque 1 h más tarde',
+        label: 'Aire acondicionado · se prende 1 h más tarde',
       },
     }
 
     const base = startFinding?.savings.annualPEN.base
     const body = base
-      ? `Arrancar los chillers **1 hora más tarde** (hacia las 9:30, justo antes de abrir) ahorraría unos **${fmtPEN(base)} al año**.\n\nEn los datos no se ve pérdida de frío al abrir. Prueba dos semanas y revisa la temperatura a las 10:00.`
-      : 'Arrancar los chillers **1 hora más tarde** evita enfriar la tienda vacía antes de abrir.\n\nPrueba dos semanas encendiéndolos a las 9:30 y revisa el confort a las 10:00.'
+      ? `Prender el aire acondicionado **1 hora más tarde** (hacia las 9:30, justo antes de abrir) ahorraría unos **${fmtPEN(base)} al año**.\n\nEn los datos no se ve pérdida de frío al abrir. Pídele a mantenimiento que lo pruebe dos semanas y revisa que la tienda esté cómoda a las 10:00.`
+      : 'Prender el aire acondicionado **1 hora más tarde** evita enfriar la tienda vacía antes de abrir.\n\nPídele a mantenimiento que lo prenda a las 9:30 durante dos semanas y revisa que la tienda esté cómoda a las 10:00.'
 
     yield* streamWords(body, signal)
     yield {
@@ -116,7 +116,7 @@ export async function* mockChat(
     yield {
       type: 'suggestions',
       items: [
-        '¿Y si arranco los chillers 1 hora más tarde?',
+        '¿Y si prendo el aire 1 hora más tarde?',
         '¿Qué debería hacer primero?',
         '¿Qué pasa de noche?',
       ],
@@ -152,7 +152,7 @@ export async function* mockChat(
     yield {
       type: 'suggestions',
       items: [
-        '¿Y si arranco los chillers 1 hora más tarde?',
+        '¿Y si prendo el aire 1 hora más tarde?',
         '¿Dónde se va la plata?',
         '¿Qué pasa de noche?',
       ],
@@ -191,7 +191,7 @@ export async function* mockChat(
       type: 'suggestions',
       items: [
         '¿Dónde se va la plata?',
-        '¿Y si arranco los chillers 1 hora más tarde?',
+        '¿Y si prendo el aire 1 hora más tarde?',
         '¿Qué debería hacer primero?',
       ],
     }
@@ -208,24 +208,22 @@ export async function* mockChat(
   yield { type: 'ui', action: { type: 'focus', equipmentId: 'chiller-1' } }
   yield {
     type: 'ui',
-    action: { type: 'highlight', equipmentIds: ['chiller-1', 'chiller-2'], label: 'Chillers' },
+    action: { type: 'highlight', equipmentIds: ['chiller-1', 'chiller-2'], label: 'Aire acondicionado' },
   }
 
-  const chillerProfile = profiles?.['chiller-1']?.weekday
-  const chillerPeak = chillerProfile ? Math.max(...chillerProfile) : undefined
   const chillerTop = summary?.topEquipment.find((e) => e.id === 'chiller-1')
   const startFinding = findings.find((f) => f.id === 'hvac-early-start') ?? findings[0]
 
   const body =
-    chillerPeak !== undefined && chillerTop
-      ? `El **Chiller 1** enfría el agua del aire acondicionado y llega a **${fmtKw(chillerPeak)}** (**${fmtNum(Math.round(chillerTop.pct))} %** de lo medido).\n\n${startFinding ? `Ajustar su arranque puede ahorrar **${fmtPEN(startFinding.savings.annualPEN.base)} al año**.` : 'Revisar su horario de encendido es la mejora más directa.'}`
-      : 'El **Chiller 1** es el enfriador principal del aire acondicionado y el equipo que más consume en la tienda. Ajustar su horario de arranque es la mejora más directa.'
+    chillerTop
+      ? `El **aire acondicionado** es lo que más luz gasta: cerca de **${fmtNum(Math.round(chillerTop.pct))} %** de lo medido.\n\n${startFinding ? `Prenderlo más tarde puede ahorrar **${fmtPEN(startFinding.savings.annualPEN.base)} al año**. Pídeselo a mantenimiento.` : 'Revisar a qué hora se prende es la mejora más directa.'}`
+      : 'El **aire acondicionado** es lo que más luz gasta en la tienda. Cambiar a qué hora se prende es la mejora más directa: pídeselo a mantenimiento.'
 
   yield* streamWords(body, signal)
   yield {
     type: 'suggestions',
     items: [
-      '¿Y si arranco los chillers 1 hora más tarde?',
+      '¿Y si prendo el aire 1 hora más tarde?',
       '¿Dónde se va la plata?',
       '¿Qué debería hacer primero?',
     ],

@@ -29,6 +29,12 @@ const INITIAL_SUGGESTIONS: readonly string[] = [
   '¿Qué debería hacer primero?',
 ]
 
+const MAP_SUGGESTIONS: readonly string[] = [
+  '¿Qué tienda pierde más?',
+  'Muéstrame las recomendaciones de Jockey Plaza',
+  '¿Cuánto podemos ahorrar en total?',
+]
+
 const DEMO_CARD: VoiceCard = {
   title: 'Enfriador principal (Chiller 1)',
   items: [
@@ -114,23 +120,24 @@ function parseDemoParams(): {
  * Mide la altura real del Dock (reloj inferior) en el DOM mediante ResizeObserver
  * para apoyar el escenario de voz exactamente 12 px por encima sin solaparlo nunca.
  */
-function useDockHeight(advanced: boolean): number {
-  const [height, setHeight] = useState<number>(() => (advanced ? 102 : 58))
+function useDockHeight(advanced: boolean, onMap: boolean): number {
+  const [height, setHeight] = useState<number>(() => (onMap ? 0 : advanced ? 102 : 58))
 
   useLayoutEffect(() => {
-    const dockEl = document.querySelector<HTMLElement>('[aria-label="Reloj del día"]')
-    if (!dockEl) return
+    if (onMap) { setHeight(0); return }
+    const dockEl = document.querySelector<HTMLElement>('[aria-label="Reloj del día y mes"], [aria-label="Reloj del día"]')
+    if (!dockEl) { setHeight(0); return }
 
     const update = () => {
       const h = Math.round(dockEl.getBoundingClientRect().height)
-      if (h > 0) setHeight(h)
+      setHeight(h > 0 ? h : 0)
     }
 
     update()
     const ro = new ResizeObserver(update)
     ro.observe(dockEl)
     return () => ro.disconnect()
-  }, [advanced])
+  }, [advanced, onMap])
 
   return height
 }
@@ -521,12 +528,14 @@ function VoiceStageContent() {
   const saveVoice = useVoice((s) => s.save)
 
   const { w } = useViewport()
+  const screen = useUI((s) => s.screen)
+  const onMap = screen === 'map'
   const leftOpen = useHud((s) => s.leftOpen)
   const advanced = useHud((s) => s.advanced)
   const chatOpen = useUI((s) => s.chatOpen)
   const selectedId = useUI((s) => s.selectedId)
   const reduced = useReducedMotion()
-  const dockH = useDockHeight(advanced)
+  const dockH = useDockHeight(advanced, onMap)
 
   const [typingManual, setTypingManual] = useState(false)
   const [draft, setDraft] = useState('')
@@ -577,19 +586,19 @@ function VoiceStageContent() {
   const visibleSuggestions = useMemo(() => {
     if (phase === 'speaking') return []
     if (suggestions.length > 0) return suggestions.slice(0, 3)
-    if (phase === 'idle' && !caption && !heard) return INITIAL_SUGGESTIONS
+    if (phase === 'idle' && !caption && !heard) return onMap ? MAP_SUGGESTIONS : INITIAL_SUGGESTIONS
     return []
-  }, [phase, suggestions, caption, heard])
+  }, [phase, suggestions, caption, heard, onMap])
 
-  // Posicionamiento centrado en el espacio LIBRE entre paneles abiertos, justo encima del Dock (altura real + 12 px)
-  const rawLeft = leftOpen ? EDGE + LEFT_W + EDGE : EDGE
-  const rawRight = chatOpen ? CHAT_W + EDGE * 2 : selectedId ? EQUIP_PANEL_W + EDGE * 2 : EDGE
+  // Posicionamiento centrado en el espacio LIBRE entre paneles abiertos, justo encima del Dock (o al borde en el mapa)
+  const rawLeft = !onMap && leftOpen ? EDGE + LEFT_W + EDGE : EDGE
+  const rawRight = chatOpen ? CHAT_W + EDGE * 2 : !onMap && selectedId ? EQUIP_PANEL_W + EDGE * 2 : EDGE
   const rawFreeW = w - rawLeft - rawRight
   // En pantallas muy pequeñas donde un panel lateral ocupa casi todo el ancho, evita colapsar el escenario
   const stageLeft = rawFreeW >= 260 ? rawLeft : EDGE
   const stageRight = rawFreeW >= 260 ? rawRight : EDGE
   const freeW = Math.max(260, w - stageLeft - stageRight)
-  const stageBottom = EDGE + dockH + 12
+  const stageBottom = dockH > 0 ? EDGE + dockH + 12 : EDGE
 
   // Si el espacio libre es < 420 px (pantallas angostas o móvil), se apila
   const stacked = freeW < 420

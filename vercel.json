@@ -7,7 +7,7 @@
   "functions": {
     "api/index.ts": {
       "maxDuration": 60,
-      "includeFiles": "data/sample/**"
+      "includeFiles": "data/{processed,sample}/**"
     }
   },
   "rewrites": [

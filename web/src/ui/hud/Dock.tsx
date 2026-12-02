@@ -1,7 +1,8 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent as RKE, type PointerEvent as RPE } from 'react'
 import { motion } from 'framer-motion'
-import { Pause, Play } from 'lucide-react'
+import { Calendar, ChevronUp, Pause, Play } from 'lucide-react'
 import { monthLongLabel, monthShortLabel, type MonthFacts } from '@shared/months'
+import { isAttentionActive } from '../../scene/attention'
 import { useUI } from '../../store'
 import { selectMonth, useDataset } from '../../data/useDataset'
 import { GROUP_COLOR, fmtHour, fmtKw, fmtPEN } from '../../theme'
@@ -279,6 +280,12 @@ export function Dock() {
   const forced = useHud((s) => s.forced)
   const leftOpen = useHud((s) => s.leftOpen)
   const advanced = useHud((s) => s.advanced)
+  const screen = useUI((s) => s.screen)
+  const view = useUI((s) => s.view)
+  const attentionMode = useUI((s) => s.attentionMode)
+  const activeFindingId = useUI((s) => s.activeFindingId)
+  const highlightIds = useUI((s) => s.highlightIds)
+  const month = useUI((s) => s.month)
   const chatOpen = useUI((s) => s.chatOpen)
   const selectedId = useUI((s) => s.selectedId)
   const hour = useUI((s) => s.hour)
@@ -289,9 +296,14 @@ export function Dock() {
   const setSpeed = useUI((s) => s.setSpeed)
   const setDayType = useUI((s) => s.setDayType)
   const [scrubRef, scrubWidth] = useElementWidth<HTMLDivElement>()
+  const [expandedInAttention, setExpandedInAttention] = useState(false)
 
+  const attentionOn = isAttentionActive({ screen, view, attentionMode, selectedId, activeFindingId, highlightIds })
   const narrow = w < 600
-  const left = narrow ? EDGE : leftOpen ? EDGE + LEFT_W + EDGE : EDGE + 44 + EDGE
+  const mobileAttention = attentionOn && !leftOpen && w < 700
+  const compactAttention = attentionOn && !leftOpen && !advanced && month === null && !playing && !expandedInAttention
+
+  const left = narrow ? EDGE : leftOpen ? EDGE + LEFT_W + EDGE : EDGE
   const right = narrow ? EDGE : chatOpen ? CHAT_W + EDGE * 2 : selectedId ? EQUIP_PANEL_W + EDGE * 2 : EDGE
   const dockMaxW = Math.min(advanced ? 600 : 540, Math.max(240, w - left - right))
   const scrubMaxW = Math.max(64, dockMaxW - (narrow ? 164 : 210))
@@ -302,6 +314,50 @@ export function Dock() {
 
   const [open, close] = m ? m.summary.energy.storeOpenHours : [10, 22]
   const isOpen = hour >= open && hour < close
+
+  // En móvil en modo atención, las 3 tarjetas apiladas ocupan la parte inferior: ocultamos el reloj para cero solape.
+  if (mobileAttention) return null
+
+  // En modo atención (escritorio): píldora mínima para que el reloj y los meses sigan accesibles sin competir con los focos rojos.
+  if (compactAttention) {
+    return (
+      <div
+        className="pointer-events-none absolute z-[25] flex justify-center transition-[left,right] duration-250 ease-out"
+        style={{ left, right, bottom: EDGE }}
+      >
+        <section
+          aria-label="Reloj del día y mes"
+          className="hud-pill pointer-events-auto inline-flex h-11 items-center gap-2.5 pl-1.5 pr-2"
+        >
+          <button
+            type="button"
+            onClick={() => { setPlaying(true); setExpandedInAttention(true) }}
+            aria-label="Reproducir el día"
+            title="Reproducir el día (Espacio)"
+            className="hud-pressable grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.1] text-ink hover:bg-volt hover:text-[#0b1104]"
+          >
+            <Play size={13} fill="currentColor" strokeWidth={0} className="translate-x-px" />
+          </button>
+          <span data-role="clock-hour" className="num text-[14px] font-medium text-ink">{fmtHour(hour)}</span>
+          <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-2">
+            <Dot color={isOpen ? 'var(--color-save)' : 'var(--color-ink-3)'} size={6} />
+            {isOpen ? 'Abierta' : 'Cerrada'}
+          </span>
+          <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
+          <button
+            type="button"
+            onClick={() => setExpandedInAttention(true)}
+            className="hud-pressable inline-flex h-8 items-center gap-1.5 rounded-[10px] px-2 text-[12px] font-medium text-ink-2 hover:bg-white/[0.08] hover:text-ink"
+            title="Abrir selector de horas y meses"
+          >
+            <Calendar size={13} aria-hidden="true" />
+            <span>Horas y meses</span>
+            <ChevronUp size={13} aria-hidden="true" />
+          </button>
+        </section>
+      </div>
+    )
+  }
 
   return (
     <div

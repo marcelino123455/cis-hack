@@ -52,7 +52,7 @@ test('los dos modos anuncian esquemas de objeto y caché al final, y solo voz an
   for (const voice of [true, false]) {
     const tools = toolsForMode(voice)
     const names = tools.map(({ name }) => name)
-    for (const name of ['go_to_zone', 'show_overview', 'set_view', 'play_clock', 'set_month', 'get_month_facts', 'get_profile']) assert.ok(names.includes(name), name)
+    for (const name of ['go_to_zone', 'show_overview', 'set_view', 'play_clock', 'set_month', 'get_month_facts', 'get_profile', 'list_sites', 'open_site', 'show_portfolio']) assert.ok(names.includes(name), name)
     assert.equal(names.includes('show_figures'), voice)
     for (const tool of tools) assert.equal(tool.input_schema.type, 'object', tool.name)
     assert.deepEqual(tools.at(-1)?.cache_control, { type: 'ephemeral' })
@@ -128,6 +128,9 @@ const figures: VoiceCard['items'] = [
   { label: 'Ahorro', value: 'S/ 60', tone: 'save' },
 ]
 const toolCases: ToolCase[] = [
+  { title: 'abre Jockey Plaza', name: 'open_site', input: { site: 'la de jockey' }, action: { type: 'open_site', siteId: 'jockey-plaza' } },
+  { title: 'resalta Cajamarca en el mapa', name: 'show_portfolio', input: { siteIds: ['cajamarca'] }, action: { type: 'show_portfolio', siteIds: ['cajamarca'] } },
+  { title: 'rechaza una tienda desconocida', name: 'open_site', input: { site: 'Atlantis' } },
   { title: 'va a la azotea', name: 'go_to_zone', input: { zone: 'roof' }, action: { type: 'zone', zone: 'roof' } },
   { title: 'rechaza una zona inválida', name: 'go_to_zone', input: { zone: 'floor-99' } },
   { title: 'vuelve a la vista general', name: 'show_overview', input: {}, action: { type: 'overview' } },
@@ -192,4 +195,22 @@ test('el texto de dos rondas del modelo no se pega: la segunda empieza con un es
   const deltas = events.flatMap((event) => event.type === 'text' ? [event.delta] : [])
   assert.deepEqual(deltas, ['Claro, vamos a ver.', ' Ya estamos en la vista general.'])
   assert.equal(calls.length, 2)
+})
+
+test('list_sites en voz devuelve el orden de las tiendas y el origen de las cifras', async () => {
+  const { client, calls } = fakeModel({
+    type: 'tool_use', id: 'tiendas-1', name: 'list_sites', input: { limit: 3 }, caller: { type: 'direct' },
+  })
+  const response = await chatApp(client).request('/api/chat', post({
+    ...chatRequest('¿Qué tienda pierde más?', { view: 'map' }), voice: true,
+  }))
+  const events = decodeEvents(await response.text())
+  assert.ok(events.some((event) => event.type === 'tool_end' && event.ok))
+  assert.match(JSON.stringify(calls[0].messages.at(-1)), /El mapa muestra la cadena completa/)
+  const blocks = calls[1].messages.at(-1)?.content
+  assert.ok(Array.isArray(blocks) && blocks[0]?.type === 'tool_result' && typeof blocks[0].content === 'string')
+  const result = JSON.parse(blocks[0].content)
+  assert.equal(result.sites.length, 3)
+  assert.ok(result.sites[0].avoidableMonthlyPEN >= result.sites[2].avoidableMonthlyPEN)
+  assert.match(result.nota, /demostración/)
 })

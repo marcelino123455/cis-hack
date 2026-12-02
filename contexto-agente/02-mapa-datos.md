@@ -104,8 +104,8 @@ Todos los JSON salen con el mismo nombre en `data/processed/` y `data/sample/`. 
 | `monthly.json` | `export_series.monthly_json` | `Monthly` | ✔ | `agent/tools.ts` (`get_equipment`: kWh, % del total, costo) | HUD → `EquipmentPanel` («mes a mes») |
 | `topology.json` | `export_series.topology_json` | `Topology` | ✔ | `agent/tools.ts` (`get_installation`) | **solo el unifilar** (`ui/unifilar/layout.ts`) |
 | `bills.json` | `build.py` (tras `bills.py` + `bill_notes()`) | `Bill[]` | ✔ | `agent/tools.ts` (`get_bill`), `agent/offline.ts`, `simulate.ts` (`power_factor_fix`) | guardado en el store, **no se pinta** |
-| `findings.json` | `findings.build_findings` | `Finding[]` | ✔ (con `plainFinding` aplicado) | `agent/tools.ts` (`list_findings`, `get_finding`), `agent/offline.ts` | HUD → `Findings.tsx`, `Overview.tsx`, `EquipmentPanel`, chat, demo |
-| `summary.json` | `summary.build_summary` (**siempre al final**) | `Summary` | ✔ | `agent/tools.ts` (`get_summary`), `simulate.ts` (precios, horario), `bi/charts.ts` (precio) | HUD (Overview, TopBar, Welcome, Dock), 3D (precio por kWh), unifilar, BI (KPIs) |
+| `findings.json` | `findings.build_findings` | `Finding[]` | ✔ (con `plainFinding` aplicado) | `agent/tools.ts` (`list_findings`, `get_finding`), `agent/offline.ts` | HUD, modo atención, chat, demo y ficha piloto en el mapa |
+| `summary.json` | `summary.build_summary` (**siempre al final**) | `Summary` | ✔ | `agent/tools.ts` (`get_summary`), `simulate.ts` (precios, horario), `bi/charts.ts` (precio) | HUD (incluida cabecera de atención), 3D (precio por kWh), unifilar, BI (KPIs) y mapa piloto |
 | `quality.json` | `summary.build_quality` | — (sin tipo) | ✘ | — | — (solo evidencia para `docs/08`) |
 | `meta.json` | `summary.build_meta` | — (sin tipo) | ✘ | — | — (supuestos, FX, definición de HP, glosario) |
 
@@ -121,6 +121,12 @@ Todos los JSON salen con el mismo nombre en `data/processed/` y `data/sample/`. 
 
 Consumidores nuevos: web `useDataset.monthFacts/selectMonth/useMonthFacts` y `profiles` activo; servidor `bi/charts.ts` (la métrica `pen` usa el precio de **cada mes**), `agent/tools.ts` (`set_month`, `get_month_facts`, `get_profile` con `month`) y `agent/offline.ts` («¿por qué subió el recibo en julio?», «compara abril con setiembre»).
 
+## 3c. Cifras del mapa multisede
+
+`shared/sites.ts` reúne los nombres y coordenadas de 11 tiendas Oechsle procedentes de OpenStreetMap. Centro Cívico es la ubicación referencial de la piloto. En la demo pública, `siteFigures()` toma de `summary.json` la factura mensual promedio y el ahorro directo anual, que divide entre 12 para el mapa. De `findings.json` toma los tres mayores ahorros directos. Las otras diez usan factura, pérdida evitable y 2–3 problemas ilustrativos definidos en el catálogo.
+
+`portfolio()` ordena por pérdida mensual evitable y suma los totales (S/ 937 446 de factura y S/ 24 758 evitables al mes con la muestra). `PortfolioMap.tsx` solo incorpora al mapa el resumen de la piloto si la fuente es `sample`. Sin la muestra lista, usa las cifras de respaldo del catálogo. Las herramientas del servidor reciben el dataset activo. El 3D de las tiendas de demostración reutiliza la maqueta piloto y lleva un aviso permanente. Pruebas en `server/test/sites.test.ts` y criterio de presentación en `docs/10` §8.
+
 ## 4. Capa de cálculo en caliente (servidor): lo que NO viene precalculado
 
 No todo está en los JSON. Estos módulos recalculan sobre ellos y son la fuente de cualquier cifra que no sea un hallazgo:
@@ -130,7 +136,7 @@ No todo está en los JSON. Estos módulos recalculan sobre ellos y son la fuente
 | `server/src/dataset.ts` | carga los 8 JSON, **reescribe el texto de los hallazgos** (`plainFinding`), cachea | los 8 |
 | `server/src/series.ts` | utilidades de hora de Lima (`limaStart`, `totalKw`) y formato (`soles`, `energy`, `power`, `clock`) | — |
 | `server/src/simulate.ts` | las 6 simulaciones what-if (`chiller_late_start`, `chiller_early_stop`, `lights_off_hours`, `night_baseload_cut`, `peak_shave`, `power_factor_fix`) → `SimResult` | `hourly`, `summary.money`, `summary.energy.storeOpenHours`, `catalog`, `bills` |
-| `server/src/agent/tools.ts` | 19 herramientas del agente: 10 de datos (`get_installation`, `get_summary`, `get_equipment`, `get_profile`, `compare_equipment`, `get_bill`, `list_findings`, `get_finding`, `simulate_saving`, `query_period`) y 9 de interfaz (`focus_equipment`, `highlight_equipment`, `open_finding`, `set_hour`, `go_to_zone`, `show_overview`, `set_view`, `play_clock`, `show_figures`; esta última solo en modo voz) | todos |
+| `server/src/agent/tools.ts` | 23 herramientas para chat y 24 para voz (`show_figures` es exclusiva de voz). Mes: `set_month`, `get_month_facts`, `get_profile` con mes opcional. Sedes: `list_sites`, `open_site`, `show_portfolio` | dataset activo y `shared/sites.ts` |
 | `server/src/agent/offline.ts` | planificador sin modelo (palabras clave → las mismas herramientas) | `catalog`, `findings`, `bills`, `summary` |
 | `server/src/bi/charts.ts` | `buildChart(spec)`: agrupa horas → hora/día/mes/hora del día/equipo; kW, kWh, S/ (= kWh × precio marginal) | `hourly`, `catalog`, `summary.money.marginalPricePerKwhPEN` |
 | `server/src/spend.ts`, `voice/limits.ts` | topes de gasto de IA y de voz | `server/.gasto.json`, `server/.voz.json` |

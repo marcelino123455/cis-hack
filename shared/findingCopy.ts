@@ -1,92 +1,103 @@
-/**
- * Fuente única del texto de cada recomendación en lenguaje llano para la gerencia (sin jerga).
- * La usan la interfaz (web) y el servidor (agente y /api/data/findings) para que el chat, la lista y el panel de equipo
- * llamen igual a cada recomendación. Las cifras y los hechos salen de `findings.json`; aquí solo se reescribe la redacción.
- */
 import type { Finding } from './types.js'
 
 type FindingCopy = Pick<Finding, 'title' | 'headline' | 'explanation' | 'actions'>
 
 const FINDING_COPY: Partial<Record<string, FindingCopy>> = {
   'peak-demand': {
-    title: 'Reduce el pico de la tarde',
-    headline: 'Mover consumo a otro horario puede bajar el recibo.',
-    explanation: 'Cada mes te cobran por el momento de mayor uso de luz de la tarde, aunque solo dure unos minutos.',
+    title: 'Se encienden demasiados equipos juntos',
+    headline: 'Repartir el uso de los equipos puede bajar el recibo.',
+    explanation: 'Cada mes te cobran por el momento de mayor uso de luz de la tarde. Unos minutos bastan para subir el cobro.',
     actions: [
-      'Pide a mantenimiento que reduzca el uso del aire acondicionado de 18:30 a 19:30.',
-      'Baja las luces de vitrinas y la iluminación decorativa en esa misma hora.',
-      'Separa el arranque de los enfriadores y verifica que baje el cobro en el próximo recibo.',
+      'Pide a mantenimiento que reduzca el uso del aire de 18:30 a 19:30.',
+      'Encarga a mantenimiento bajar las luces decorativas durante esa hora.',
+      'Pide a mantenimiento que encienda los equipos de aire por turnos.',
     ],
   },
   'reactive-charge': {
-    title: 'Evita un cargo extra en el recibo',
-    headline: 'La tienda paga un recargo por la electricidad que sus motores aprovechan mal.',
-    explanation: 'El plano muestra que ya hay equipos instalados para evitar ese cobro. Las mediciones indican que solo corrigen parte del problema.',
+    title: 'Un cargo extra en el recibo',
+    headline: 'El recibo sube por un recargo ligado al uso de los motores.',
+    explanation: 'Algunos motores necesitan electricidad extra para funcionar. El equipo instalado para reducir ese cargo solo resuelve parte del problema.',
     actions: [
-      'Pide a mantenimiento que revise el equipo que corrige ese recargo.',
-      'Si está en buen estado y el problema sigue, cotiza una ampliación.',
-      'Revisa si desaparece el cargo en los dos recibos siguientes.',
+      'Pide a mantenimiento que revise el equipo que reduce ese cargo.',
+      'Pide a compras una cotización si hace falta ampliarlo.',
+      'Encarga a gerencia revisar los dos recibos siguientes.',
     ],
   },
   'hvac-early-start': {
-    title: 'Prende el aire acondicionado más tarde',
-    headline: 'Puedes retrasar el encendido sin cambiar la hora de apertura.',
-    explanation: 'El aire empieza a enfriar antes de que lleguen los clientes. En los días en que se prendió más tarde, el consumo después de abrir fue parecido.',
+    title: 'El aire se prende muy temprano',
+    headline: 'Encender el aire más cerca de la apertura puede bajar el gasto.',
+    explanation: 'El aire enfría antes de que lleguen los clientes. Cuando se encendió más tarde, el uso de luz después de abrir fue parecido.',
     actions: [
-      'Pide a mantenimiento que programe el encendido entre las 9:15 y las 9:30.',
-      'Enciende el segundo enfriador 15 minutos después del primero.',
-      'Prueba dos semanas, anota la temperatura al abrir y ajusta el horario si hace calor.',
+      'Pide a mantenimiento que pruebe encender el aire entre las 9:15 y las 9:30.',
+      'Encarga a mantenimiento encender el segundo equipo 15 minutos después del primero.',
+      'Pide a mantenimiento que anote la temperatura al abrir durante dos semanas.',
     ],
   },
   'night-lights': {
-    title: 'Apaga las luces de noche',
-    headline: 'A veces quedan luces prendidas después del cierre, sobre todo en el segundo piso.',
-    explanation: 'El problema ocurre con menos frecuencia desde julio. Cuando sucede, la sala de ventas vacía sigue usando casi tanta luz como cuando está abierta.',
+    title: 'Quedan luces prendidas al cerrar',
+    headline: 'Las luces del segundo piso pueden seguir gastando con la tienda vacía.',
+    explanation: 'Pasa menos seguido desde julio. Cuando ocurre, la sala vacía usa casi tanta luz como cuando está abierta.',
     actions: [
-      'Pide a seguridad una ronda de apagado después del cierre, empezando por el segundo piso.',
-      'Programa el apagado automático de la sala de ventas y deja activas las luces de emergencia.',
-      'Si hay trabajo de noche, prende solo las luces del área que se usa.',
+      'Pide a seguridad una ronda de apagado tras el cierre, empezando por el segundo piso.',
+      'Encarga a mantenimiento programar el apagado y mantener activas las luces de emergencia.',
+      'Pide a seguridad que deje encendidas solo las áreas donde se trabaja de noche.',
     ],
   },
   'hvac-late-stop': {
-    title: 'Apaga el aire acondicionado antes',
-    headline: 'Desde agosto, parte del aire acondicionado sigue prendido hasta el cierre.',
-    explanation: 'Antes la tienda apagaba el aire una hora más temprano. Volver a ese horario reduciría lo que gastan los enfriadores y las bombas, cuando ya salen los clientes.',
+    title: 'El aire sigue prendido al cierre',
+    headline: 'Apagar el aire antes puede evitar gasto cuando ya salen los clientes.',
+    explanation: 'Desde agosto, parte del aire sigue prendido hasta el cierre. Antes la tienda lo apagaba una hora más temprano.',
     actions: [
-      'Pide a mantenimiento que vuelva a programar el apagado a las 21:00.',
-      'Si el cambio se hizo por quejas de calor, prueba primero con un solo enfriador.',
-      'Revisa la programación una vez al mes.',
+      'Pide a mantenimiento que pruebe apagar el aire a las 21:00.',
+      'Encarga a mantenimiento empezar con un solo equipo si hubo quejas de calor.',
+      'Pide a mantenimiento que revise el horario una vez al mes.',
     ],
   },
   'energy-price-spike': {
-    title: 'Negocia el precio de la luz',
-    headline: 'Desde julio, el proveedor cobra más por la misma cantidad de energía.',
-    explanation: 'El recibo de setiembre subió aunque la tienda consumió menos que en abril. El ahorro depende de conseguir un mejor precio con el proveedor.',
+    title: 'Subió el precio de la luz',
+    headline: 'La tienda paga más por la misma cantidad de luz.',
+    explanation: 'En setiembre el recibo subió aunque se usó menos luz que en abril. El ahorro depende de conseguir un mejor precio.',
     actions: [
-      'Pide al proveedor que explique el aumento y cómo se actualiza el precio.',
-      'Compara cotizaciones de otros proveedores.',
-      'Al renovar, pide un precio fijo o un tope por un año.',
+      'Pide a compras que solicite al proveedor una explicación del aumento.',
+      'Encarga a compras comparar ofertas de otros proveedores.',
+      'Pide a gerencia negociar un precio fijo o un tope por un año.',
     ],
   },
   'coverage-gap': {
-    title: 'Amplía la medición de la tienda',
-    headline: 'Parte de la energía que pagas queda fuera de las mediciones.',
-    explanation: 'El recibo incluye más energía de la que registran los medidores. Medir más puntos ayudaría a distinguir pérdidas de equipos cuyo consumo aún no conocemos.',
+    title: 'Falta medir parte del consumo',
+    headline: 'Parte de la luz que pagas queda fuera de las mediciones.',
+    explanation: 'El recibo incluye más luz de la que registra la tienda. Medir por separado ayudaría a saber en qué se usa.',
     actions: [
-      'Pide a mantenimiento que mida cuánta energía sale de cada transformador.',
-      'Mide por separado los equipos conectados al tablero de emergencia.',
-      'Registra la temperatura de la tienda para evaluar los cambios de horario del aire.',
+      'Pide a mantenimiento medir la luz que se reparte a cada zona.',
+      'Encarga a mantenimiento medir por separado los equipos de emergencia.',
+      'Pide a mantenimiento registrar la temperatura para evaluar los horarios del aire.',
     ],
   },
 }
 
-/** Texto en lenguaje llano de una recomendación (o la original si no hay reescritura). */
+export const findingTitle = (id: string) => FINDING_COPY[id]?.title
+
+/**
+ * La recomendación en 5 palabras (imperativo, sin jerga) para las etiquetas pegadas al edificio 3D:
+ * junto al problema (`title`) la persona ve qué hacer sin abrir nada. El detalle completo sigue en `actions`.
+ */
+const FINDING_QUICK: Partial<Record<string, string>> = {
+  'peak-demand': 'Enciende los equipos por turnos',
+  'reactive-charge': 'Revisa el equipo que lo corrige',
+  'hvac-early-start': 'Préndelo media hora más tarde',
+  'night-lights': 'Apágalas con una ronda de cierre',
+  'hvac-late-stop': 'Apágalo a las 21:00',
+  'energy-price-spike': 'Negocia el precio con tu proveedor',
+  'coverage-gap': 'Mide por separado cada zona',
+}
+export const findingQuickAction = (id: string): string | undefined => FINDING_QUICK[id]
+
+/** Aplica el mismo texto en el mapa, las recomendaciones y el agente. */
 export function findingCopy(finding: Finding): FindingCopy {
   return FINDING_COPY[finding.id] ?? finding
 }
 
-/** Devuelve la recomendación con el texto en lenguaje llano ya aplicado (idempotente). Úsese en el servidor al cargar los datos. */
+/** Conserva las cifras, la evidencia y los demás datos del hallazgo. */
 export function plainFinding(finding: Finding): Finding {
-  const copy = FINDING_COPY[finding.id]
-  return copy ? { ...finding, ...copy } : finding
+  return { ...finding, ...findingCopy(finding) }
 }

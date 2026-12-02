@@ -21,9 +21,13 @@ export function ConfidenceChip({ confidence }: { confidence: Confidence }) {
 }
 
 /** Abre una recomendación, resalta sus equipos y mueve la cámara. */
-export function showFinding(finding: Finding) {
+export function showFinding(finding: Finding, options?: { fromAttention?: boolean }) {
   const ui = useUI.getState()
-  useHud.getState().setTab('findings')
+  const hud = useHud.getState()
+  hud.setTab('findings')
+  hud.setLeftOpen(true)
+  if (options?.fromAttention !== undefined) hud.setOpenedFromAttention(options.fromAttention)
+  ui.setHoveredFinding(null)
   ui.openFinding(finding.id)
   if (finding.equipmentIds.length) {
     ui.highlight(finding.equipmentIds, findingCopy(finding).title)
@@ -33,10 +37,16 @@ export function showFinding(finding: Finding) {
 
 export function closeFinding() {
   const ui = useUI.getState()
+  const hud = useHud.getState()
   if (!ui.activeFindingId) return
   const finding = useDataset.getState().findings.find((f) => f.id === ui.activeFindingId)
   ui.openFinding(null)
   if (finding && (ui.highlightLabel === finding.title || ui.highlightLabel === findingCopy(finding).title)) ui.clearHighlight()
+  if (hud.openedFromAttention) {
+    hud.setOpenedFromAttention(false)
+    hud.setLeftOpen(false)
+    ui.flyTo('building')
+  }
 }
 
 function askAbout(finding: Finding) {
@@ -59,7 +69,7 @@ export function FindingsList() {
           <li key={finding.id}>
             <button
               type="button"
-              onClick={() => showFinding(finding)}
+              onClick={() => showFinding(finding, { fromAttention: false })}
               onMouseEnter={() => useUI.getState().hover(finding.equipmentIds[0] ?? null)}
               onMouseLeave={() => useUI.getState().hover(null)}
               className={cx('hud-card hud-card-hover group flex w-full items-center gap-3 px-3 py-2.5 text-left', i === 0 && 'ring-1 ring-inset ring-line-strong bg-white/[0.065]')}
@@ -193,6 +203,7 @@ function TechnicalDetails({ finding, m }: { finding: Finding; m: Model }) {
 
 export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
   const sorted = sortFindings(useDataset((s) => s.findings))
+  const openedFromAttention = useHud((s) => s.openedFromAttention)
   const index = sorted.findIndex((f) => f.id === finding.id)
   const previous = sorted[index - 1]
   const next = sorted[index + 1]
@@ -203,8 +214,8 @@ export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
       <div className="hud-scroll min-h-0 flex-1">
         <div className="flex flex-col gap-2.5 px-4 pb-3 pt-2 [@media(max-height:780px)]:gap-2">
           <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={closeFinding} className="inline-flex items-center gap-1.5 rounded-lg py-1 text-[12px] font-medium text-ink-2 hover:text-ink">
-              <ArrowLeft size={14} aria-hidden="true" /> Todas las recomendaciones
+            <button type="button" onClick={closeFinding} className="hud-pressable inline-flex items-center gap-1.5 rounded-lg py-1 text-[12px] font-medium text-ink-2 hover:text-ink">
+              <ArrowLeft size={14} aria-hidden="true" /> {openedFromAttention ? 'Volver a la tienda' : 'Todas las recomendaciones'}
             </button>
             <div className="flex gap-0.5">
               {previous && <IconButton label="Recomendación anterior" size={26} onClick={() => showFinding(previous)}><ChevronLeft size={15} /></IconButton>}
@@ -227,7 +238,7 @@ export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
                   if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return
                   ev.preventDefault()
                   const ui = useUI.getState()
-                  window.location.assign(hrefToBi({ equipmentIds: finding.equipmentIds, month: ui.month, dayType: ui.dayType }))
+                  window.location.assign(hrefToBi({ siteId: ui.siteId, equipmentIds: finding.equipmentIds, month: ui.month, dayType: ui.dayType }))
                 }}
                 className="hud-pressable group mt-2 inline-flex items-center gap-1.5 rounded-md text-[12px] font-medium text-cool hover:text-ink"
               >

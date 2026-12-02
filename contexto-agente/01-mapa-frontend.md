@@ -25,12 +25,13 @@ npm run lint -w web              # oxlint
 | Parámetro | Lo lee | Efecto |
 |---|---|---|
 | `?month=2026-07` | `ui/Hud.tsx` → `data/useDataset.ts::selectMonth` | mes que ve toda la interfaz (`null`/ausente = todo el periodo); se mantiene en la URL al cambiar |
-| `?demo=1` (`&captions=0`) | `ui/demo.tsx` | recorrido automático de ~55 s (video de entrega; incluye abril vs. setiembre) |
+| `?site=jockey-plaza` | `store.ts`, `nav.ts` | abre una tienda directamente y viaja en los enlaces con el BI |
+| `?demo=1` (`&captions=0`) | `ui/demo.tsx` | recorrido automático de 54 s (mapa, piloto en modo atención, detalle, meses y chat) |
 | `?advanced=1` | `ui/hud/layout.ts` → `useHud.advanced` | muestra controles extra (métrica, velocidad, Lun–Vie/Sáb–Dom, simulador) |
 | `?view=unifilar` / `building` | `Hud.tsx`, `scene/params.ts` | vista inicial |
 | `?hour=19` `?day=weekend` `?metric=cost` `?speed=2` `?playing=1` | `Hud.tsx`, `scene/params.ts` | reloj y métrica |
 | `?select=chiller-1` `?finding=<id>` `?tab=hallazgos` `?chat=1` `?left=0` | `Hud.tsx` | estado del HUD |
-| `?welcome=0\|1` | `Hud.tsx` | salta/fuerza la bienvenida |
+| `?site=centro-civico&attention=0` | `Hud.tsx` | abre la piloto en modo exploración |
 | `?hudstate=loading\|error` | `Hud.tsx` → `hud/States.tsx` | fuerza esos estados |
 | `?intro=0` `?cam=roof\|yard\|floor-2\|building\|<id>` `?az= &el= &dist=` `?hl=a,b` `?hover=<id>` `?q=0\|1\|2` `?stats=1` `?hud=0` | `scene/params.ts` | solo escena 3D (cámara, calidad, FPS, ocultar HUD) |
 | `?mockchat` | `ui/chat/client.ts` | chat con respuestas locales (`mockChat.ts`), sin servidor |
@@ -48,20 +49,22 @@ main.tsx
  ├─ /bi*  →  bi/BiApp.tsx  ──────────────────────────  TABLERO BI  (vista independiente)
  └─ resto →  App.tsx
               ├─ <Scene/>  (scene/Scene.tsx)  ────────  VISTA 3D     (canvas WebGL, fondo)
+              ├─ <PortfolioMap/> (sites/PortfolioMap.tsx)  MAPA DE TIENDAS (carga diferida)
               └─ <Hud/>    (ui/Hud.tsx)       ────────  overlay HTML encima (pointer-events-none)
                     ├─ <UnifilarView/>  (ui/unifilar/)   VISTA UNIFILAR (solo se ve si useUI.view==='unifilar')
                     ├─ <TopBar/> <Legend/> <LeftPanel/> <EquipmentPanel/> <Dock/>   DASHBOARD (HUD)
                     ├─ <ChatDrawer/>   (ui/chat/)        chat escrito con el agente
                     ├─ <VoiceStage/>   (voice/)          modo conversación (mascota Sol)
-                    └─ <Welcome/> <ErrorState/> <DemoTour/>
+                    └─ <AttentionHeader/> <ErrorState/> <DemoTour/>
 ```
 
 **Vocabulario de este mapa.** El pedido original habla de «dashboard, diagrama y vista 3D». En este repo eso es:
 
 | Término | Qué es en el código |
 |---|---|
-| **Vista 3D** | `web/src/scene/**` (el edificio, la cámara, los flujos). Se muestra cuando `useUI.view === 'building'`. |
-| **Diagrama** | el **diagrama unifilar** animado: `web/src/ui/unifilar/**`. Se muestra cuando `useUI.view === 'unifilar'`. |
+| **Mapa de tiendas** | `web/src/sites/**`. Es la pantalla inicial (`useUI.screen === 'map'`). |
+| **Vista 3D** | `web/src/scene/**` (el edificio, la cámara, los flujos). Se muestra en `screen === 'site'` y `view === 'building'`. |
+| **Diagrama** | el **diagrama unifilar** animado: `web/src/ui/unifilar/**`. Se muestra en `screen === 'site'` y `view === 'unifilar'`. |
 | **Dashboard** | dos cosas distintas: **(a) el HUD** = paneles Resumen/Recomendaciones/Equipo/reloj sobre el 3D (`ui/hud/**`); **(b) el Tablero de BI** de la ruta `/bi` (`bi/**`). Se mapean por separado. |
 | Transversales | chat (`ui/chat/**`) y voz (`voice/**`): no son vistas, son capas encima. |
 
@@ -70,6 +73,16 @@ main.tsx
 ## 2. Mapa por vista
 
 > Convención de las tablas: **Propios** = archivos que solo esa vista usa (editar libremente). **Compartidos** = los usan varias vistas (ver §3 antes de tocar). **Datos** = qué campos del contrato lee.
+
+### 2.0 Mapa de tiendas — `web/src/sites/**`
+
+| Archivo | Responsabilidad |
+|---|---|
+| `PortfolioMap.tsx`, `leaflet.ts` | Vista inicial, selección y vuelo. Mosaicos de OpenStreetMap con filtro oscuro y CARTO opcional. Si faltan mosaicos, conserva la lista y muestra un aviso. |
+| `PortfolioPanels.tsx`, `MapMarkers.tsx` | Totales, ranking, ficha, marcadores y agrupación de Lima. |
+| `model.ts`, `sites.css` | Etiquetas, geometría, estilos, foco de teclado y movimiento reducido. |
+
+`store.ts` distingue `screen: 'map' | 'site'`, con `siteId`, `mapFocus {siteId, enter, nonce}` y `mapHighlightIds`. `focusSite` acerca el mapa. Con `openSite`, `PortfolioMap` llama a `enterSite` al terminar el vuelo. `showPortfolio(ids?)` vuelve al mapa y `clearMapFocus` cancela el foco. Los parámetros `site, select, finding, view, tab, welcome, intro, hudstate, left, playing` abren directamente una tienda. `welcome` se conserva como parámetro de enlace. `nav.ts` lleva `?site=<id>` en los enlaces con el BI. Origen de las cifras en `02` §3c y decisiones en `docs/10` §8.
 
 ### 2.1 Vista 3D — `web/src/scene/**`
 
@@ -107,6 +120,8 @@ main.tsx
 
 **Cómo actualizar sin tocar otra vista:** edita solo `web/src/scene/**`. Si necesitas un dato nuevo, añádelo **al final** de `live.ts` leyendo `useDataset.getState()`; no importes componentes de `ui/`.
 
+**Modo atención.** `scene/attention.ts` selecciona hasta tres hallazgos con mayor ahorro directo y elige sus anclas. `AttentionLayer.tsx` proyecta los carteles y llama a `showFinding` al abrir el detalle. `AttentionHeader.tsx` muestra el ahorro, los accesos a recomendaciones y exploración, y el aviso de demostración en tiendas sin datos propios. Esc cierra el detalle y devuelve la cámara a la vista general. `attentionMode` vive en `store.ts`. Ver `docs/10` §8.
+
 ---
 
 ### 2.2 Diagrama — Vista unifilar — `web/src/ui/unifilar/**`
@@ -139,13 +154,13 @@ Es la capa de paneles. **Todos los componentes de `ui/hud/` se montan desde `ui/
 
 | Panel (qué ve la persona) | Archivo(s) | Datos |
 |---|---|---|
-| **Barra superior**: marca, sede, selector Edificio/Unifilar, «Pregúntale a Vatio», botón Hablar | `hud/TopBar.tsx` (exporta `BrandMark`, que también usa el BI) | `summary.site`, `dataset` (`processed`/`sample`) |
+| **Barra superior**: marca, «← Todas mis tiendas», sede, selector de vista, chat y voz | `hud/TopBar.tsx` (exporta `BrandMark`, que también usa el BI) | `siteId` y catálogo de tiendas |
 | **Resumen** (panel izquierdo, pestaña 1): gasto mensual, ahorro al año, «dónde se va la energía» | `hud/LeftPanel.tsx` → `hud/Overview.tsx` (+ `charts.tsx::DayStrip`) | `summary.money/energy/savings/topEquipment`, `findings` (categoría `datos`) |
 | **Recomendaciones** (pestaña 2): lista + detalle | `hud/Findings.tsx` (+ `Simulator.tsx`, `charts.tsx::HourlyChart`) | `findings[]` (ya reescritos con `plainFinding`), `FindingChart` |
 | **Equipo** (panel derecho al hacer clic) | `hud/EquipmentPanel.tsx` (+ `charts.tsx::DaySpark/MonthBars`) | `byId`, `profiles`, `monthly`, `summary`, `findings` relacionados |
 | **Reloj** (dock inferior) | `hud/Dock.tsx` | `model.groupSeries()` (curva apilada de fondo, sale de `profiles`), `summary.energy.storeOpenHours`, `useUI.hour/playing/speed/dayType` |
 | **Leyenda** de la rampa | `hud/Legend.tsx` | `theme.ts::HEAT_STOPS` |
-| **Bienvenida** (2 cifras + 1 botón) | `hud/Welcome.tsx` | `summary.money`, `summary.savings` |
+| **Cabecera del modo atención** y aviso de demostración | `hud/AttentionHeader.tsx` | `summary.savings`, `findings`, `siteId` |
 | **Estados** de carga/error | `hud/States.tsx` | `useDataset.status/error` |
 | **Recorrido automático** `?demo=1` | `ui/demo.tsx` | llama las mismas acciones que una persona; las cifras salen del dataset |
 
@@ -154,7 +169,7 @@ Es la capa de paneles. **Todos los componentes de `ui/hud/` se montan desde `ui/
 | Archivo | Contiene | Quién más lo usa |
 |---|---|---|
 | `hud/model.ts` | `useModel()` (modelo memoizado del dataset), constantes de medidas (`EDGE, LEFT_W, CHAT_W, TOP_H, PANEL_TOP`), etiquetas en lenguaje llano (`GROUP_LABEL, KIND_LABEL, ZONE_LABEL, CATEGORY_LABEL`, `CONFIDENCE_LABEL`, `EFFORT_LABEL`), `simSpecFor()` (qué simulador corresponde a cada hallazgo, **por regex sobre id+título**), `sortFindings`, `savingKind`, `spikeMonths` | `unifilar/Unifilar.tsx`, `voice/VoiceStage.tsx`, `ui/demo.tsx` |
-| `hud/layout.ts` | `useHud` (pestaña, plegado, bienvenida, `advanced`) | `unifilar/Unifilar.tsx`, `voice/VoiceStage.tsx`, `ui/demo.tsx` |
+| `hud/layout.ts` | `useHud` (pestaña, plegado, `advanced`) | `unifilar/Unifilar.tsx`, `voice/VoiceStage.tsx`, `ui/demo.tsx` |
 | `hud/kit.tsx` | primitivas: `Disclosure` (el único plegable), `Segmented`, `Chip`, `Dot`, `IconButton`, `AnimatedNumber`, `Skeleton`, `smoothPath`, `niceMax`, `useElementWidth`, `useViewport`, `cx` | **BI (`bi/*`) y voz (`voice/*`)** |
 | `hud/charts.tsx` | gráficos SVG hechos a mano: `HourlyChart`, `DayStrip`, `DaySpark`, `MonthBars`, `ArcGauge` | solo HUD |
 | `hud/findingCopy.ts` | re-exporta `findingCopy` de `shared/findingCopy.ts` | — |
@@ -207,7 +222,7 @@ El BI **sigue sin usar `useDataset`**: comparte con el edificio solo el contrato
 
 **Chat — `web/src/ui/chat/**`**
 `ChatDrawer.tsx` (cajón) · `chatStore.ts` (mensajes) · `session.ts` (envío, cancelación; lo usan **el chat y la voz**) · `client.ts` (SSE hacia `POST /api/chat`; con `?mockchat` usa `mockChat.ts`) · `markdown.tsx` (render mínimo) · `mockChat.ts` (respuestas locales).
-Los eventos `ui` del agente se aplican en `ui/uiActions.ts::applyUiAction`, que **escribe en `useUI`** y por eso mueve el 3D, abre un hallazgo, cambia a unifilar, etc. **Es el único punto por donde el agente controla las vistas**: un nuevo tipo de `UiAction` se agrega en `shared/types.ts` + `uiActions.ts` (el `default: never` obliga a cubrirlo) + `server/src/agent/tools.ts`.
+Los eventos `ui` del agente se aplican en `ui/uiActions.ts::applyUiAction`, que **escribe en `useUI`** y por eso mueve el 3D, abre un hallazgo o navega entre tiendas (`open_site {siteId}`, `show_portfolio {siteIds?}`). El chat envía `siteId` y la vista actual (`map`, `building` o `unifilar`). **Es el único punto por donde el agente controla las vistas**: un nuevo tipo de `UiAction` se agrega en `shared/types.ts` + `uiActions.ts` (el `default: never` obliga a cubrirlo) + `server/src/agent/tools.ts`.
 
 **Voz — `web/src/voice/**`**
 `engine.ts` (ciclo de conversación) · `listener.ts` + `public/vatio-capture.worklet.js` (micrófono → transcripción Sol) · `speaker.ts` (reproduce PCM) · `conductor.ts` (sincroniza frases y acciones de pantalla) · `voiceStore.ts` · `VoiceStage.tsx` (1088 líneas: escenario, subtítulos, tarjeta de cifras) · `Mascot.tsx` (mascota) · `VoiceButton.tsx` · `voice.css`. Importa del HUD: `hud/kit`, `hud/layout`, `hud/model` (constantes), `hud/EquipmentPanel` (`EQUIP_PANEL_W`). Detalle del contrato en `docs/11-voz-sol.md`.
@@ -239,7 +254,7 @@ Los eventos `ui` del agente se aplican en `ui/uiActions.ts::applyUiAction`, que 
 |---|:-:|:-:|:-:|:-:|:-:|
 | `scene/**` | ✔ | – | – | – | – |
 | `ui/unifilar/**` | – | ✔ | – | – | – |
-| `ui/hud/<panel>.tsx` (Overview, Findings, EquipmentPanel, Dock, Welcome…) | – | – | ✔ | – | – |
+| `ui/hud/<panel>.tsx` (Overview, Findings, EquipmentPanel, Dock, AttentionHeader…) | – | – | ✔ | – | – |
 | `ui/hud/kit.tsx` | – | – | ✔ | ✔ | ✔ (voz) |
 | `ui/hud/model.ts` constantes de ancho | – | ✔ | ✔ | – | ✔ (voz) |
 | `ui/plainNames.ts` | – | ✔ | ✔ (EquipmentPanel) | – | ✔ (chat) |
@@ -259,11 +274,13 @@ Los eventos `ui` del agente se aplican en `ui/uiActions.ts::applyUiAction`, que 
 | `catalog` (`byId`) | ✔ | ✔ | ✔ | ✔ (lista de equipos) | árbol y metadatos |
 | `profiles` | ✔ (**todo**) | ✔ | ✔ | – | día típico por equipo |
 | `summary` | ✔ (precio) | ✔ | ✔ | ✔ (KPIs) | KPIs de portada |
-| `findings` | – | – | ✔ | – | también lo lee el agente |
+| `findings` | ✔ (modo atención) | – | ✔ | – | también lo lee el agente |
 | `monthly` | – | – | ✔ (EquipmentPanel) | – | |
 | `topology` | – | ✔ | – | – | solo el unifilar |
 | `hourly` | – | – | **nadie** | vía servidor | la web lo guarda en el store pero ningún componente lo lee; lo usan simulador, agente y BI **en el servidor** |
 | `bills` | – | – | **nadie** | – | idem: solo el servidor (`get_bill`, `power_factor_fix`) |
+
+El mapa combina el catálogo `shared/sites.ts` con `summary` y `findings` de la muestra cuando están disponibles.
 
 > Dato útil: **agregar un campo al JSON no rompe la web** si es opcional; la web ya tolera campos extra del resumen (`model.ts::extras`). Quitar o renombrar uno **sí** la rompe.
 

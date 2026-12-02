@@ -288,7 +288,7 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
               if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return
               ev.preventDefault()
               const ui = useUI.getState()
-              window.location.assign(hrefToBi({ month: facts.month, dayType: ui.dayType }))
+              window.location.assign(hrefToBi({ siteId: ui.siteId, month: facts.month, dayType: ui.dayType }))
             }}
             className="hud-pressable group mt-2 inline-flex items-center gap-1.5 rounded-md text-[12px] font-medium text-cool hover:text-ink"
           >

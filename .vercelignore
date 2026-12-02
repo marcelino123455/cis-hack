@@ -1,8 +1,10 @@
 # La CLI de Vercel sube la carpeta local y NO respeta .gitignore: todo lo confidencial se excluye aquí.
 
-# Data confidencial del reto ("solo para tu equipo y solo para este reto"): en producción solo viaja data/sample (anonimizada).
+# Data confidencial del reto ("solo para tu equipo y solo para este reto"). data/raw (CSV y recibos originales) nunca viaja.
+# data/processed (JSON reales derivados) SÍ viaja a propósito, para que la demo que ven los jurados use las cifras reales;
+# data/sample queda como respaldo si faltara. Por eso el despliegue debe ser privado (Deployment Protection) y solo con `vercel deploy`
+# desde esta carpeta: un despliegue desde Git no trae data/processed (git la ignora) y mostraría la muestra.
 data/raw
-data/processed
 
 # Secretos y acumulados locales de gasto
 .env

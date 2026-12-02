@@ -62,7 +62,7 @@ test('Anthropic encadena tool_use, tool_result y texto final que se traduce a SS
   assert.equal(data.id, 'chiller-1')
   assert.equal(data.csvPoint, undefined)
   assert.ok(data.periodKwh > 0)
-  assert.deepEqual(events[0], { type: 'tool_start', id: 'tool-01', name: 'get_equipment', label: 'Revisando el consumo del Chiller 1' })
+  assert.deepEqual(events[0], { type: 'tool_start', id: 'tool-01', name: 'get_equipment', label: 'Revisando el consumo del equipo de aire acondicionado 1' })
   assert.ok(events.some((event) => event.type === 'tool_end' && event.id === 'tool-03' && !event.ok))
   assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'focus'))
   assert.equal(events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('').trimEnd(), reply)

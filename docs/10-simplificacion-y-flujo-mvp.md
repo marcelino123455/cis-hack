@@ -17,21 +17,21 @@
 
 La historia es la de una gerente que abre Vatio por primera vez. Cada paso tiene **un objetivo, una acción y lo que debe verse**; la página debe permitirlo **sin atajos ni URLs especiales**.
 
-| # | Paso (≈ s) | Acción de la persona | Lo que debe verse (y nada más) |
-|---|---|---|---|
-| 1 | **Bienvenida** (0–6) | Abrir la página | Una tarjeta: «Tu tienda gasta **S/ 107 646 al mes** en luz. Encontramos cómo ahorrar **S/ 43 900 al año**.» + botón **Ver mi tienda**. (2 cifras, 1 botón.) |
-| 2 | **El edificio vivo** (6–14) | (automático) el reloj corre de 7 a 13 h | Edificio 3D que brilla por consumo. Panel izquierdo «Resumen» con **3 cosas**: gasto mensual, ahorro al año y «dónde se va la energía» (3 filas: Aire acondicionado 49 % · Luces 35 % · Otros 17 %). Botón **Ver recomendaciones**. |
-| 3 | **Un equipo en lenguaje simple** (14–22) | Clic en el Chiller 1 | Panel derecho: nombre + 1 frase de qué hace, **cuánto consume ahora** (kW y S/ por hora), el día típico en un gráfico, y un enlace a «su recomendación». Estadísticas largas plegadas. |
-| 4 | **La recomendación #1** (22–34) | Clic en «Ver recomendaciones» → #1 | Lista corta (título + S/ al año). Al abrir #1: cámara vuela al equipo, se resalta, y el panel muestra **qué pasa / cuánto ahorra / qué hacer (≤ 3 pasos) / confianza**, con el gráfico «hoy vs. propuesto». Evidencias, supuestos y fórmula plegados. |
-| 5 | **Pregúntale a Vatio** (34–48) | Escribir (o tocar la pregunta sugerida) «¿Y si arranco los chillers 1 hora más tarde?» | Cajón de chat: respuesta corta (≤ 60 palabras) con **una cifra en soles**, la cámara se mueve y resalta los chillers. 3 preguntas sugeridas máximo. |
-| 6 | **Prueba de que se extrajo el plano** (48–55) | Botón de vista «Diagrama unifilar» | El diagrama eléctrico animado, **solo nombres en lenguaje simple + kW**; el resto (ratings, códigos) al pasar el mouse. |
-| 7 | **Cierre** (55–60) | Volver a «Edificio 3D» | Edificio completo + «7 recomendaciones · S/ 43 900 al año». |
+| Paso (≈ s) | Acción de la persona | Lo que debe verse |
+|---|---|---|
+| **Mapa** (0–10) | Abrir la página | Marcadores de las 11 tiendas, gasto mensual y pérdida evitable. Las cifras de demostración están identificadas. |
+| **Agente multisede** (10–21) | Escribir «Muéstrame Jockey Plaza» | El mapa se acerca y abre la tienda. |
+| **Modo atención** (21–32) | Mirar los tres focos | Edificio atenuado, focos rojos con acción y ahorro anual, y aviso «Tienda de demostración». |
+| **Detalle** (32–47) | Pulsar «Ver qué hacer» en el primer foco | La cámara vuela al equipo. Aparecen el problema, el ahorro, la acción y, cuando corresponde, el gráfico. |
+| **Cierre** (47–55) | Pulsar Esc | Vuelve la vista general con el ahorro anual y el acceso a las siete recomendaciones. |
+
+El guion de grabación está en `docs/09` §2–3. El recorrido automático `?demo=1` enfoca Jockey Plaza y entra en la piloto. Luego muestra el modo atención, abre un detalle, compara meses y pregunta por el horario del aire.
 
 **Lo que NO es parte del flujo y se oculta por defecto** (queda accesible con `?advanced=1` para el equipo y para el jurado curioso): selector Potencia/Costo, velocidad 0,5×–4×, toggle Lun–Vie/Sáb–Dom, simulador con sliders, panel «Mes a mes», avisos de calidad de datos, fórmulas.
 
 **Qué honestidad se conserva** (1 frase, no una sección): «Lo medido explica ≈ 82 % de lo que factura la concesionaria» — vive en el plegable «Sobre estos datos» del Resumen, con link al hallazgo «ampliar la medición».
 
-**Paso opcional del flujo (desde 2026-12-02): «Mismo consumo, recibo distinto».** Entre el paso 3 y el 4, la persona elige **abril** y luego **setiembre** en el selector de meses del reloj: el edificio, el Resumen y el recibo cambian juntos (abril S/ 75 946 → setiembre S/ 144 261, 1,9 veces; la energía pasó de US$ 39 a 128 por MWh). Detalle en §7.
+**Paso opcional del flujo (desde 2026-12-02): «Mismo consumo, recibo distinto».** En el pitch, desde la piloto, la persona puede elegir **abril** y luego **setiembre** en el selector de meses del reloj: el edificio, el Resumen y el recibo cambian juntos (abril S/ 75 946 → setiembre S/ 144 261, 1,9 veces; la energía pasó de US$ 39 a 128 por MWh). Detalle en §7.
 
 ## 3. Qué se queda, qué se pliega y qué se quita (por componente)
 
@@ -50,7 +50,7 @@ La historia es la de una gerente que abre Vatio por primera vez. Cada paso tiene
 - **Se pliega («Ver más datos»):** tarjetas de energía/costo/% del total/pico, mes a mes, cadena eléctrica.
 
 ### Barra superior (`TopBar.tsx`)
-- **Se queda:** marca + nombre de la sede (sin periodo), selector de vista (Edificio 3D | Diagrama unifilar), «Pregúntale a Vatio».
+- **En la tienda:** «← Todas mis tiendas», nombre de la sede, selector Edificio 3D · Diagrama · Tablero, chat y voz.
 - **Se quita:** selector Potencia/Costo (queda en `?advanced=1`), periodo largo. «Datos de muestra» pasa a un punto discreto con tooltip.
 
 ### Reloj (`Dock.tsx`)
@@ -63,8 +63,8 @@ La historia es la de una gerente que abre Vatio por primera vez. Cada paso tiene
 ### Diagrama unifilar (`unifilar/*`)
 - Nombres simples + kW; códigos y ratings solo al pasar el mouse; leyenda mínima.
 
-### Bienvenida (`Welcome.tsx`)
-- 2 cifras (no 3), 1 botón («Ver mi tienda»), 1 línea de contexto. Sin párrafo largo.
+### Inicio y modo atención
+- El mapa reemplaza a la bienvenida (`Welcome.tsx` quedó sin uso). Al entrar a una tienda aparecen los focos del modo atención. Ver §8.
 
 ## 4. Propiedad de archivos (para trabajar en paralelo)
 
@@ -84,6 +84,16 @@ Si un dueño necesita un cambio en un archivo ajeno, lo **pide en su reporte** (
 - `kit.tsx` ya tiene `Disclosure` (plegable): úsenlo para todo «Ver más detalle». No inventen otro.
 - Etiquetas de confianza/esfuerzo: usar las exportadas por `model.ts` (`CONFIDENCE_LABEL`, `EFFORT_LABEL`, que Codex añade) en toda la interfaz.
 
+## 6. Estado (2026-12-02)
+
+**Hecho:** Resumen en 3 bloques, recomendaciones en lista de una línea y detalle en 4 bloques (qué pasa / cuánto ahorra / qué hacer / qué tan seguros estamos) con el resto en «Ver detalle técnico», panel de equipo mínimo, barra superior y reloj compactos, chat con 3 preguntas del flujo, unifilar con nombres simples (códigos solo al pasar el mouse) y recorrido automático `?demo=1` como respaldo. Los controles extra viven en `?advanced=1`.
+
+**Un solo texto para cada recomendación:** `shared/findingCopy.ts` reescribe en lenguaje llano el título, la frase, la explicación y los pasos de cada hallazgo (por `id`). Lo aplican la web (al cargar datos) y el servidor (`readDataset`), así que la lista, el panel de equipo y el chat llaman igual a cada recomendación. Las cifras y los hechos siguen saliendo de `findings.json`; si el pipeline cambia un hallazgo (o añade uno), hay que revisar este archivo.
+
+**Chat sin conexión.** `server/src/agent/offline.ts` permite abrir una tienda, volver al mapa y resaltar las que encabezan el ranking. Los casos están en `server/test/sites.test.ts`.
+
+**Grabación.** Falta grabar y cronometrar el video final en Chrome. Para capturar el edificio directamente, usa `?intro=0&cam=building`.
+
 ## 7. El mes como eje común (2026-12-02)
 
 **Por qué.** El «día típico» de los 6 meses mezclaba dos regímenes (el aire a las 21:00 pasó de 10 kW en abril a 74 kW en setiembre; las luces nocturnas bajaron de ~30 a ~12 kW desde julio) y escondía lo principal: el consumo casi no cambió pero el recibo se duplicó porque el precio de la energía se triplicó. Elegir un mes enlaza el edificio con **su** recibo.
@@ -91,22 +101,23 @@ Si un dueño necesita un cambio en un archivo ajeno, lo **pide en su reporte** (
 **Reglas.**
 1. **Un solo selector de mes, en el reloj** (`Todo · abr … set`, con una mini barra del recibo de cada mes). «Todo» deja la interfaz **idéntica** a la anterior. El mes elegido se ve siempre junto al nombre de la sede («· Julio») y en la URL (`?month=2026-07`).
 2. **El Resumen cuenta el mes con 3 cifras** (recibo sin IGV y cuántas veces el de abril · precio de la energía en US$/MWh y cuántas veces el de abril · pico de potencia con su fecha y hora) más **una frase por reglas**: si el consumo varió < ±12 % y el recibo subió > 25 %, dice que lo que cambió fue el precio de la energía. Sin IA y sin inventar causas: los recibos no explican *por qué* subió el precio y la interfaz lo dice.
-3. **El tablero (`/bi`) es otra lente de la misma app**, no otra página: mismo selector de tres lentes en la barra superior (`Edificio 3D · Diagrama · Tablero`), mismo mes, mismo equipo. Los enlaces aparecen **donde la persona ya está mirando algo**: en el panel de un equipo «Ver su consumo mes a mes en el tablero →»; en cada tarjeta del tablero «Ver en el edificio →»; en el Resumen «Comparar mes a mes en el tablero →». Llevan el contexto por la URL (`web/src/nav.ts`) y al volver no hay intro ni bienvenida.
+3. **El tablero (`/bi`) es otra lente de la misma app**, no otra página: mismo selector de tres lentes en la barra superior (`Edificio 3D · Diagrama · Tablero`), mismo mes, mismo equipo. Los enlaces aparecen **donde la persona ya está mirando algo**: en el panel de un equipo «Ver su consumo mes a mes en el tablero →»; en cada tarjeta del tablero «Ver en el edificio →»; en el Resumen «Comparar mes a mes en el tablero →». Llevan el contexto por la URL (`web/src/nav.ts`) y al volver abren directamente la tienda.
 4. **Color comparable entre meses:** la rampa de calor usa de referencia los perfiles de todo el periodo (un mes tranquilo no se «normaliza» para verse igual de caliente que uno cargado).
 5. **El agente conoce el mes:** el contexto del chat y de la voz incluye el mes visible; puede cambiarlo (`set_month`), pedir lo que dice el recibo (`get_month_facts`) y comparar días típicos (`get_profile` con `month`).
 6. **Honestidad:** lo medido explica ≈ 82 % de lo facturado (aviso en «Ver más»); el día típico de un fin de semana sale de 8–10 días por mes (más ruidoso que el de laborables).
 
-**Verificado (2026-12-02, Chrome real con GPU, datos de muestra):** `?month=` desde la URL, cambio de mes con clic, Resumen de abril/julio/setiembre, panel de equipo («Un día típico de abril»), enlace edificio → tablero → edificio conservando mes y equipo, Analizador abierto desde `/bi?equipment=chiller-1&month=2026-07`, unifilar en setiembre a las 21:00, recorrido `?demo=1` con el paso abril/setiembre, y chat en vivo («¿Por qué subió el recibo en julio?» → responde y mueve toda la interfaz a julio). Pruebas del servidor: 131 pasan.
+**Verificado (2026-12-02, Chrome real con GPU, datos de muestra):** `?month=` desde la URL, cambio de mes con clic, Resumen de abril/julio/setiembre, panel de equipo («Un día típico de abril»), enlace edificio → tablero → edificio conservando mes y equipo, Analizador abierto desde `/bi?equipment=chiller-1&month=2026-07`, unifilar en setiembre a las 21:00, recorrido `?demo=1` con el paso abril/setiembre, y chat en vivo («¿Por qué subió el recibo en julio?» → responde y mueve toda la interfaz a julio). El estado de las pruebas de esta ronda está en §8.
 
-## 6. Estado (2026-12-02)
+## 8. Multisede y «modo atención» (2026-12-02, tarde)
 
-**Hecho:** Resumen en 3 bloques, recomendaciones en lista de una línea y detalle en 4 bloques (qué pasa / cuánto ahorra / qué hacer / qué tan seguros estamos) con el resto en «Ver detalle técnico», panel de equipo mínimo, barra superior y reloj compactos, chat con 3 preguntas del flujo, unifilar con nombres simples (códigos solo al pasar el mouse) y recorrido `?demo=1` alineado con el flujo. Los controles extra viven en `?advanced=1`.
+**Por qué.** La gerencia necesita priorizar entre sedes y saber dónde actuar al llegar al 3D. Las primeras respuestas del agente sonaban técnicas.
 
-**Un solo texto para cada recomendación:** `shared/findingCopy.ts` reescribe en lenguaje llano el título, la frase, la explicación y los pasos de cada hallazgo (por `id`). Lo aplican la web (al cargar datos) y el servidor (`readDataset`), así que la lista, el panel de equipo y el chat llaman igual a cada recomendación. Las cifras y los hechos siguen saliendo de `findings.json`; si el pipeline cambia un hallazgo (o añade uno), hay que revisar este archivo.
+1. **Mapa de la cadena.** Leaflet abre por defecto salvo en enlaces directos a una tienda. Cada marcador muestra la pérdida mensual evitable y un nivel con color, texto y forma. Lima se agrupa a escala nacional. «Mis tiendas» reúne tres cifras y ordena las sedes por pérdida evitable. La ficha de cada tienda muestra 2–3 problemas y un botón principal. Los mosaicos estándar de OpenStreetMap se oscurecen con CSS. CARTO es opcional con `VITE_CARTO_BASEMAP_KEY`. Los mosaicos requieren internet. Si fallan, el código muestra un aviso y mantiene la lista.
+2. **Navegación con el agente.** «Muéstrame Jockey Plaza» acerca el mapa y abre el 3D (`open_site`). «¿Qué tienda pierde más?» consulta el ranking (`list_sites`). «Vuelve al mapa» vuelve al inicio y «las tres tiendas que más pierden» las resalta (`show_portfolio`). El chat comparte la vista y el identificador de tienda con el servidor.
+3. **Origen de las cifras.** `shared/sites.ts` registra 11 ubicaciones de tiendas Oechsle a partir de OpenStreetMap. Centro Cívico representa a la piloto de forma referencial. En la demo pública, la piloto usa la muestra anonimizada y las otras 10 sedes llevan la etiqueta «Cifras de demostración» en el mapa. Si se abre una de esas diez, se muestra la maqueta de la piloto con el aviso permanente «Tienda de demostración».
+4. **Modo atención.** El edificio se atenúa y se marcan en rojo hasta tres hallazgos con mayor ahorro directo. Cada cartel anclado al 3D reúne un número, un problema, una acción rápida (`findingQuickAction`), el ahorro anual y «Ver qué hacer →». Al pulsarlo, la cámara vuela al equipo y se abre el detalle. Al cerrarlo o pulsar Esc se vuelve a la vista general. La cabecera muestra el ahorro total y ofrece «Todas las recomendaciones» y «Ver todo el edificio» para explorar con el mapa de calor.
+5. **Lenguaje de gerencia.** El prompt pide una frase cotidiana, una cifra en soles cuando corresponde y una acción con responsable. Máximo 60 palabras por escrito y 35 en voz. Traduce la jerga, por ejemplo «equipo de aire acondicionado» para *chiller*. `shared/findingCopy.ts` comparte los títulos y las acciones rápidas.
 
-**Chat sin conexión:** el planificador (`server/src/agent/offline.ts`) entiende «¿Qué debería hacer primero?» y sus respuestas a las 3 preguntas del flujo tienen ≈ 40–75 palabras.
+**Principios de IHM.** La jerarquía visual usa el rojo como señal preatentiva, acompañado de número y texto. La divulgación progresiva va de mapa a tienda, problema y detalle. La ley de Hick limita a tres los focos iniciales y la de Fitts amplía el área del botón principal. Las etiquetas junto a los equipos favorecen el reconocimiento. El indicador «Abriendo…» y el aviso de demostración hacen visible el estado. Esc cierra el detalle y «← Todas mis tiendas» vuelve al mapa. Los controles tienen foco de teclado y respetan `prefers-reduced-motion`. El contraste AA es un criterio de diseño pendiente de auditoría integral.
 
-**Salvedades:**
-- Las capturas automáticas (Chromium sin pantalla, render por software) no completan la intro cinematográfica de la escena: para capturar el edificio usar `?intro=0&cam=building`.
-- El recorrido `?demo=1` se comprobó paso a paso con capturas, pero no en tiempo real con una GPU: grabar el video con Chrome normal y revisarlo antes de entregar.
-- Con `ANTHROPIC_API_KEY` el agente en vivo usa los mismos títulos (los toma de `readDataset`), pero sus respuestas siguen el prompt de `server/src/agent/prompt.ts` (≤ 120 palabras); no se probó en vivo.
+**Verificación de la ronda (reportada por el coordinador).** Chrome de escritorio y a 390 px cubrió mapa → tienda → atención → detalle → Esc. Claude en vivo abrió una tienda y volvió al mapa. El servidor pasó 140 pruebas, incluidas las de navegación sin modelo. También pasaron typecheck y build. El lint solo mostró avisos previos. Quedan por verificar la voz con micrófono real, Vercel de punta a punta y el mapa sin mosaicos en una sesión sin internet.

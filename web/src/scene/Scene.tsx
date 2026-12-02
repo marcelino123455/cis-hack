@@ -2,6 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { NoToneMapping } from 'three'
 import { useUI } from '../store'
+import { ATTENTION_CSS, AttentionLayer, AttentionTracker } from './AttentionLayer'
 import { Building } from './Building'
 import { CameraRig } from './CameraRig'
 import { Effects } from './Effects'
@@ -100,6 +101,7 @@ const HEADLESS = typeof navigator !== 'undefined' && /HeadlessChrome/i.test(navi
 /** Escena 3D de la tienda: edificio, azotea, patio, flujo de energía, cámara y postproceso. */
 export function Scene() {
   const params = useMemo(() => sceneParams(), [])
+  const screen = useUI((s) => s.screen)
   const view = useUI((s) => s.view)
   const [autoQ, setAutoQ] = useState(0)
   const quality = params.q ?? autoQ
@@ -110,6 +112,7 @@ export function Scene() {
 
   useEffect(() => { applyParams(params) }, [params])
 
+  const onMap = screen === 'map'
   const blurred = view === 'unifilar'
   // con el unifilar tapando la escena (tras la transición de desenfoque) se detiene el render
   const [idleBehind, setIdleBehind] = useState(false)
@@ -121,6 +124,7 @@ export function Scene() {
   return (
     <div style={{ position: 'absolute', inset: 0, isolation: 'isolate', zIndex: 0, background: 'var(--color-bg)' }}>
       <style>{LABEL_CSS}</style>
+      <style>{ATTENTION_CSS}</style>
       {!params.hud && <style>{'.hud-root{display:none !important}'}</style>}
       <div
         ref={box}
@@ -129,10 +133,11 @@ export function Scene() {
           filter: blurred ? 'blur(14px) saturate(0.7) brightness(0.42)' : 'none',
           transform: blurred ? 'scale(1.04)' : 'none',
           transition: 'filter .6s ease, transform .6s ease',
-          pointerEvents: blurred ? 'none' : 'auto',
+          pointerEvents: blurred || onMap ? 'none' : 'auto',
         }}
       >
         <Canvas
+          frameloop={onMap ? 'never' : 'always'}
           dpr={dpr}
           shadows="percentage"
           flat
@@ -145,7 +150,7 @@ export function Scene() {
           }}
         >
           {!HEADLESS && params.q === null && <AutoQuality onLevel={setAutoQ} />}
-          <FrameGuard paused={idleBehind} />
+          <FrameGuard paused={onMap || idleBehind} />
           <SizeGuard target={box} />
           <Sim />
           <CameraRig params={params} />
@@ -155,6 +160,7 @@ export function Scene() {
           <Yard />
           <Flows />
           <LabelTracker />
+          <AttentionTracker />
           <Effects quality={quality} />
           {params.stats && <FpsMeter el={fps} />}
         </Canvas>
@@ -163,6 +169,7 @@ export function Scene() {
         <div ref={fps} style={{ position: 'absolute', right: 12, bottom: 12, font: '12px var(--font-mono)', color: 'var(--color-volt)', pointerEvents: 'none', zIndex: 5 }} />
       )}
       <LabelLayer />
+      <AttentionLayer />
       {/* velo de carga */}
       <div
         aria-hidden

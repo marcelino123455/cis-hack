@@ -4,6 +4,7 @@ import { Vector3 } from 'three'
 import { useDataset } from '../data/useDataset'
 import { useUI } from '../store'
 import { fmtNum } from '../theme'
+import { isAttentionActive, selectAttentionFoci } from './attention'
 import { PARTS } from './layout'
 import { env, getLive } from './live'
 
@@ -51,12 +52,23 @@ function LabelCard({ slot, id }: { slot: Slot; id: string }) {
 
 /** Capa DOM (va FUERA del Canvas, dentro del contenedor de la escena). */
 export function LabelLayer() {
+  const screen = useUI((s) => s.screen)
+  const view = useUI((s) => s.view)
   const hovered = useUI((s) => s.hoveredId)
   const selected = useUI((s) => s.selectedId)
+  const attentionMode = useUI((s) => s.attentionMode)
+  const activeFindingId = useUI((s) => s.activeFindingId)
+  const highlightIds = useUI((s) => s.highlightIds)
+  const findings = useDataset((s) => s.findings)
+  if (screen !== 'site' || view !== 'building') return null
+
+  const attentionOn = isAttentionActive({ screen, view, attentionMode, selectedId: selected, activeFindingId, highlightIds })
+  // En modo atención, los focos rojos ya tienen su tarjeta clara en español: evita duplicar con la etiqueta técnica de kW.
+  const hideHover = attentionOn && hovered !== null && selectAttentionFoci(findings).some((f) => f.partIds.includes(hovered))
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 3 }}>
       {selected && PARTS[selected] && <LabelCard key={`s-${selected}`} slot="sel" id={selected} />}
-      {hovered && hovered !== selected && PARTS[hovered] && <LabelCard key={`h-${hovered}`} slot="hover" id={hovered} />}
+      {!hideHover && hovered && hovered !== selected && PARTS[hovered] && <LabelCard key={`h-${hovered}`} slot="hover" id={hovered} />}
     </div>
   )
 }

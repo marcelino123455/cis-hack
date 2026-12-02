@@ -22,7 +22,7 @@
 - **Stack:** `pipeline/` Python 3.12 + DuckDB + numpy (CSV/PDF → JSON) · `server/` Node 22 + Hono + zod + SDK de Anthropic/Bedrock (API, simulador, agente) · `web/` React 19 + Vite 8 + three/R3F + zustand + Tailwind 4 · `shared/` contrato TypeScript.
 - **Piezas:** edificio 3D · unifilar animado · HUD (Resumen, Recomendaciones, Equipo, Reloj) · chat con el agente · modo voz (Sol) · tablero BI (`/bi`) · simulador *what-if*.
 - **Idioma:** documentación, UI y comunicación en **español** (con tildes); identificadores de código en inglés.
-- **Plazo de entrega:** mié **2 dic 2026, 16:00 hora de Lima** (repo + video ≤ 1 min + PDF ≤ 7 láminas). Solo cuentan commits dentro de la ventana. La fecha de hoy en esta sesión es **2026-12-02**.
+- **Plazo de entrega:** mié **2 dic 2026, 16:00 hora de Lima** (repo + video ≤ 1 min + PDF de ≤ 7 láminas de contenido; portada y cierre no cuentan). Solo cuentan commits dentro de la ventana. La fecha de hoy en esta sesión es **2026-12-02**.
 
 ---
 
@@ -46,8 +46,9 @@ cis-hack/
 │
 ├─ shared/                    CONTRATO entre capas. Cambios solo ADITIVOS.
 │   ├─ types.ts               catálogo, series, recibos, hallazgos, resumen, topología, simulador, chat (SSE), UiAction
+│   ├─ sites.ts               11 tiendas y cifras del mapa (muestra piloto + demostración)
 │   ├─ catalog.json           23 equipos (18 medidos): ÚNICA fuente de ids, árbol eléctrico y zonas
-│   ├─ findingCopy.ts         texto en lenguaje llano de cada recomendación (sobrescribe al pipeline)
+│   ├─ findingCopy.ts         texto en lenguaje llano y acción rápida por recomendación
 │   ├─ bi.ts · voice.ts · speech.ts   contratos del BI, de la voz y texto→frases habladas
 │
 ├─ pipeline/                  Python: CSV + PDF → JSON.  → 02-mapa-datos.md §2
@@ -60,14 +61,15 @@ cis-hack/
 │   ├─ src/app.ts             rutas /api/* y selección de proveedor de IA
 │   ├─ src/dataset.ts         carga los 8 JSON, aplica plainFinding, cachea por mtime
 │   ├─ src/simulate.ts        6 simulaciones what-if
-│   ├─ src/agent/             tools.ts (21 herramientas) · live.ts (Claude) · offline.ts (sin modelo) · prompt.ts
+│   ├─ src/agent/             tools.ts (23 herramientas en chat, 24 en voz) · live.ts (Claude) · offline.ts (sin modelo) · prompt.ts
 │   ├─ src/bi/                charts.ts · planner.ts (IA) · rules.ts (respaldo) · routes.ts
 │   ├─ src/voice/             sol.ts · routes.ts · limits.ts
 │   ├─ src/spend.ts           tope de gasto de IA
 │   └─ test/                  node:test (usa data/sample/)
 │
 ├─ web/                       Vite + React :5173.  → 01-mapa-frontend.md
-│   ├─ src/scene/             VISTA 3D
+│   ├─ src/sites/             MAPA de tiendas (Leaflet)
+│   ├─ src/scene/             VISTA 3D y modo atención (attention.ts, AttentionLayer.tsx)
 │   ├─ src/ui/unifilar/       DIAGRAMA unifilar
 │   ├─ src/ui/hud/ + Hud.tsx  DASHBOARD (HUD): Resumen · Recomendaciones · Equipo · Reloj
 │   ├─ src/bi/                DASHBOARD de BI (ruta /bi)
@@ -82,7 +84,7 @@ cis-hack/
 └─ (NUEVO, sin commitear) despliegue en Vercel — ver §7
     ├─ vercel.json            build de la web (`web/dist`) + reescritura de /api/* hacia la función
     ├─ api/index.ts           función serverless: `export default createApp()` (la MISMA app Hono de server/)
-    └─ .vercelignore          excluye data/raw, data/processed, .env*, .gasto/.voz.json, pipeline, docs, sources
+    └─ .vercelignore          excluye data/raw (data/processed SÍ viaja), .env*, .gasto/.voz.json, pipeline, docs, sources, contexto-agente
 ```
 
 **Cómo viaja un dato** (detalle en `02`): `data/raw` → `pipeline/` → `data/processed|sample/*.json` → `server/src/dataset.ts` → `GET /api/data/<nombre>` → `web/src/data/useDataset.ts` (zustand) → vistas. El agente y el simulador leen **los mismos JSON** en el servidor.
@@ -94,15 +96,18 @@ cis-hack/
 > Cada una tiene su rastro de documentos y código en `03-mapa-documentacion.md` §3 (mismo ID). **No las reabras sin motivo**: están ligadas al criterio del sponsor.
 
 ### Producto y experiencia
-- **D1** Producto = agente + edificio 3D vivo + unifilar, para una gerencia **sin** formación técnica. *(El jurado y el sponsor califican claridad.)*
+- **D1** Producto = mapa de tiendas + agente + edificio 3D vivo + unifilar, para una gerencia **sin** formación técnica. *(El jurado y el sponsor califican claridad.)*
 - **D2** **Claridad antes que cantidad:** ≤ 3 cifras por panel, jerga traducida, un botón principal, el detalle tras un único plegable (`Disclosure`). *(La v1 mostraba ≈ 40 cifras a la vez.)*
 - **D3** Cada recomendación: **qué pasa → cuánto ahorra (S/ al año) → qué hacer (≤ 3 pasos) → qué tan seguros estamos**.
 - **D4** **Un solo texto llano por recomendación**, sobrescrito por `id` en `shared/findingCopy.ts`, tanto en web como en servidor. *(Lista, panel de equipo y chat llaman igual a cada recomendación.)*
 - **D5** Controles extra (métrica, velocidad, tipo de día, simulador) solo con `?advanced=1`.
-- **D6** Demo guiada `?demo=1` (~55 s) para grabar el video sin depender del pulso.
+- **D6** Recorrido automático `?demo=1` (54 s) como respaldo del guion de grabación.
 - **D7** La **voz es opcional**: sin clave de Sol, sin saldo o sin micrófono, todo sigue por escrito con la misma coreografía.
 - **D8** BI = módulo **separado** (`/bi`), quitable con una línea; **la IA nunca escribe código ni consultas**, solo llena un `BiChartSpec` que el servidor valida (zod); sin IA, reglas.
 - **D9** Estética de cabina nocturna; **un solo color de marca** *volt* (`#c8f33c`) = ahorro/acción; rojo/ámbar = problema; azul frío = información.
+
+- **D39** Inicio en el mapa para priorizar sedes. La demo combina una piloto con datos anonimizados y diez tiendas con cifras ilustrativas rotuladas.
+- **D40** El modo atención muestra hasta tres focos sobre el 3D. Cada cartel conduce al detalle y Esc permite volver.
 
 ### Arquitectura
 - **D10** Monorepo con contrato en `shared/`; cambios **aditivos** (campos opcionales nuevos).
@@ -113,13 +118,15 @@ cis-hack/
 - **D15** El unifilar se **deriva** de `parentId` del catálogo (+ una arista extra generador→TGE).
 
 ### Agente e IA
-- **D16** Agente con **herramientas validadas con zod** (10 de datos + 9 de interfaz), hasta 8 rondas, prompt con caché.
-- **D17** **Modo sin conexión determinista** con las mismas herramientas: garantiza la demo sin internet (`/api/health` → `llm:'offline'`).
+- **D16** Agente con **herramientas validadas con zod** (23 en chat y 24 en voz), hasta 8 rondas, prompt con caché.
+- **D17** **Modo sin conexión determinista** con las mismas herramientas locales. Los mosaicos del mapa requieren internet (`/api/health` → `llm:'offline'`).
 - **D18** IA = **Claude en Amazon Bedrock** (Haiku 4.5 probado) o API directa; **tope de gasto** `VATIO_LIMITE_USD` compartido por chat y BI; al alcanzarlo todo pasa a offline al instante.
 - **D19** Si la IA falla **antes** de emitir texto → 30 s en modo offline; si ya habló → evento `error`.
 - **D20** El agente **solo usa cifras que devuelven sus herramientas**; no inventa montos, rangos, fechas ni equipos; nunca muestra números de suministro.
 - **D21** Simulador *what-if* sobre los datos reales; siempre devuelve sus **supuestos**.
-- **D22** En voz: frase corta primero, ≤ 4 frases, las acciones de pantalla se ejecutan al terminar la frase anterior, una sola tarjeta de 1–3 cifras.
+- **D22** En voz: transición breve primero, máximo 35 palabras, las acciones de pantalla se ejecutan al terminar la frase anterior, una sola tarjeta de 1–3 cifras.
+
+- **D41** El agente navega por el mapa y habla en lenguaje de gerencia, con una cifra en soles cuando corresponde y una acción con responsable.
 
 ### Datos y metodología
 - **D23** Cifras **sin IGV** (se recupera como crédito fiscal).
@@ -139,7 +146,7 @@ cis-hack/
 ### Proceso y despliegue
 - **D36** Confidencialidad de `data/raw/` y `data/processed/`; secretos solo en `server/.env`.
 - **D37** MIT; plazo 2 dic 16:00 Lima; **prototipo de punta a punta > funciones extra** (25 pts y primer desempate).
-- **D38** *(nuevo, sin commitear; documentado solo en `AGENTS.md` «Estado del prototipo», sin doc propio en `docs/`; el código es la fuente)* **En producción solo viaja `data/sample/`** (anonimizada) y la API corre como **una función de Vercel que reutiliza la misma app Hono** (`api/index.ts` → `server/src/app.ts`). `.vercelignore` existe porque la CLI de Vercel **no respeta `.gitignore`**.
+- **D38** *(nuevo, sin commitear; documentado solo en `AGENTS.md` «Estado del prototipo», sin doc propio en `docs/`; el código es la fuente)* **En producción viaja `data/processed/`** (datos reales, decisión del 2026-12-02 para que los jurados vean las cifras reales; `data/sample/` queda de respaldo) y la API corre como **una función de Vercel que reutiliza la misma app Hono** (`api/index.ts` → `server/src/app.ts`). `.vercelignore` existe porque la CLI de Vercel **no respeta `.gitignore`**.
 
 ---
 
@@ -150,7 +157,7 @@ cis-hack/
 3. **`shared/types.ts`, `bi.ts`, `voice.ts`: solo cambios aditivos.** Quitar o renombrar un campo rompe web, servidor y pipeline a la vez.
 4. **Una recomendación nueva** toca cuatro sitios (pipeline, `findingCopy.ts`, `simSpecFor` en `hud/model.ts`, tests): ver `02` §2.2.
 5. **Cada `id` de equipo nuevo** necesita `PARTS` en `web/src/scene/layout.ts`, objeto 3D, nombre llano en `ui/plainNames.ts` y regenerar datos: ver `01` §5.
-6. **No inventes cifras** en UI, docs ni láminas: salen de `data/sample/` o de las herramientas del agente.
+6. **No inventes cifras** en UI, docs ni láminas. Usa `data/sample/` o las herramientas del agente. Las cifras ilustrativas del mapa están en `shared/sites.ts` y deben conservar el rótulo de demostración.
 7. Zona horaria: **hora de Lima (UTC−5)** en datos, plazos y simulador.
 8. No toques `sources/` (evidencia). Si la web oficial cambia, añade un snapshot nuevo con fecha.
 9. **No hagas `git commit`/`push` salvo que la persona te lo pida.** Como el plazo exige commits dentro de la ventana (hasta el 2 dic 16:00 Lima), si dejas cambios sin commitear **avísale**.
@@ -161,6 +168,7 @@ cis-hack/
 
 | Te piden… | Mapa | Archivos de partida | No toques |
 |---|---|---|---|
+| Cambiar el **mapa o el modo atención** | `01` §2.0–2.1, `02` §3c | `web/src/sites/`, `shared/sites.ts`, `web/src/scene/attention.ts`, `ui/hud/AttentionHeader.tsx` | dataset del reto |
 | Cambiar la **vista 3D** (colores, cámara, equipos) | `01` §2.1 | `web/src/scene/**` | `ui/**` (la escena no lo importa) |
 | Cambiar el **diagrama unifilar** | `01` §2.2 | `web/src/ui/unifilar/**`, `ui/plainNames.ts` | `scene/**` |
 | Cambiar un panel del **dashboard HUD** (Resumen, Recomendaciones, Equipo, Reloj) | `01` §2.3 | `web/src/ui/hud/<panel>.tsx` | `kit.tsx`/`model.ts` sin mirar §3 de `01` (los usan BI y voz) |
@@ -173,7 +181,7 @@ cis-hack/
 | Cambiar el **simulador** | `02` §4 | `server/src/simulate.ts`, `web/src/ui/hud/Simulator.tsx`, `hud/model.ts::simSpecFor` | — |
 | Tocar la **voz** | `01` §2.5 + `docs/11` | `web/src/voice/**`, `server/src/voice/**`, `shared/voice.ts` | HUD |
 | Configurar **IA, voz o topes de gasto** | este archivo §7 | `server/.env.example` → `server/.env` | **no commitear `.env`** |
-| **Desplegar** / tocar Vercel | este archivo §7 (D38) | `vercel.json`, `api/index.ts`, `.vercelignore` | no subir `data/raw` ni `processed` (la CLI de Vercel ignora `.gitignore`) |
+| **Desplegar** / tocar Vercel | este archivo §7 (D38) | `vercel.json`, `api/index.ts`, `.vercelignore` | no subir `data/raw`; `processed` viaja a propósito, así que el despliegue debe ser privado (la CLI de Vercel ignora `.gitignore`) |
 | Preparar **video / pitch / láminas** | `03` §5 | `docs/09`, `docs/entrega/laminas.html`, `?demo=1` | datos reales en capturas |
 | «¿Por qué se hizo así?» | `03` §3 | el doc del `D#` correspondiente | — |
 | Un doc **no coincide** con el código | `03` §4 | el código manda; corrige el doc | — |
@@ -194,7 +202,7 @@ npm run typecheck         # tsc del servidor + tsc/vite build de la web
 npm run data:sample       # regenerar data/sample/ (necesita data/raw/)
 ```
 
-Abre `http://localhost:5173` (edificio 3D), `…/?demo=1` (recorrido automático), `…/?view=unifilar`, `…/bi` (tablero). Parámetros de URL completos: `01` §0.
+Abre `http://localhost:5173` (mapa de tiendas), `…/?site=centro-civico` (edificio 3D), `…/?demo=1` (recorrido automático), `…/?view=unifilar`, `…/bi` (tablero). Parámetros de URL completos: `01` §0.
 
 **IA en vivo** (opcional; sin nada de esto funciona en modo sin conexión): `cp server/.env.example server/.env` y completar **una** opción:
 - *Bedrock (la del equipo):* `VATIO_PROVIDER=bedrock`, `AWS_BEARER_TOKEN_BEDROCK=…`, `AWS_REGION=us-east-1`, `VATIO_MODEL=us.anthropic.claude-haiku-4-5-20251001-v1:0`.
@@ -217,31 +225,27 @@ Abre `http://localhost:5173` (edificio 3D), `…/?demo=1` (recorrido automático
 Puertos: web `5173`, servidor `8787`. Vite hace proxy de `/api` al servidor (`VATIO_API` lo cambia).
 
 **Despliegue en Vercel (D38; archivos nuevos, sin commitear; no lo ejecuté ni lo probé):**
-- `vercel.json`: `buildCommand: npm run build -w web`, `outputDirectory: web/dist`; la función `api/index.ts` (`maxDuration: 60`, `includeFiles: data/sample/**`); reescrituras `/api/:path*` → `/api/index` y todo lo demás → `/index.html` (SPA; por eso `/bi` funciona).
+- `vercel.json`: `buildCommand: npm run build -w web`, `outputDirectory: web/dist`; la función `api/index.ts` (`maxDuration: 60`, `includeFiles: data/{processed,sample}/**`); reescrituras `/api/:path*` → `/api/index` y todo lo demás → `/index.html` (SPA; por eso `/bi` funciona).
 - `api/index.ts` es una sola línea útil: `export default createApp()`. En local sigue mandando `server/src/index.ts`.
 - **Qué implica (verificado leyendo el código):**
-  - Producción = datos **anonimizados** (`data/sample`), nunca `processed`. Coherente con D35/D36.
+  - El despliegue privado desde la CLI local incluye `data/processed` y deja `data/sample` como respaldo. Ver D38.
   - `server/src/spend.ts` y `voice/limits.ts` **tragan los errores de escritura**, así que no se rompen con un disco de solo lectura; pero entonces el **acumulado vive solo en la memoria de cada instancia**: el tope `VATIO_LIMITE_USD` y los topes de voz **no son un límite global fiable en Vercel** (se reinician en cada arranque en frío y cada instancia cuenta aparte; `docs/11 §7` ya avisa de lo de «por instancia»). Si el gasto de IA importa, ponerle además un límite en Bedrock/AWS Budgets.
   - Las variables (`VATIO_PROVIDER`, `AWS_BEARER_TOKEN_BEDROCK`, `SOL_API_KEY`…) deben configurarse en Vercel; **no** viajan en el repo (`.env*` está excluido).
-  - **No verificado:** que `includeFiles` deje `data/sample/` en la ruta que espera `server/src/dataset.ts` (`../../data/` relativo a `server/src/`), ni el comportamiento del streaming SSE de `/api/chat` en una función de 60 s.
-  - `.vercelignore` no excluye `contexto-agente/` (son solo `.md`, inofensivo; añádelo si no quieres subirlos).
+  - **No verificado:** que `includeFiles` deje los datasets en la ruta que espera `server/src/dataset.ts` (`../../data/` relativo a `server/src/`), ni el comportamiento del streaming SSE de `/api/chat` en una función de 60 s.
+  - `.vercelignore` excluye `contexto-agente/`.
 
 ---
 
 ## 8. Estado actual y pendientes (2026-12-02)
 
-**Hecho y verificado en el código:** pipeline completo (7 hallazgos), servidor (datos, simulador, agente en vivo y sin conexión, BI, voz, topes), web (3D, HUD simplificado, unifilar, chat, voz, BI, demo `?demo=1`), láminas (`docs/entrega/laminas.pdf`), 4 commits en `main` con el árbol limpio al iniciar esta tarea.
+**Construido:** mapa de 11 tiendas, navegación por chat, modo atención, 3D, unifilar, BI, voz, recorrido automático y PDF de 8 páginas. El coordinador reportó el recorrido interactivo en Chrome de escritorio y a 390 px, navegación en vivo con Claude, typecheck, build y 140 pruebas de servidor. Ver `docs/10` §8.
 
-**Pendiente según `AGENTS.md`/`docs`** (no re-verificado por mí salvo lo indicado):
-- Grabar y subir el **video** (≤ 1 min); subir PDF y repo en `hackcis.lat/equipos/mi-equipo` **antes del mié 2 dic 16:00**.
-- **Hay cambios sin commitear:** `contexto-agente/` (estos mapas); los 3 archivos de despliegue de Vercel (`vercel.json`, `.vercelignore`, `api/`); `.gitignore` (línea `.vercel`) y `package.json` (se añadió `"type": "module"`; no lo verifiqué, pero parece parte del mismo despliegue); y la corrección de documentación del 2026-12-02 (`AGENTS.md`, `README.md`, `server/README.md`, `docs/01`, `07`, `08`, `09`, `10`). Si deben contar para la entrega, hay que commitearlos **antes del plazo** (`git status` para confirmar; revisar que no entre nada de `data/raw/`).
-- Verificar el **despliegue en Vercel** (D38): que cargue `/`, `/bi`, `/api/health`, que `data/sample` esté en la función y que el chat funcione en modo sin conexión y con IA.
-- Confirmar modelos de Bedrock **Sonnet 5.5 y Opus 5.5** (`.env.example` los marca «falta confirmar»).
-- Ensayar el **chat escrito y el BI** con el modelo real (los tests usan clientes simulados). El modo voz sí se probó con Haiku 4.5 real (`docs/11 §5`).
-- Probar la voz con **micrófono físico** y en otros navegadores (solo verificado en Chrome con micrófono simulado).
-- Grabar el video con Chrome normal y revisarlo (el recorrido se comprobó con capturas, no en tiempo real con GPU: `docs/10 §6`).
+**Pendientes:**
+- Grabar y subir el video (≤ 1 min), hacer los commits y entregar el PDF y el repo antes de las 16:00 de Lima.
+- Verificar Vercel de punta a punta (incluidos dataset y chat), el modo voz con micrófono real y la respuesta del mapa sin internet.
+- Confirmar Sonnet 5.5 y Opus 5.5 en Bedrock, ensayar el BI con el modelo real y practicar el pitch.
 
-**Mes como eje común (2026-12-02, sin commitear):** `selectMonth()` cambia el mes de todo el producto (3D, unifilar, reloj, chat, voz y tablero `/bi`) y lo enlaza con el recibo de ese mes; ver `01` §2.5b y `02` §3b, `docs/10` §7. Archivos nuevos: `shared/months.ts`, `web/src/nav.ts`, `web/src/bi/{MonthStrip,MonthStory,buildingLink}.tsx`, `web/src/bi/bi.css`, `server/test/months.test.ts`. Láminas: la 4 muestra el mes (`docs/entrega/img/mes.jpg`).
+**Mes como eje común (2026-12-02, sin commitear):** `selectMonth()` cambia el mes de todo el producto (3D, unifilar, reloj, chat, voz y tablero `/bi`) y lo enlaza con el recibo de ese mes; ver `01` §2.5b y `02` §3b, `docs/10` §7. Archivos nuevos: `shared/months.ts`, `web/src/nav.ts`, `web/src/bi/{MonthStrip,MonthStory,buildingLink}.tsx`, `web/src/bi/bi.css`, `server/test/months.test.ts`. Láminas: la 5 muestra el mes (`docs/entrega/img/mes.jpg`).
 
 **Limitaciones de producto declaradas:** sin interrupción por voz mientras Vatio habla; cifras anuales sin verano; cobertura del 82 %; FX supuesto; rótulos del unifilar interpretados (p. ej. BAHP/BAHS = bombas de agua helada).
 

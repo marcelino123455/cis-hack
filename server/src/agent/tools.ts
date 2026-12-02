@@ -1,4 +1,6 @@
 import type { Tool } from '@anthropic-ai/sdk/resources/messages/messages'
+import { plainFinding } from '../../../shared/findingCopy.js'
+import { findSite, portfolio, SITES, siteById, siteFigures } from '../../../shared/sites.js'
 import { z } from 'zod'
 import type { ChatEvent, UiAction } from '../../../shared/types.js'
 import { isMonthKey, MONTH_RE, monthLongLabel } from '../../../shared/months.js'
@@ -48,7 +50,7 @@ function lookup(data: Dataset, id: string) {
 function labelEquipment(prefix: string) {
   return (data: Dataset, input: unknown) => {
     const id = value(input, 'equipmentId')
-    const name = data.catalog.equipment.find((item) => item.id === id)?.name ?? 'equipo solicitado'
+    const name = data.catalog.equipment.find((item) => item.id === id)?.name.replace(/^chiller/i, 'equipo de aire acondicionado') ?? 'equipo solicitado'
     const article = /^(Iluminación|Ventilación|Celda|Unidad|Transferencia|Fuerza|Red)\b/u.test(name) ? 'la '
       : name.startsWith('Bombas') ? 'las ' : 'el '
     const subject = article + name
@@ -78,7 +80,53 @@ function finding(data: Dataset, id: string) {
   return found
 }
 
+export const portfolioNote = 'Cifras de demostración, salvo la tienda piloto (Centro Cívico), que usa datos de muestra reales.'
+export const exampleSiteNote = 'Cifras de demostración. El edificio que verás es la maqueta de la tienda piloto.'
+
 export const definitions = {
+  list_sites: tool(z.strictObject({ limit: z.number().int().min(1).max(SITES.length).optional() }),
+    'Consulta las tiendas de la cadena ordenadas por pérdida mensual evitable y los totales de la gerencia.',
+    () => 'Comparando las tiendas',
+    ({ data }, { limit }) => {
+      const { sites, ranking, ...totals } = portfolio(data)
+      const ordered = ranking.map((id) => sites.find((site) => site.id === id)!)
+      return {
+        ...totals,
+        nota: portfolioNote,
+        sites: ordered.slice(0, limit).map(({ id, name, short, place, figures }) => ({
+          id, name, short, place, level: figures.level, avoidableMonthlyPEN: figures.avoidableMonthlyPEN,
+          monthlyBillPEN: figures.monthlyBillPEN, mainIssue: figures.issues[0]?.title ?? null,
+          illustrative: figures.illustrative,
+        })),
+      }
+    }),
+  open_site: tool(z.strictObject({ site: z.string().trim().min(1).max(180) }),
+    'Abre una tienda nombrada por la persona y devuelve sus recomendaciones. Para una tienda ilustrativa se muestra la maqueta piloto.',
+    () => 'Buscando la tienda en el mapa',
+    async ({ data, ui }, { site: name }) => {
+      const site = findSite(name)
+      if (!site) throw new Error(`No pude identificar una sola tienda. Disponibles: ${SITES.map(({ short }) => short).join(', ')}.`)
+      const figures = siteFigures(site, data)
+      const { id, name: fullName, place } = site
+      await ui({ type: 'open_site', siteId: id })
+      return {
+        id, name: fullName, place, ...figures,
+        ...(figures.illustrative ? { nota: exampleSiteNote } : {
+          findings: [...data.findings].sort((a, b) => a.rank - b.rank).map((entry) => {
+            const { id, title, headline, explanation, actions, savings } = plainFinding(entry)
+            return { id, title, headline, explanation, actions, savings }
+          }),
+        }),
+      }
+    }),
+  show_portfolio: tool(z.strictObject({ siteIds: z.array(z.string().min(1)).max(SITES.length).optional() }),
+    'Vuelve al mapa de tiendas. Usa los IDs del orden de pérdidas si la persona pide resaltarlas.',
+    () => 'Mostrando el mapa de tiendas',
+    async ({ data, ui }, { siteIds }) => {
+      if (siteIds?.some((id) => !siteById(id))) throw new Error('Una de las tiendas no figura en el mapa. Consulta las tiendas disponibles.')
+      await ui({ type: 'show_portfolio', ...(siteIds ? { siteIds: [...new Set(siteIds)] } : {}) })
+      return { ranking: portfolio(data).ranking, nota: portfolioNote }
+    }),
   get_installation: tool(noArgs,
     'Describe el unifilar: transformadores, tableros, conexiones y capacidades nominales. La ubicación en la maqueta es referencial.',
     () => 'Revisando cómo se conecta la tienda',

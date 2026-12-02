@@ -9,7 +9,7 @@ import { useIntroDrop, useTintMaterial } from './hooks'
 import { ATRIUM, CORE, D, FLOORS, H, ROOF_Y, SLAB, W, floorY } from './layout'
 import { env, getLive } from './live'
 import { Part, glow } from './Part'
-import { easeOutCubic, clamp01, heatColor, rng, smoothstep } from './palette'
+import { ALERT, easeOutCubic, clamp01, heatColor, rng, smoothstep } from './palette'
 import { floorPlanTextures, roofTexture, verticalGradientTexture } from './textures'
 
 const SLAB_W = W + 0.4, SLAB_D = D + 0.4
@@ -150,15 +150,17 @@ function Floor({ n }: { n: number }) {
   useFrame(() => {
     const L = getLive(id)
     const act = L.act
-    const dimK = 1 - 0.85 * L.dim
+    const dimK = 1 - 0.88 * L.dim
     const hlK = L.hl * (0.5 + 0.5 * env.pulse)
+    const alertK = L.alert * (0.62 + 0.38 * env.pulse)
     const m = pendRef.current
-    const key = act + L.dim * 3 + hlK * 7 + L.hov * 5 + L.sel
+    const key = act + L.dim * 3 + hlK * 7 + L.hov * 5 + L.sel + alertK * 11
     if (m && Math.abs(key - lastAct.current) > 0.0008 && m.instanceColor) {
       lastAct.current = key
       heatColor(L.t, tmpC).lerp(WARM, 0.55)
+      if (L.alert > 0.01) tmpC.lerp(ALERT, Math.min(1, L.alert * 0.92))
       const r = tmpC.r, g = tmpC.g, b = tmpC.b
-      const boost = 1 + 0.6 * L.hov + 1.2 * hlK
+      const boost = 1 + 0.6 * L.hov + 1.2 * hlK + 1.1 * alertK
       for (let i = 0; i < pend.length; i++) {
         const on = smoothstep(pend[i].thr, pend[i].thr + 0.06, act * 1.04)
         const k = (0.04 + on * 3.6) * dimK * boost
@@ -168,11 +170,13 @@ function Floor({ n }: { n: number }) {
     }
     if (volMat.current) {
       volMat.current.color.copy(heatColor(L.t, tmpC)).lerp(WARM, 0.3)
-      volMat.current.opacity = (0.015 + 0.2 * act) * dimK * (1 + 0.6 * L.hov + 0.9 * hlK)
+      if (L.alert > 0.01) volMat.current.color.lerp(ALERT, Math.min(1, L.alert * 0.9))
+      volMat.current.opacity = (0.015 + 0.2 * act) * dimK * (1 + 0.6 * L.hov + 0.9 * hlK + 1.1 * alertK)
     }
     if (lightRef.current) {
       lightRef.current.intensity = (6 + 80 * act) * dimK
       lightRef.current.color.copy(heatColor(L.t, tmpC)).lerp(WARM, 0.55)
+      if (L.alert > 0.01) lightRef.current.color.lerp(ALERT, Math.min(1, L.alert * 0.85))
     }
   })
 

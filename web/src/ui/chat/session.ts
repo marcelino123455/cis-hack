@@ -48,7 +48,14 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
   const ui = useUI.getState()
   const request: ChatRequest = {
     messages: history,
-    context: { selectedId: ui.selectedId, activeFindingId: ui.activeFindingId, hour: ui.hour, view: ui.view, month: ui.month },
+    context: {
+      selectedId: ui.screen === 'site' ? ui.selectedId : null,
+      activeFindingId: ui.screen === 'site' ? ui.activeFindingId : null,
+      hour: ui.hour,
+      view: ui.screen === 'map' ? 'map' : ui.view,
+      month: ui.month,
+      siteId: ui.siteId,
+    },
     ...(hooks?.voice ? { voice: true, ...(hooks.voice.userName ? { userName: hooks.voice.userName } : {}) } : {}),
   }
 

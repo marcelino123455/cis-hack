@@ -101,15 +101,16 @@ function Lights() {
   useFrame(() => {
     const a = env.atm
     const s = sun.current
+    const attScale = 1 - 0.28 * env.attentionMix
     if (s) {
       s.position.set(12 + a.sunDir.x * 100, a.sunDir.y * 100, a.sunDir.z * 100)
       s.color.copy(a.sunColor)
-      s.intensity = a.sunIntensity
+      s.intensity = a.sunIntensity * attScale
     }
     const h = hemi.current
-    if (h) { h.color.copy(a.hemiSky); h.groundColor.copy(a.hemiGround); h.intensity = a.hemiIntensity }
+    if (h) { h.color.copy(a.hemiSky); h.groundColor.copy(a.hemiGround); h.intensity = a.hemiIntensity * attScale }
     if (fog.current) fog.current.color.copy(a.fog)
-    scene.environmentIntensity = a.envIntensity
+    scene.environmentIntensity = a.envIntensity * attScale
     if (env.shadowDirty) { gl.shadowMap.needsUpdate = true; env.shadowDirty = false }
   })
   return (

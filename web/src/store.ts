@@ -1,11 +1,35 @@
 import { create } from 'zustand'
+import { PILOT_SITE_ID, siteById } from '@shared/sites'
 
 export type ViewMode = 'building' | 'unifilar'
 export type Metric = 'power' | 'cost'
 export type DayType = 'weekday' | 'weekend'
 export type Panel = 'overview' | 'findings' | 'equipment' | 'simulator'
+/** 'map' = inicio: mapa con todas las tiendas · 'site' = una tienda (edificio 3D, diagrama). */
+export type Screen = 'map' | 'site'
+
+/** Parámetros de la URL que piden directamente una tienda (enlaces del tablero, capturas, pruebas): saltan el mapa. */
+const DEEP_LINK_PARAMS = ['site', 'select', 'finding', 'view', 'tab', 'welcome', 'intro', 'hudstate', 'left', 'playing']
+function initialNav(): { screen: Screen; siteId: string } {
+  if (typeof window === 'undefined') return { screen: 'map', siteId: PILOT_SITE_ID }
+  const q = new URLSearchParams(window.location.search)
+  const site = q.get('site')
+  return {
+    screen: DEEP_LINK_PARAMS.some((k) => q.has(k)) ? 'site' : 'map',
+    siteId: siteById(site) ? site! : PILOT_SITE_ID,
+  }
+}
+const nav0 = initialNav()
 
 interface UIState {
+  /** Pantalla: el mapa de tiendas (inicio) o una tienda. El 3D y el HUD de tienda solo se ven en 'site'. */
+  screen: Screen
+  /** Tienda abierta (en 'site') o en foco (en 'map'). Id de `shared/sites.ts`. */
+  siteId: string
+  /** Petición al mapa: volar a esta tienda; si `enter`, al llegar se entra a su edificio. `nonce` cambia en cada petición. */
+  mapFocus: { siteId: string; enter: boolean; nonce: number } | null
+  /** Tiendas que el agente pidió resaltar en el mapa. */
+  mapHighlightIds: string[]
   view: ViewMode
   panel: Panel
   selectedId: string | null          // equipo seleccionado (id del catálogo)
@@ -25,7 +49,22 @@ interface UIState {
   chatDraft: string | null
   /** Petición de cámara: la escena vuela a este equipo/zona. `nonce` cambia en cada petición. */
   cameraRequest: { target: string; nonce: number } | null
+  /** Modo atención: edificio atenuado + 3 focos rojos de pérdida (por defecto al entrar a una tienda). */
+  attentionMode: boolean
+  /** Hallazgo sobre el que está el puntero o el foco de teclado (sincroniza tarjeta 2D ↔ parte 3D). */
+  hoveredFindingId: string | null
+  /** Contador incremental cada vez que se entra a una tienda desde el mapa (para resetear/iniciar cámara). */
+  siteEnterNonce: number
   // acciones
+  /** Va a una tienda: el mapa vuela hasta ella y, al llegar, entra a su edificio 3D (lo llama el agente o un clic en el mapa). */
+  openSite: (siteId: string) => void
+  /** Solo acerca el mapa a la tienda (sin entrar). */
+  focusSite: (siteId: string) => void
+  /** Entra directamente al edificio de la tienda (sin volar): lo llama el mapa al terminar el vuelo. */
+  enterSite: (siteId: string) => void
+  /** Vuelve al mapa; con `siteIds` resalta esas tiendas. */
+  showPortfolio: (siteIds?: string[]) => void
+  clearMapFocus: () => void
   setView: (v: ViewMode) => void
   setPanel: (p: Panel) => void
   select: (id: string | null) => void
@@ -43,9 +82,15 @@ interface UIState {
   setChatOpen: (o: boolean) => void
   setChatDraft: (d: string | null) => void
   flyTo: (target: string) => void
+  setAttentionMode: (on: boolean) => void
+  setHoveredFinding: (id: string | null) => void
 }
 
 export const useUI = create<UIState>((set) => ({
+  screen: nav0.screen,
+  siteId: nav0.siteId,
+  mapFocus: null,
+  mapHighlightIds: [],
   view: 'building',
   panel: 'overview',
   selectedId: null,
@@ -53,7 +98,7 @@ export const useUI = create<UIState>((set) => ({
   activeFindingId: null,
   highlightIds: [],
   highlightLabel: null,
-  hour: 13,
+  hour: 19,
   playing: false,
   speed: 1.5,
   dayType: 'weekday',
@@ -62,6 +107,23 @@ export const useUI = create<UIState>((set) => ({
   chatOpen: false,
   chatDraft: null,
   cameraRequest: null,
+  attentionMode: true,
+  hoveredFindingId: null,
+  siteEnterNonce: 0,
+  openSite: (siteId) => set((s) => (siteById(siteId) ? { screen: 'map', siteId, mapFocus: { siteId, enter: true, nonce: (s.mapFocus?.nonce ?? 0) + 1 }, mapHighlightIds: [] } : {})),
+  focusSite: (siteId) => set((s) => (siteById(siteId) ? { screen: 'map', siteId, mapFocus: { siteId, enter: false, nonce: (s.mapFocus?.nonce ?? 0) + 1 } } : {})),
+  enterSite: (siteId) => set((s) => (siteById(siteId) ? {
+    screen: 'site',
+    siteId,
+    mapFocus: null,
+    view: 'building',
+    siteEnterNonce: s.siteEnterNonce + 1,
+    ...(s.screen === 'site' && s.siteId === siteId
+      ? {}
+      : { selectedId: null, activeFindingId: null, highlightIds: [], highlightLabel: null, attentionMode: true, playing: false, hoveredFindingId: null }),
+  } : {})),
+  showPortfolio: (ids = []) => set({ screen: 'map', mapFocus: null, mapHighlightIds: ids.filter((id) => !!siteById(id)), selectedId: null, activeFindingId: null, highlightIds: [], highlightLabel: null, hoveredFindingId: null, cameraRequest: null, playing: false }),
+  clearMapFocus: () => set({ mapFocus: null }),
   setView: (view) => set({ view }),
   setPanel: (panel) => set({ panel }),
   select: (selectedId) => set((s) => ({ selectedId, panel: selectedId ? 'equipment' : s.panel === 'equipment' ? 'overview' : s.panel })),
@@ -78,4 +140,6 @@ export const useUI = create<UIState>((set) => ({
   setChatOpen: (chatOpen) => set({ chatOpen }),
   setChatDraft: (chatDraft) => set({ chatDraft }),
   flyTo: (target) => set((s) => ({ cameraRequest: { target, nonce: (s.cameraRequest?.nonce ?? 0) + 1 } })),
+  setAttentionMode: (attentionMode) => set({ attentionMode, hoveredFindingId: null }),
+  setHoveredFinding: (hoveredFindingId) => set({ hoveredFindingId }),
 }))

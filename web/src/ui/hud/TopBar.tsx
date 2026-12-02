@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
-import { BarChart3, Box, Building2, Network, Sparkles, Zap } from 'lucide-react'
+import { ArrowLeft, BarChart3, Box, MapPin, Network, Sparkles, Zap } from 'lucide-react'
 import { monthLongLabel } from '@shared/months'
+import { siteById } from '@shared/sites'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
 import { hrefToBi } from '../../nav'
@@ -25,6 +26,9 @@ type Tier = 'lg' | 'md' | 'sm'
 
 export function TopBar() {
   const { w } = useViewport()
+  const screen = useUI((s) => s.screen)
+  const siteId = useUI((s) => s.siteId)
+  const showPortfolio = useUI((s) => s.showPortfolio)
   const chatOpen = useUI((s) => s.chatOpen)
   const setChatOpen = useUI((s) => s.setChatOpen)
   const view = useUI((s) => s.view)
@@ -36,16 +40,18 @@ export function TopBar() {
   const summary = useDataset((s) => s.summary)
   const dataset = useDataset((s) => s.dataset)
 
+  const onMap = screen === 'map'
+  const site = siteById(siteId)
   const avail = w - (chatOpen ? CHAT_W + EDGE : 0)
-  const lgMin = advanced ? 1140 : 960
-  const mdMin = advanced ? 920 : 760
+  const lgMin = advanced ? 1200 : 1040
+  const mdMin = advanced ? 960 : 780
   const tier: Tier = avail >= lgMin ? 'lg' : avail >= mdMin ? 'md' : 'sm'
   const iconOnly = tier === 'sm'
 
   const onViewChange = (next: 'building' | 'unifilar' | 'bi') => {
     if (next === 'bi') {
       const ui = useUI.getState()
-      window.location.assign(hrefToBi({ month: ui.month, equipmentId: ui.selectedId, dayType: ui.dayType }))
+      window.location.assign(hrefToBi({ siteId: ui.siteId, month: ui.month, equipmentId: ui.selectedId, dayType: ui.dayType }))
       return
     }
     setView(next)
@@ -53,25 +59,57 @@ export function TopBar() {
 
   return (
     <motion.header
-      initial={{ opacity: 0, y: -12 }}
+      initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="pointer-events-none absolute z-20 flex items-center justify-between gap-3 transition-[right] duration-300 ease-out"
+      transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+      className="pointer-events-none absolute z-20 flex items-center justify-between gap-2.5 transition-[right] duration-250 ease-out"
       style={{ top: EDGE, left: EDGE, right: chatOpen ? CHAT_W + EDGE * 2 : EDGE, height: TOP_H }}
     >
-      {/* 1. Marca + sede + mes activo (con punto discreto si son datos de muestra) */}
-      <div className={cx('hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2.5 pl-2.5 pr-3.5', tier !== 'sm' && 'max-w-[calc(50%-165px)]')}>
-        <div className="flex shrink-0 items-center gap-2">
-          <BrandMark />
-          {tier !== 'sm' && <span className="text-[15px] font-semibold tracking-[-0.025em] text-ink">Vatio</span>}
+      {/* 1. Izquierda: en mapa = marca + «Mis tiendas» · en tienda = «← Todas mis tiendas» + nombre de la tienda */}
+      {onMap ? (
+        <div className="hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2.5 pl-2.5 pr-3.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <BrandMark />
+            <span className="text-[15px] font-semibold tracking-[-0.025em] text-ink">Vatio</span>
+          </div>
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line-strong" />
+          <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink-2">
+            <MapPin size={14} className="shrink-0 text-volt" aria-hidden="true" />
+            <span className="truncate">Mis tiendas</span>
+          </div>
         </div>
-        {tier !== 'sm' && <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line-strong" />}
-        {summary ? (
-          tier !== 'sm' && (
-            <div className="flex min-w-0 items-center gap-2 text-[13px]">
-              <Building2 size={14} className="shrink-0 text-ink-3" aria-hidden="true" />
-              <span className="min-w-0 truncate font-medium text-ink" title={summary.site.name}>{summary.site.name}</span>
-              {month && (
+      ) : (
+        <div
+          className={cx(
+            'hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2 pl-1.5 pr-3',
+            tier === 'lg' ? 'max-w-[calc(50%-180px)]' : tier === 'md' ? 'max-w-[calc(50%-145px)]' : 'max-w-[calc(50%-78px)]',
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => showPortfolio()}
+            aria-label="Volver a todas mis tiendas"
+            title="Todas mis tiendas (Esc)"
+            className="hud-pressable inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] bg-white/[0.06] px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-white/[0.12]"
+          >
+            <ArrowLeft size={14} className="shrink-0" aria-hidden="true" />
+            {tier === 'lg' ? <span>Todas mis tiendas</span> : tier === 'md' ? <span>Tiendas</span> : <span className="sr-only">Todas mis tiendas</span>}
+          </button>
+
+          {tier !== 'sm' && <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line-strong" />}
+
+          {site || summary ? (
+            <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+              {tier === 'lg' && <BrandMark size={22} />}
+              {w >= 520 && (
+                <span
+                  className="min-w-0 truncate font-medium text-ink"
+                  title={site?.name ?? summary?.site.name}
+                >
+                  {tier === 'sm' ? (site?.short ?? summary?.site.name) : (site?.name ?? summary?.site.name)}
+                </span>
+              )}
+              {month && tier !== 'sm' && (
                 <span
                   className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-ink-2"
                   title={`Viendo ${monthLongLabel(month).toLowerCase()}`}
@@ -91,77 +129,79 @@ export function TopBar() {
                 </span>
               )}
             </div>
-          )
-        ) : (
-          <Skeleton className="h-4 w-28" />
-        )}
-      </div>
-
-      {/* 2. Selector de vista: Edificio 3D · Diagrama · Tablero (+ métrica solo en modo avanzado) */}
-      <div className="pointer-events-none absolute left-1/2 top-0 h-full -translate-x-1/2">
-        <div className="hud-pill pointer-events-auto flex h-full items-center gap-2 px-1.5">
-          <Segmented<'building' | 'unifilar' | 'bi'>
-            id="view"
-            ariaLabel="Vista"
-            value={view}
-            onChange={onViewChange}
-            options={[
-              {
-                value: 'building',
-                ariaLabel: 'Edificio 3D',
-                title: 'Edificio 3D (1)',
-                label: (
-                  <>
-                    <Box size={14} />
-                    {!iconOnly && (tier === 'md' ? 'Edificio' : 'Edificio 3D')}
-                  </>
-                ),
-              },
-              {
-                value: 'unifilar',
-                ariaLabel: 'Diagrama',
-                title: 'Diagrama eléctrico (2)',
-                label: (
-                  <>
-                    <Network size={14} />
-                    {!iconOnly && 'Diagrama'}
-                  </>
-                ),
-              },
-              {
-                value: 'bi',
-                ariaLabel: 'Tablero',
-                title: 'Tablero de energía',
-                label: (
-                  <>
-                    <BarChart3 size={14} />
-                    {!iconOnly && 'Tablero'}
-                  </>
-                ),
-              },
-            ]}
-          />
-          {advanced && (
-            <>
-              <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
-              <Segmented
-                id="metric"
-                ariaLabel="Qué mostrar en el edificio"
-                value={metric}
-                onChange={setMetric}
-                options={[
-                  { value: 'power', title: 'Colorear por potencia (kW)', label: iconOnly ? 'kW' : 'Potencia' },
-                  { value: 'cost', title: 'Colorear por costo (S/)', label: iconOnly ? 'S/' : 'Costo' },
-                ]}
-              />
-            </>
+          ) : (
+            <Skeleton className="h-4 w-24" />
           )}
         </div>
-      </div>
+      )}
+
+      {/* 2. Selector de vista (solo dentro de una tienda): Edificio 3D · Diagrama · Tablero */}
+      {!onMap && (
+        <div className="pointer-events-none absolute left-1/2 top-0 h-full -translate-x-1/2">
+          <div className="hud-pill pointer-events-auto flex h-full items-center gap-2 px-1.5">
+            <Segmented<'building' | 'unifilar' | 'bi'>
+              id="view"
+              ariaLabel="Vista"
+              value={view}
+              onChange={onViewChange}
+              options={[
+                {
+                  value: 'building',
+                  ariaLabel: 'Edificio 3D',
+                  title: 'Edificio 3D (1)',
+                  label: (
+                    <>
+                      <Box size={14} />
+                      {!iconOnly && (tier === 'md' ? 'Edificio' : 'Edificio 3D')}
+                    </>
+                  ),
+                },
+                {
+                  value: 'unifilar',
+                  ariaLabel: 'Diagrama',
+                  title: 'Diagrama eléctrico (2)',
+                  label: (
+                    <>
+                      <Network size={14} />
+                      {!iconOnly && 'Diagrama'}
+                    </>
+                  ),
+                },
+                {
+                  value: 'bi',
+                  ariaLabel: 'Tablero',
+                  title: 'Tablero de energía',
+                  label: (
+                    <>
+                      <BarChart3 size={14} />
+                      {!iconOnly && 'Tablero'}
+                    </>
+                  ),
+                },
+              ]}
+            />
+            {advanced && (
+              <>
+                <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
+                <Segmented
+                  id="metric"
+                  ariaLabel="Qué mostrar en el edificio"
+                  value={metric}
+                  onChange={setMetric}
+                  options={[
+                    { value: 'power', title: 'Colorear por potencia (kW)', label: iconOnly ? 'kW' : 'Potencia' },
+                    { value: 'cost', title: 'Colorear por costo (S/)', label: iconOnly ? 'S/' : 'Costo' },
+                  ]}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 3. Hablar + Pregúntale a Vatio */}
       <div className="pointer-events-auto flex h-full items-center gap-2">
-        <VoiceButton compact={iconOnly} />
+        <VoiceButton compact={onMap ? w < 460 : iconOnly} />
         <button
           type="button"
           onClick={() => setChatOpen(!chatOpen)}
@@ -181,7 +221,9 @@ export function TopBar() {
             />
           )}
           <Sparkles size={15} strokeWidth={2.2} />
-          {tier === 'lg' ? 'Pregúntale a Vatio' : tier === 'md' ? 'Preguntar' : <span className="sr-only">Pregúntale a Vatio</span>}
+          {onMap
+            ? (w >= 620 ? 'Pregúntale a Vatio' : w >= 420 ? 'Preguntar' : <span className="sr-only">Pregúntale a Vatio</span>)
+            : (tier === 'lg' ? 'Pregúntale a Vatio' : tier === 'md' ? 'Preguntar' : <span className="sr-only">Pregúntale a Vatio</span>)}
         </button>
       </div>
     </motion.header>

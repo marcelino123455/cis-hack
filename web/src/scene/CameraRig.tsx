@@ -4,6 +4,7 @@ import { type ElementRef, useEffect, useRef } from 'react'
 import { Vector3 } from 'three'
 import { useDataset } from '../data/useDataset'
 import { useUI } from '../store'
+import { useHud } from '../ui/hud/layout'
 import { INTRO_FROM, PARTS, type Pose, ZONES } from './layout'
 import { env } from './live'
 import type { SceneParams } from './params'
@@ -51,9 +52,10 @@ export function CameraRig({ params }: { params: SceneParams }) {
   const flight = useRef<Flight | null>(null)
   const lastInput = useRef(performance.now())
   const home = useRef<Pose | null>(null)          // vista previa a enfocar un equipo (para volver al deseleccionar)
-  const shift = useRef({ x: 0.12, y: -0.02 })
+  const shift = useRef({ x: 0.0, y: -0.02 })
   const lastShiftKey = useRef('')
   const started = useRef(false)
+  const introPlayed = useRef(false)
   const aspect = useRef(1.6)
   aspect.current = size.width / size.height
   const fitted = (p: Pose | null): Pose | null => (p ? { ...p, dist: p.dist * fit(aspect.current) } : null)
@@ -88,27 +90,56 @@ export function CameraRig({ params }: { params: SceneParams }) {
     const target = startPose()
     const qaFly = params.flyT !== null && !!params.cam && !!poseFor(params.cam)
     const home0 = fitted(ZONES.building)!
-    const from = params.intro ? INTRO_FROM : qaFly ? home0 : target
+    const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    const wantIntro = params.intro && !reduced
+    const from = wantIntro ? INTRO_FROM : qaFly ? home0 : target
     place(from, camera.position)
     const c = controls.current
     if (c) { c.target.set(...from.target); c.update() }
     camera.lookAt(...from.target)
-    if (params.intro) {
+    if (wantIntro) {
       env.intro = 0
       env.introActive = true
-      introTarget.current = target   // la intro arranca cuando los datos están listos y la bienvenida se cierra
+      introTarget.current = target   // la intro arranca recién al entrar a una tienda (screen === 'site')
     } else {
       env.intro = 1
+      introPlayed.current = true
       if (qaFly) flyTo(target, undefined, params.flyT ?? 0, home0)
     }
     started.current = true
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // peticiones de cámara y cambios de selección
+  // peticiones de cámara, cambios de selección y entrada desde el mapa
   useEffect(() => {
     let lastReqAt = 0
     const unsub = useUI.subscribe((s, p) => {
+      // Al entrar a una tienda desde el mapa (enterSite), la cámara parte siempre de la vista general.
+      if (s.siteEnterNonce !== p.siteEnterNonce && s.screen === 'site') {
+        home.current = null
+        lastInput.current = performance.now()
+        const overview = fitted(ZONES.building)!
+        const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        if (!introPlayed.current && params.intro && !reduced) {
+          env.intro = 0
+          env.introActive = true
+          place(INTRO_FROM, camera.position)
+          controls.current?.target.set(...INTRO_FROM.target)
+          controls.current?.update()
+          introTarget.current = overview
+          flight.current = null
+          gate.current = 0.4
+        } else {
+          env.intro = 1
+          env.introActive = false
+          introTarget.current = null
+          flight.current = null
+          place(overview, camera.position)
+          controls.current?.target.set(...overview.target)
+          controls.current?.update()
+        }
+        return
+      }
       if (s.cameraRequest && s.cameraRequest !== p.cameraRequest) {
         const pose = fitted(poseFor(s.cameraRequest.target))
         if (!pose) return
@@ -157,11 +188,13 @@ export function CameraRig({ params }: { params: SceneParams }) {
     }
     el.addEventListener('pointerdown', touch)
     el.addEventListener('wheel', touch, { passive: true })
-    window.addEventListener('keydown', touch)
+    // Esc cierra un detalle y pide volar a la vista general en ese mismo evento: no debe contar como «el usuario tocó la cámara» (cancelaría ese vuelo).
+    const onKey = (e: KeyboardEvent) => { if (e.key !== 'Escape') touch() }
+    window.addEventListener('keydown', onKey)
     return () => {
       el.removeEventListener('pointerdown', touch)
       el.removeEventListener('wheel', touch)
-      window.removeEventListener('keydown', touch)
+      window.removeEventListener('keydown', onKey)
     }
   }, [gl, camera])
 
@@ -170,17 +203,18 @@ export function CameraRig({ params }: { params: SceneParams }) {
     if (!c || !started.current) return
     const dt = Math.min(rawDt, 0.05)
 
-    // Intro en espera: la escena queda vacía (suelo y ciudad) con una órbita lenta hasta que los datos estén listos
-    // y la pantalla de bienvenida de la UI se haya cerrado.
+    // Intro en espera: solo arranca cuando estamos dentro de una tienda (screen === 'site') y los datos están listos.
     if (introTarget.current && !flight.current) {
+      const uiNow = useUI.getState()
       const ds = useDataset.getState()
       const dataReady = ds.status === 'ready' || ds.status === 'error'
-      const welcomeOpen = typeof document !== 'undefined' && !!document.getElementById('welcome-title')
-      gate.current = dataReady && !welcomeOpen ? gate.current + dt : 0
-      if (gate.current > 0.45 || params.introT !== null) {
-        flight.current = { from: INTRO_FROM, to: introTarget.current, t: params.introT ?? 0, dur: 3.3, kind: 'intro' }
+      const inSite = uiNow.screen === 'site'
+      gate.current = dataReady && inSite ? gate.current + dt : 0
+      if (gate.current > 0.25 || params.introT !== null) {
+        introPlayed.current = true
+        flight.current = { from: INTRO_FROM, to: introTarget.current, t: params.introT ?? 0, dur: 2.1, kind: 'intro' }
         introTarget.current = null
-      } else {
+      } else if (inSite) {
         tmpV.copy(camera.position).sub(c.target)
         tmpV.applyAxisAngle(camera.up, dt * 0.05)
         camera.position.copy(c.target).add(tmpV)
@@ -225,10 +259,12 @@ export function CameraRig({ params }: { params: SceneParams }) {
     }
 
     // desplazamiento del encuadre para dejar espacio al HUD (panel izquierdo / paneles derechos)
+    // En modo atención (sin paneles laterales) el edificio queda centrado para las tarjetas izquierda/derecha.
     const ui = useUI.getState()
+    const leftOpen = useHud.getState().leftOpen
     const wide = size.width >= 1100
     const rightOpen = ui.selectedId !== null || ui.chatOpen
-    const tx = wide ? (rightOpen ? 0.0 : 0.15) : 0.03
+    const tx = wide ? (leftOpen && !rightOpen ? 0.15 : !leftOpen && rightOpen ? -0.1 : 0.0) : 0.0
     const ty = -0.02
     const snap = env.frames < 4 ? 1000 : 1
     shift.current.x = damp(shift.current.x, tx, 3.2 * snap, dt)

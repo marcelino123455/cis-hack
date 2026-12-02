@@ -7,8 +7,11 @@
  *   Tablero  → Edificio: /?month=2026-07&select=chiller-1&hour=19&intro=0&welcome=0
  */
 import { isMonthKey } from '@shared/months'
+import { siteById } from '@shared/sites'
 
 export interface NavContext {
+  /** Tienda (id de `shared/sites.ts`); sin ella se asume la tienda piloto. */
+  siteId?: string | null
   month?: string | null
   /** Equipo en foco (id del catálogo). */
   equipmentId?: string | null
@@ -24,6 +27,7 @@ export interface NavContext {
 /** /bi con el contexto en la URL. */
 export function hrefToBi(c: NavContext = {}): string {
   const q = new URLSearchParams()
+  if (siteById(c.siteId)) q.set('site', c.siteId!)
   if (isMonthKey(c.month)) q.set('month', c.month)
   const ids = c.equipmentIds?.length ? c.equipmentIds : c.equipmentId ? [c.equipmentId] : []
   if (ids.length) q.set('equipment', ids.join(','))
@@ -35,6 +39,8 @@ export function hrefToBi(c: NavContext = {}): string {
 /** El edificio con el contexto en la URL. Sin intro cinematográfica ni bienvenida: la persona ya estaba dentro. */
 export function hrefToBuilding(c: NavContext = {}): string {
   const q = new URLSearchParams()
+  // `site=` hace que el edificio abra directo la tienda (sin pasar por el mapa).
+  q.set('site', siteById(c.siteId) ? c.siteId! : 'centro-civico')
   if (isMonthKey(c.month)) q.set('month', c.month)
   const id = c.equipmentId ?? c.equipmentIds?.[0]
   if (id) q.set('select', id)
@@ -52,7 +58,9 @@ export function readNavContext(search = window.location.search): NavContext {
   const month = q.get('month')
   const eq = q.get('equipment') ?? q.get('select')
   const day = q.get('day')
+  const site = q.get('site')
   return {
+    siteId: siteById(site) ? site : null,
     month: isMonthKey(month) ? month : null,
     equipmentIds: eq ? eq.split(',').filter(Boolean) : [],
     equipmentId: eq ? eq.split(',')[0] : null,

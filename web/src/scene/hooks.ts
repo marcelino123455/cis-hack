@@ -31,7 +31,7 @@ export function useTintMaterial(node: string, gain = 1, base = '#0c1118') {
     const L = getLive(node)
     tmp.copy(L.color)
     mat.emissive.copy(tmp)
-    mat.emissiveIntensity = gain * (0.1 + 1.9 * Math.pow(L.t, 0.85))
+    mat.emissiveIntensity = gain * (0.1 + 1.9 * Math.pow(L.t, 0.85)) * (1 - 0.96 * env.attentionMix)
   })
   return mat
 }

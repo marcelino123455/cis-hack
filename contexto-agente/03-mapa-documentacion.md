@@ -2,7 +2,7 @@
 
 > **Para qué sirve:** saber **qué documento leer** para entender o justificar una decisión/supuesto del diseño, **cuál manda** cuando dos se contradicen y **cuáles están desactualizados**.
 > **Cómo se verificó:** se leyeron los 11 docs de `docs/`, `AGENTS.md`, los 3 `README`, `data/README.md`, `server/.env.example` y los docstrings de `shared/`, `pipeline/` y `server/src/agent/`; luego se contrastaron con el código. La deriva de §4 está comprobada, no supuesta.
-> Orquestador (aquí están los IDs `D1…D38` de las decisiones): [`00-orquestador.md`](00-orquestador.md) · Front: [`01-mapa-frontend.md`](01-mapa-frontend.md) · Datos: [`02-mapa-datos.md`](02-mapa-datos.md)
+> Orquestador (aquí están los IDs `D1…D41` de las decisiones): [`00-orquestador.md`](00-orquestador.md) · Front: [`01-mapa-frontend.md`](01-mapa-frontend.md) · Datos: [`02-mapa-datos.md`](02-mapa-datos.md)
 
 ## 1. Jerarquía de autoridad (quién manda si hay contradicción)
 
@@ -11,7 +11,7 @@
 | 1 | La **web oficial** del hackathon y su changelog (`sources/*.txt`, resumido en `docs/02`) | todo lo que sea reglas, plazos y criterios | Lo dice `AGENTS.md`: «si algo contradice a la web, manda la web» |
 | 2 | **El código** y `shared/types.ts` (+ `shared/bi.ts`, `shared/voice.ts`) | contratos de datos y comportamiento real | Es lo que corre; la cabecera de `types.ts` lo declara contrato |
 | 3 | `docs/08-datos-y-metodologia.md` | cifras, supuestos y hechos de los datos | Corrige explícitamente a `docs/07` (§2 y §7: «el doc 07 decía…») |
-| 4 | `docs/10-simplificacion-y-flujo-mvp.md` | reglas de la interfaz y flujo de la demo | Es la **segunda versión** de la UI; sustituye lo que `docs/07 §4.4` pedía |
+| 4 | `docs/10-simplificacion-y-flujo-mvp.md` | reglas de la interfaz y flujo de la demo | Incluye el mapa inicial y el modo atención (§8) |
 | 5 | `docs/11-voz-sol.md` | todo lo de voz (contrato de Sol, límites) | Verificado contra la cuenta real |
 | 6 | `docs/07-producto-y-arquitectura.md` | visión, arquitectura y reparto original | Fuente de verdad del **diseño inicial**; partes ya superadas (ver §4) |
 | 7 | `docs/09`, `docs/04`, `README.md` | entrega, pitch, checklist | Operativos; dependen de 1 |
@@ -35,7 +35,7 @@ Regla práctica: **si un doc cita una cifra, el JSON de `data/sample/` o el cód
 | Archivo | Qué contiene | Léelo cuando… |
 |---|---|---|
 | `docs/07-producto-y-arquitectura.md` | **Hechos del caso** (§0), experiencia (§1), arquitectura y **propiedad de carpetas** (§2), diseño visual (§3), **especificación por dueño**: Datos §4.1, Servidor/agente §4.2, Escena §4.3, UI §4.4, criterios de «terminado» §5 | quieres el *porqué original* de una pieza (agente, escena, pipeline). Para UI usa `docs/10` primero |
-| `docs/10-simplificacion-y-flujo-mvp.md` | **Reglas de oro de la UI** (§1), **flujo MVP de 60 s** (§2), qué se queda/pliega/quita por componente (§3), propiedad de archivos (§4), interfaz compartida `useHud.advanced`/`Disclosure` (§5), estado (§6) | vas a tocar cualquier archivo de `web/src/ui/**` |
+| `docs/10-simplificacion-y-flujo-mvp.md` | **Reglas de oro de la UI** (§1), **flujo MVP de 60 s** (§2), qué se queda/pliega/quita por componente (§3), propiedad de archivos (§4), interfaz compartida `useHud.advanced`/`Disclosure` (§5), estado (§6), mapa y modo atención (§8) | vas a tocar `web/src/ui/**` o `web/src/sites/**` |
 | `docs/11-voz-sol.md` | Modo conversación: uso, **contrato verificado de Sol** (§2), arquitectura (§3), config (§4), qué está verificado y cómo (§5), seguridad y costos (§6), **limitaciones** (§7) | tocas `web/src/voice/**`, `server/src/voice/**`, `shared/voice.ts`, `shared/speech.ts` |
 
 ### 2.3 Datos y metodología
@@ -46,6 +46,7 @@ Regla práctica: **si un doc cita una cifra, el JSON de `data/sample/` o el cód
 | `data/README.md` | Qué contiene la data del reto (sin datos confidenciales) y cómo se usa | primera vez con `data/` |
 | `data/processed/meta.json`, `quality.json` (generados) | Supuestos (FX, HP, anualización, definición de precio marginal) y validaciones | necesitas el valor *exacto* de un supuesto: **`meta.json` es la fuente máquina-legible** |
 | `shared/types.ts` (cabecera + comentarios por campo) | Contrato; unidades (PEN, kWh, kW, hora de Lima); convenciones (`Range3`, sin IGV) | siempre que lees o escribes un JSON |
+| `shared/sites.ts` | Ubicaciones y cifras de demostración. Origen de los datos de la piloto en `02` §3c | tocas el mapa o las herramientas multisede |
 | `shared/catalog.json` (`_nota`) | Cómo se derivó el catálogo y qué significa `rawUnit`, `parentId`, `zone` | tocas equipos |
 
 ### 2.4 Entrega, evento y reglas de la competencia
@@ -55,9 +56,9 @@ Regla práctica: **si un doc cita una cifra, el JSON de `data/sample/` o el cód
 | `docs/02-bases-y-reglas.md` | Bases oficiales: elegibilidad, equipos, **rúbrica (100 pts)**, premios, **propiedad (MIT)**, **changelog oficial**, **inconsistencias de la web** (§⚠️) | dudas de reglas o de plazo |
 | `docs/03-cronograma.md` | Línea de tiempo, bootcamp, agenda de la Gran Final | fechas y horas (todas Lima, UTC−5) |
 | `docs/04-entrega-y-checklist.md` | Qué entregar y **mapeo rúbrica → qué mostrar** (análisis propio) | decides qué priorizar |
-| `docs/09-entrega-y-pitch.md` | Cómo grabar el video (`?demo=1`), guion del locutor, **pitch de 4 min**, **preguntas probables del jurado**, lista de verificación final | preparas la entrega o la final |
+| `docs/09-entrega-y-pitch.md` | Guion del video desde el mapa (`?demo=1` como respaldo), guion del locutor, **pitch de 4 min**, **preguntas probables del jurado**, lista de verificación final | preparas la entrega o la final |
 | `docs/06-evento-general.md` | Evento, 3 tracks, sponsors, FAQ, enlaces | contexto general (poco relevante para código) |
-| `docs/entrega/laminas.html` → `laminas.pdf` (+ `img/*.jpg`, `fonts/`) | 7 láminas 16:9; el HTML es la fuente editable; las imágenes son capturas del dataset **anonimizado** (`scripts/shot.sh`) | actualizas las láminas |
+| `docs/entrega/laminas.html` → `laminas.pdf` (+ `img/*.jpg`, `fonts/`) | 8 páginas 16:9 (portada + 7 de contenido). La portada muestra el modo atención y la lámina 4 muestra el mapa. El HTML es la fuente editable | actualizas las láminas |
 | `README.md` (raíz) | Qué hace Vatio, cómo ejecutarlo, arquitectura, honestidad de los datos, licencia | lo primero que verá el jurado |
 | `server/README.md` | Variables del servidor, endpoints, herramientas del agente, simulaciones, voz | tocas el servidor |
 | `server/.env.example` | **Todas las variables de entorno** + modelos de Bedrock probados y precios de referencia | configuras IA, voz o topes de gasto |
@@ -75,21 +76,23 @@ Regla práctica: **si un doc cita una cifra, el JSON de `data/sample/` o el cód
 
 ## 3. Mapa decisión → dónde está justificada → dónde se implementa
 
-Los IDs `D1…D38` están definidos (con su razón) en [`00-orquestador.md`](00-orquestador.md) §4. Aquí está el rastro: **documento que lo respalda → código que lo cumple.**
+Los IDs `D1…D41` están definidos (con su razón) en [`00-orquestador.md`](00-orquestador.md) §4. Aquí está el rastro: **documento que lo respalda → código que lo cumple.**
 
 ### 3.1 Producto y experiencia
 
 | ID | Decisión | Contexto / justificación | Implementación |
 |---|---|---|---|
-| D1 | Producto = agente + edificio 3D vivo + unifilar; usuario = gerencia sin formación técnica | `docs/01` (criterio del sponsor), `docs/07 §1`, `docs/04` | `web/src/scene/**`, `web/src/ui/**`, `server/src/agent/**` |
+| D1 | Producto = mapa de tiendas + agente + edificio 3D vivo + unifilar; usuario = gerencia sin formación técnica | `docs/01` (criterio del sponsor), `docs/07 §1`, `docs/04` | `web/src/scene/**`, `web/src/ui/**`, `server/src/agent/**` |
 | D2 | **Claridad antes que cantidad**: ≤ 3 cifras por panel, lenguaje llano, un botón principal, el detalle plegado | `docs/10 §1, §3` | `web/src/ui/hud/**`; plegable único `Disclosure` en `hud/kit.tsx` |
 | D3 | Toda recomendación se lee en 10 s: *qué pasa → cuánto ahorra → qué hacer → qué tan seguros estamos* | `docs/07 §1`, `docs/10 §1.3 y §3` | `web/src/ui/hud/Findings.tsx`; prompt en `server/src/agent/prompt.ts` |
 | D4 | Un solo texto llano por recomendación, aplicado en web **y** servidor | `docs/10 §6`, docstring de `shared/findingCopy.ts` | `shared/findingCopy.ts` → `web/src/data/useDataset.ts`, `server/src/dataset.ts` |
 | D5 | Los controles extra viven tras `?advanced=1` | `docs/10 §2 y §5` | `web/src/ui/hud/layout.ts` (`useHud.advanced`) |
-| D6 | Demo guiada de ~55 s (`?demo=1`) para el video, con el flujo MVP | `docs/09 §2–3`, `docs/10 §2` | `web/src/ui/demo.tsx` |
+| D6 | Recorrido automático de 54 s (`?demo=1`) como respaldo del guion del video | `docs/09 §2–3`, `docs/10 §2` | `web/src/ui/demo.tsx` |
 | D7 | Voz (Sol) es opcional: sin clave/saldo/micrófono todo sigue escrito | `docs/11 §1, §6, §7` | `web/src/voice/**`, `server/src/voice/**` |
 | D8 | BI como módulo separado `/bi`; la IA **nunca** escribe código ni consultas, solo llena un `BiChartSpec` validado; sin IA, reglas | `AGENTS.md` (Tablero de BI), docstrings de `shared/bi.ts` y `server/src/bi/planner.ts` | `web/src/bi/**`, `server/src/bi/**` |
 | D9 | Estética: cabina nocturna, vidrio esmerilado, un solo color de marca *volt* (`#c8f33c`) para ahorro/acción; rojo/ámbar solo problemas | `docs/07 §3`, `docs/10 §1.6` | `web/src/index.css` (`@theme`), `web/src/theme.ts` |
+| D39 | Mapa inicial con una piloto y diez tiendas con cifras de demostración | `docs/10 §8`, `docs/09 §2 y §5` | `web/src/sites/**`, `shared/sites.ts`, `web/src/{store,nav}.ts` |
+| D40 | Modo atención con hasta tres focos, detalle progresivo y retorno por Esc | `docs/10 §8` | `web/src/scene/{attention.ts,AttentionLayer.tsx}`, `web/src/ui/hud/{AttentionHeader,Findings}.tsx` |
 
 ### 3.2 Arquitectura
 
@@ -106,13 +109,14 @@ Los IDs `D1…D38` están definidos (con su razón) en [`00-orquestador.md`](00-
 
 | ID | Decisión | Contexto | Implementación |
 |---|---|---|---|
-| D16 | Agente con herramientas validadas con zod (10 de datos + 9 de interfaz), bucle de hasta 8 rondas, caché de prompt | `docs/07 §4.2`, `server/README.md` | `server/src/agent/{tools,live,prompt}.ts` |
-| D17 | Modo **sin conexión determinista** con las mismas herramientas: garantiza la demo sin internet | `docs/07 §4.2` (Modo offline), `docs/09 §4` (Plan B) | `server/src/agent/offline.ts`, `web/src/ui/chat/mockChat.ts` (solo UI) |
+| D16 | Agente con herramientas validadas con zod (23 en chat, 24 en voz), bucle de hasta 8 rondas, caché de prompt | `docs/07 §4.2`, `server/README.md` | `server/src/agent/{tools,live,prompt}.ts` |
+| D17 | Modo **sin conexión determinista** con herramientas locales. Los mosaicos requieren internet | `docs/07 §4.2` (Modo offline), `docs/09 §4` (Plan B) | `server/src/agent/offline.ts`, `web/src/ui/chat/mockChat.ts` (solo UI) |
 | D18 | Claude en **Bedrock** (Haiku 4.5 probado) o API directa; **tope de gasto** compartido chat+BI; al alcanzarlo, todo pasa a offline | `server/.env.example`, `AGENTS.md` (Proveedor), docstring de `server/src/spend.ts` | `server/src/app.ts`, `server/src/spend.ts`, `GET /api/gasto` |
 | D19 | Si la IA falla antes de emitir texto, 30 s de modo offline; si ya habló, se emite un `error` | `server/README.md` (Datos y chat) | `server/src/app.ts` (`degradedUntil`, `LIVE_RETRY_MS`) |
 | D20 | El agente **solo habla con cifras que devuelven las herramientas**; no inventa montos, rangos ni equipos | `docs/07 §4.2` (System prompt), `docs/09 §5` | `server/src/agent/prompt.ts` |
 | D21 | Simulador what-if sobre datos reales; devuelve siempre sus supuestos | `docs/07 §4.2`, `server/README.md` (Simulaciones) | `server/src/simulate.ts`, `web/src/ui/hud/Simulator.tsx` |
-| D22 | En voz: frase corta primero, acciones sincronizadas con la frase anterior, ≤ 4 frases | `docs/11 §3`, `voicePrompt` | `server/src/agent/prompt.ts`, `web/src/voice/conductor.ts` |
+| D22 | En voz: frase corta primero, máximo 35 palabras y acciones sincronizadas con la frase anterior | `docs/11 §3`, `voicePrompt` | `server/src/agent/prompt.ts`, `web/src/voice/conductor.ts` |
+| D41 | Navegación multisede y lenguaje de gerencia (soles y acción con responsable) | `docs/10 §8`, `docs/09 §2–4` | `server/src/agent/{prompt,tools,offline}.ts`, `shared/findingCopy.ts`, `web/src/ui/uiActions.ts` |
 
 ### 3.4 Datos y metodología
 
@@ -137,8 +141,8 @@ Los IDs `D1…D38` están definidos (con su razón) en [`00-orquestador.md`](00-
 | ID | Decisión | Contexto | Implementación / lugar |
 |---|---|---|---|
 | D36 | **Confidencialidad** de `data/raw/` (y de `processed/`); secretos solo en `server/.env` | `AGENTS.md` (Reglas), `docs/02 §06`, `data/README.md` | `.gitignore`, `pipeline/tests/test_sample.py` |
-| D37 | Licencia MIT; plazo mié 2 dic 2026 16:00 (Lima); entrega = repo + video ≤ 1 min + PDF ≤ 7 láminas; prioridad: prototipo de punta a punta | `docs/02 §05–§06`, `docs/03`, `docs/04`, `docs/09 §1 y §6` | `LICENSE`, `docs/entrega/` |
-| D38 | En producción solo viaja `data/sample/`; la API corre como función de Vercel reutilizando la app Hono *(sin commitear)* | `AGENTS.md` («Estado del prototipo → Despliegue en Vercel»), comentarios de `.vercelignore` y docstring de `api/index.ts`. **Sin doc propio** en `docs/` | `vercel.json`, `api/index.ts`, `.vercelignore` |
+| D37 | Licencia MIT; plazo mié 2 dic 2026 16:00 (Lima); entrega = repo + video ≤ 1 min + PDF ≤ 7 láminas de contenido (portada y cierre no cuentan); prioridad: prototipo de punta a punta | `docs/02 §05–§06`, `docs/03`, `docs/04`, `docs/09 §1 y §6` | `LICENSE`, `docs/entrega/` |
+| D38 | En producción viaja `data/processed/` (datos reales, solo para los jurados; `data/sample/` de respaldo) y la API corre como función de Vercel reutilizando la app Hono *(sin commitear)* | `AGENTS.md` («Estado del prototipo → Despliegue en Vercel»), comentarios de `.vercelignore` y docstring de `api/index.ts`. **Sin doc propio** en `docs/` | `vercel.json`, `api/index.ts`, `.vercelignore` |
 
 ---
 
@@ -161,7 +165,7 @@ Los IDs `D1…D38` están definidos (con su razón) en [`00-orquestador.md`](00-
 | 11 | `docs/10 §4`: propiedad de archivos «Codex / Agy / Coordinador» | reparto de una sesión paralela; hoy no hay dueños | ✅ nota histórica en `docs/10 §4` |
 | 12 | `.gitignore`: `try-m/…`, `pnpm-*` | la carpeta `try-m/` no existe en esta copia | ⏳ se deja: puede existir en la máquina de otro integrante (`.vercelignore` también la lista) |
 | 13 | `web/README.md` | plantilla genérica de Vite, sin información del proyecto | ⏳ se deja: no es incorrecta, solo irrelevante |
-| 14 | `docs/07 §4.2`: lista corta de herramientas del agente | hoy son 19 | ✅ nota en `docs/07 §4.2` que remite a `server/README.md` |
+| 14 | `docs/07 §4.2`: lista corta de herramientas del agente | hoy son 23 en chat y 24 en voz | inventario vigente en `02` §4 y `server/src/agent/tools.ts` |
 | 15 | Ningún doc describía el despliegue (`vercel.json`, `api/index.ts`, `.vercelignore`) | existen (sin commitear) | ✅ parcial: ahora en `AGENTS.md` (directorio, «Dónde buscar», «Estado»); aún **sin doc propio** en `docs/` |
 | 16 | `AGENTS.md` y `server/README.md`: el tope de gasto persiste en `server/.gasto.json` | en serverless esa persistencia no es fiable | ✅ ambos lo advierten (y `docs/11 §7` ya decía «por instancia») |
 

@@ -13,6 +13,7 @@ import { Chip, Disclosure, Dot, Eyebrow, IconButton, cx } from './kit'
 import { DaySpark, MonthBars } from './charts'
 import { EDGE, OP_LABEL, PANEL_TOP, ZONE_LABEL, fmtPct, markMonthChangeViaKeyboard, monthShort, opState, sortFindings, useModel, useMonthFlashRef, type Model, type OpState } from './model'
 import { useHud } from './layout'
+import { useDemoBannerOffset } from './AttentionHeader'
 import { showFinding } from './Findings'
 import { plainDescription, plainName, plainShort, technicalTag } from '../plainNames'
 
@@ -174,7 +175,7 @@ function Body({ m, id }: { m: Model; id: string }) {
                     if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return
                     ev.preventDefault()
                     const ui = useUI.getState()
-                    window.location.assign(hrefToBi({ equipmentId: id, month: ui.month, dayType: ui.dayType }))
+                    window.location.assign(hrefToBi({ siteId: ui.siteId, equipmentId: id, month: ui.month, dayType: ui.dayType }))
                   }}
                   className="hud-pressable group inline-flex items-center gap-1.5 rounded-md text-[11.5px] font-medium text-ink-2 hover:text-ink"
                 >
@@ -350,6 +351,8 @@ export function EquipmentPanel() {
   const dayType = useUI((s) => s.dayType)
   const min = useHud((s) => s.rightMin)
   const setMin = useHud((s) => s.setRightMin)
+  const demoOffset = useDemoBannerOffset()
+  const top = PANEL_TOP + demoOffset
   const e = m && selectedId ? m.byId[selectedId] : undefined
   const show = !!e && !chatOpen    // si compite con el chat, gana el chat
 
@@ -370,7 +373,7 @@ export function EquipmentPanel() {
           exit={{ opacity: 0, x: 24, scale: 0.985 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           className="hud-panel pointer-events-auto absolute z-[25] flex flex-col overflow-hidden"
-          style={{ right: EDGE, top: PANEL_TOP, width: EQUIP_PANEL_W, maxHeight: `calc(100% - ${PANEL_TOP + EDGE}px)` }}
+          style={{ right: EDGE, top, width: EQUIP_PANEL_W, maxWidth: `calc(100vw - ${EDGE * 2}px)`, maxHeight: `calc(100% - ${top + EDGE}px)` }}
         >
           {/* Cabecera */}
           <header className="shrink-0 px-4 pb-2.5 pt-3.5">

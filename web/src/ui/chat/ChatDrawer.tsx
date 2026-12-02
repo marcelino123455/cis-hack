@@ -21,10 +21,16 @@ import type { ChatMessage, ChatToolChip } from './chatStore'
 import { abortChat, chatBusy, sendChat } from './session'
 import { ChatMarkdown } from './markdown'
 
-const STARTER_QUESTIONS: readonly string[] = [
+const STARTER_QUESTIONS_SITE: readonly string[] = [
   '¿Dónde se va la plata?',
-  '¿Y si arranco los chillers 1 hora más tarde?',
+  '¿Y si prendo el aire 1 hora más tarde?',
   '¿Qué debería hacer primero?',
+]
+
+const STARTER_QUESTIONS_MAP: readonly string[] = [
+  '¿Qué tienda pierde más?',
+  'Muéstrame las recomendaciones de Jockey Plaza',
+  '¿Cuánto podemos ahorrar en todas las tiendas?',
 ]
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -176,6 +182,7 @@ function MessageItem({
 
 export function ChatDrawer(): JSX.Element {
   const reducedMotion = useReducedMotion()
+  const screen = useUI((s) => s.screen)
   const chatOpen = useUI((s) => s.chatOpen)
   const setChatOpen = useUI((s) => s.setChatOpen)
   const selectedId = useUI((s) => s.selectedId)
@@ -321,8 +328,10 @@ export function ChatDrawer(): JSX.Element {
   )
 
   const isLive = llm === 'anthropic'
-  const selectedEquipment = selectedId ? byId[selectedId] : undefined
-  const activeFinding = activeFindingId
+  const onMap = screen === 'map'
+  const starterQuestions = onMap ? STARTER_QUESTIONS_MAP : STARTER_QUESTIONS_SITE
+  const selectedEquipment = !onMap && selectedId ? byId[selectedId] : undefined
+  const activeFinding = !onMap && activeFindingId
     ? findings.find((f) => f.id === activeFindingId)
     : undefined
 
@@ -403,15 +412,15 @@ export function ChatDrawer(): JSX.Element {
             {messages.length === 0 ? (
               <div className="flex h-full flex-col justify-center gap-4 pb-6">
                 <p className="px-0.5 text-[15px] font-medium tracking-[-0.015em] text-ink">
-                  ¿Qué quieres saber de tu tienda?
+                  {onMap ? '¿Qué quieres saber de tus tiendas?' : '¿Qué quieres saber de tu tienda?'}
                 </p>
                 <div className="grid gap-2">
-                  {STARTER_QUESTIONS.map((question) => (
+                  {starterQuestions.map((question) => (
                     <button
                       key={question}
                       type="button"
                       onClick={() => void sendMessage(question)}
-                      className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-white/[0.035] px-3.5 py-2.5 text-left text-[13px] leading-snug text-ink-2 transition-colors hover:border-volt/40 hover:bg-volt/[0.07] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                      className="hud-pressable group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-white/[0.035] px-3.5 py-2.5 text-left text-[13px] leading-snug text-ink-2 hover:border-volt/40 hover:bg-volt/[0.07] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
                     >
                       <span>{question}</span>
                       <ArrowUpRight
@@ -487,7 +496,7 @@ export function ChatDrawer(): JSX.Element {
                   disabled={!draft.trim()}
                   title="Enviar pregunta"
                   aria-label="Enviar pregunta"
-                  className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-volt text-bg transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-ink-3"
+                  className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-volt text-bg transition-[transform,filter,background-color] duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-ink-3"
                 >
                   <ArrowUp className="h-4 w-4 stroke-[2.25]" aria-hidden="true" />
                 </button>

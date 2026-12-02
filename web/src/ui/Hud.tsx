@@ -7,14 +7,14 @@ import { readNavContext, writeMonthToUrl } from '../nav'
 import { ChatDrawer } from './chat/ChatDrawer'
 import { UnifilarView } from './unifilar/Unifilar'
 import { TopBar } from './hud/TopBar'
+import { AttentionHeader, DemoSiteBanner } from './hud/AttentionHeader'
 import { LeftPanel } from './hud/LeftPanel'
 import { EquipmentPanel, closeEquipment, selectEquipment } from './hud/EquipmentPanel'
 import { Dock, BASE_SPEED } from './hud/Dock'
 import { Legend } from './hud/Legend'
-import { Welcome } from './hud/Welcome'
 import { ErrorState } from './hud/States'
-import { showFinding } from './hud/Findings'
-import { useHud, welcomeSeen } from './hud/layout'
+import { closeFinding, showFinding } from './hud/Findings'
+import { useHud } from './hud/layout'
 import { DemoTour } from './demo'
 import { VoiceStage } from '../voice/VoiceStage'
 import { useVoice } from '../voice/voiceStore'
@@ -44,27 +44,27 @@ function useDebugParams() {
     if (q.get('playing') === '1') ui.setPlaying(true)
     if (q.get('chat') === '1') ui.setChatOpen(true)
     if (q.get('left') === '0') hud.setLeftOpen(false)
+    if (q.get('left') === '1') hud.setLeftOpen(true)
+    if (q.get('attention') === '0') ui.setAttentionMode(false)
     const tab = q.get('tab')
-    if (tab === 'hallazgos' || tab === 'findings') { hud.setTab('findings'); ui.setPanel('findings') }
-    if (tab === 'resumen' || tab === 'overview') hud.setTab('overview')
+    if (tab === 'hallazgos' || tab === 'findings') { hud.setTab('findings'); hud.setLeftOpen(true); ui.setPanel('findings') }
+    if (tab === 'resumen' || tab === 'overview') { hud.setTab('overview'); hud.setLeftOpen(true) }
     const forced = q.get('hudstate')
     if (forced === 'loading' || forced === 'error') hud.setForced(forced)
     const sel = q.get('select')
     if (sel) selectEquipment(sel)
     const fid = q.get('finding')
-    if (fid) { hud.setTab('findings'); ui.openFinding(fid) }
+    if (fid) { hud.setTab('findings'); hud.setLeftOpen(true); ui.openFinding(fid) }
   }, [])
 
-  // Cuando los datos están listos: bienvenida y resaltado del hallazgo pedido por la URL.
+  // Cuando los datos están listos: hallazgo y mes pedidos por la URL (la bienvenida se reemplazó por el mapa + modo atención).
   useEffect(() => {
     if (status !== 'ready' || decided.current) return
     decided.current = true
     const q = new URLSearchParams(window.location.search)
-    const w = q.get('welcome')
-    useHud.getState().setWelcome(w === '1' ? true : w === '0' ? false : !welcomeSeen())
     const fid = q.get('finding')
     const f = fid ? useDataset.getState().findings.find((x) => x.id === fid) : undefined
-    if (f) showFinding(f)
+    if (f) showFinding(f, { fromAttention: false })
     // Mes que trae la URL (?month=2026-07), p. ej. al volver desde el tablero.
     const month = readNavContext().month
     if (month) selectMonth(month)
@@ -112,25 +112,29 @@ function useHotkeys() {
       switch (e.key) {
         case 'Escape': {
           if (typing) return
+          if (useVoice.getState().active) { stopVoice(); return }
           if (ui.selectedId) closeEquipment()
-          else if (ui.activeFindingId) { ui.openFinding(null); ui.clearHighlight() }
+          else if (ui.activeFindingId) closeFinding()
           else if (ui.highlightIds.length) ui.clearHighlight()
+          else if (ui.screen === 'site' && ui.view === 'unifilar') ui.setView('building')
+          else if (ui.screen === 'site' && useHud.getState().leftOpen) useHud.getState().setLeftOpen(false)
+          else if (ui.screen === 'site') ui.showPortfolio()
           return
         }
         case ' ':
-          if (typing) return
+          if (typing || ui.screen !== 'site') return
           e.preventDefault()
           ui.setPlaying(!ui.playing)
           return
         case 'ArrowLeft':
         case 'ArrowRight':
-          if (typing || onRange) return
+          if (typing || onRange || ui.screen !== 'site') return
           e.preventDefault()
           ui.setHour(Math.round(ui.hour) + (e.key === 'ArrowRight' ? 1 : -1))
           return
         case '1':
         case '2':
-          if (typing) return
+          if (typing || ui.screen !== 'site') return
           ui.setView(e.key === '1' ? 'building' : 'unifilar')
           return
         case '/':
@@ -147,9 +151,9 @@ function useHotkeys() {
           return
       }
     }
-    // En un botón con foco, la barra espaciadora "hace clic" al soltar: lo evitamos para que solo sea play/pausa.
+    // En un botón con foco, la barra espaciadora "hace clic" al soltar: lo evitamos para que solo sea play/pausa en la vista de tienda.
     const onUp = (e: KeyboardEvent) => {
-      if (e.key === ' ' && !typingIn(e.target) && !useHud.getState().welcome) e.preventDefault()
+      if (e.key === ' ' && !typingIn(e.target) && useUI.getState().screen === 'site') e.preventDefault()
     }
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)
@@ -187,6 +191,7 @@ function useTabSync() {
 }
 
 export function Hud() {
+  const screen = useUI((s) => s.screen)
   useEffect(() => { void initVoice() }, [])
   useDebugParams()
   useClock()
@@ -194,18 +199,29 @@ export function Hud() {
   useTabSync()
   useAutoCollapse()
 
+  // Al cambiar de tienda desde el mapa, el panel izquierdo arranca plegado (modo atención).
+  useEffect(() => useUI.subscribe((s, p) => {
+    if (s.siteEnterNonce !== p.siteEnterNonce && s.screen === 'site') {
+      useHud.getState().setLeftOpen(false)
+      useHud.getState().setOpenedFromAttention(false)
+    }
+  }), [])
+
+  const onSite = screen === 'site'
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="hud-root pointer-events-none absolute inset-0 z-10 overflow-hidden font-sans text-ink">
-        <UnifilarView />
+      <div className="hud-root pointer-events-none absolute inset-0 z-30 overflow-hidden font-sans text-ink">
+        {onSite && <UnifilarView />}
         <TopBar />
-        <Legend />
-        <LeftPanel />
-        <EquipmentPanel />
-        <Dock />
+        {onSite && <DemoSiteBanner />}
+        {onSite && <AttentionHeader />}
+        {onSite && <Legend />}
+        {onSite && <LeftPanel />}
+        {onSite && <EquipmentPanel />}
+        {onSite && <Dock />}
         <ChatDrawer />
         <VoiceStage />
-        <Welcome />
         <ErrorState />
         <DemoTour />
       </div>

@@ -2,9 +2,10 @@ import type {
   Message, MessageParam, MessageStreamParams, RawMessageStreamEvent, ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages/messages'
 import type { ChatRequest } from '../../../shared/types.js'
+import { siteById } from '../../../shared/sites.js'
 import { monthLongLabel } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
-import { defaultSuggestions } from './offline.js'
+import { suggestionsFor } from './offline.js'
 import { FOLLOWUP_MARKER, systemBlocks } from './prompt.js'
 import { createToolRunner, toolsForMode, type Emit } from './tools.js'
 
@@ -25,9 +26,12 @@ function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): Mes
   const last = messages.at(-1)!
   const month = request.context?.month
   const period = month ? `${monthLongLabel(month)} (${month})` : 'todo el periodo'
+  const site = siteById(request.context?.siteId)
+  const location = request.context?.view === 'map' ? 'El mapa muestra la cadena completa.'
+    : site ? `Tienda abierta: ${site.name} (${site.connected ? 'piloto con datos conectados' : 'cifras de demostración y maqueta de la piloto'}).` : ''
   last.content = [
     { type: 'text', text: String(last.content) },
-    { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. La persona está viendo ${period}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}.${
+    { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. La persona está viendo ${period}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}. ${location}${
       request.voice ? ` La persona te habla por voz.${request.userName ? ` Se llama ${request.userName}.` : ''}` : ''}` },
   ]
   return messages
@@ -45,7 +49,7 @@ function holdMarkerPrefix(buffer: string) {
  * `gap`: ya salió texto en una ronda anterior (antes de consultar herramientas). El texto de la ronda nueva se pega justo
  * detrás («…más tarde.Ahora…»), así que se le antepone un espacio.
  */
-function textStream(rawEmit: Emit, gap = false) {
+function textStream(rawEmit: Emit, suggestionsFallback: string[], gap = false) {
   let pending = ''
   let followups: string | undefined
   let emitted = false
@@ -84,9 +88,9 @@ function textStream(rawEmit: Emit, gap = false) {
       // Un marcador truncado no debe aparecer como parte de la respuesta.
       const suggestions = (followups ?? '').split(/\r?\n/)
         .map((line) => line.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, ''))
-        .filter((line) => line.endsWith('?') && line.length <= 160)
+        .filter((line) => line.endsWith('?') && line.length <= 160 && !/\b(?:kW|kWh|MWh|kVArh?|HP|HFP|AHU|chillers?|factor de potencia|demanda máxima|peaje)\b/i.test(line))
       const unique = [...new Set(suggestions)]
-      return unique.length >= 2 ? unique.slice(0, 3) : [...new Set([...unique, ...defaultSuggestions])].slice(0, 2)
+      return unique.length >= 2 ? unique.slice(0, 3) : [...new Set([...unique, ...suggestionsFallback])].slice(0, 2)
     },
   }
 }
@@ -103,7 +107,14 @@ export async function streamLive(
   onUsage?: (usage: unknown) => void,
 ) {
   const messages = buildHistory(request, source)
-  const tools = createToolRunner(data, emit, signal)
+  let visibleView = request.context?.view
+  const tools = createToolRunner(data, (event) => {
+    if (event.type === 'ui') {
+      if (event.action.type === 'show_portfolio') visibleView = 'map'
+      if (event.action.type === 'open_site') visibleView = 'building'
+    }
+    return emit(event)
+  }, signal)
   let spoke = false   // ¿alguna ronda anterior ya escribió texto?
   for (let turn = 0; turn < 8; turn++) {
     signal.throwIfAborted()
@@ -114,7 +125,7 @@ export async function streamLive(
       tools: toolsForMode(request.voice),
       messages: [...messages],
     }, { signal })
-    const response = textStream(emit, spoke)
+    const response = textStream(emit, suggestionsFor(visibleView), spoke)
 
     for await (const event of stream) {
       signal.throwIfAborted()

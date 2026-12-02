@@ -5,8 +5,8 @@ import { monthLongLabel, monthShortLabel, type MonthFacts } from '@shared/months
 import { isAttentionActive } from '../../scene/attention'
 import { useUI } from '../../store'
 import { selectMonth, useDataset } from '../../data/useDataset'
-import { GROUP_COLOR, fmtHour, fmtKw, fmtPEN } from '../../theme'
-import { CHAT_W, EDGE, LEFT_W, lerp24, markMonthChangeViaKeyboard, spikeMonths, useModel, type Model } from './model'
+import { fmtHour, fmtPEN } from '../../theme'
+import { CHAT_W, EDGE, LEFT_W, markMonthChangeViaKeyboard, spikeMonths, useModel, type Model } from './model'
 import { Dot, Segmented, Skeleton, cx, niceMax, smoothPath, useElementWidth, useViewport } from './kit'
 import { useHud } from './layout'
 import { EQUIP_PANEL_W } from './EquipmentPanel'
@@ -29,7 +29,7 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
   const [hv, setHv] = useState<number | null>(null)
   const was = useRef(false)
 
-  const H = 28, T = 4, B = 11
+  const H = 28, T = 4, B = 16
   const ph = H - T
   const W = Math.max(width, 64)
   const { cum, yMax } = useMemo(() => {
@@ -69,8 +69,8 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
     setDrag(false)
     if (was.current) useUI.getState().setPlaying(true)
   }
-  const colors = [GROUP_COLOR.hvac, GROUP_COLOR.lighting, GROUP_COLOR.emergency]
-  const ticks = W < 150 ? [0, 12, 24] : [0, 6, 12, 18, 24]
+  const colors = ['#046bd2', '#0b8f7c', '#0891b2']
+  const ticks = W < 200 ? [0, 12, 24] : [0, 6, 12, 18, 24]
 
   return (
     <div
@@ -98,48 +98,48 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
         <defs>
           {colors.map((c, i) => (
             <linearGradient key={i} id={`sg${uid}${i}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={c} stopOpacity={i === 0 ? 0.65 : 0.72} />
-              <stop offset="1" stopColor={c} stopOpacity={i === 0 ? 0.14 : 0.25} />
+              <stop offset="0" stopColor={c} stopOpacity={i === 0 ? 0.42 : 0.48} />
+              <stop offset="1" stopColor={c} stopOpacity={i === 0 ? 0.08 : 0.12} />
             </linearGradient>
           ))}
           <clipPath id={`pl${uid}`}><rect x={0} y={0} width={px} height={H} /></clipPath>
         </defs>
         {/* Zonas cerradas */}
-        <rect x={0} y={T} width={x(open)} height={ph} fill="#000" opacity="0.28" />
-        <rect x={x(close)} y={T} width={W - x(close)} height={ph} fill="#000" opacity="0.28" />
+        <rect x={0} y={T} width={x(open)} height={ph} fill="rgb(31 41 46 / 0.07)" />
+        <rect x={x(close)} y={T} width={W - x(close)} height={ph} fill="rgb(31 41 46 / 0.07)" />
         {/* Áreas apiladas */}
         <g opacity="0.5">{areas.map((d, i) => <path key={i} d={d} fill={`url(#sg${uid}${i})`} />)}</g>
         <g clipPath={`url(#pl${uid})`}>{areas.map((d, i) => <path key={i} d={d} fill={`url(#sg${uid}${i})`} />)}</g>
         {lines.map((d, i) => <path key={i} d={d} fill="none" stroke={colors[i]} strokeWidth="1.2" strokeOpacity="0.88" strokeLinejoin="round" />)}
         {/* Apertura y cierre */}
-        {[open, close].map((h) => <line key={h} x1={x(h)} x2={x(h)} y1={T} y2={H} stroke="rgb(255 255 255 / 0.18)" strokeDasharray="2 3" />)}
-        <line x1={x(open)} x2={x(close)} y1={H + 0.5} y2={H + 0.5} stroke="rgb(255 255 255 / 0.35)" strokeWidth="1.5" strokeLinecap="round" />
+        {[open, close].map((h) => <line key={h} x1={x(h)} x2={x(h)} y1={T} y2={H} stroke="rgb(31 41 46 / 0.18)" strokeDasharray="2 3" />)}
+        <line x1={x(open)} x2={x(close)} y1={H + 0.5} y2={H + 0.5} stroke="rgb(31 41 46 / 0.28)" strokeWidth="1.5" strokeLinecap="round" />
         {/* Eje */}
         {ticks.map((t) => (
-          <text key={t} x={x(t)} y={H + 10.5} textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'} fontSize="9.5" className="num" fill="var(--color-ink-3)">
-            {String(t).padStart(2, '0')}
+          <text key={t} x={x(t)} y={H + 14} textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'} fontSize="12" className="num" fill="var(--color-ink-3)">
+            {String(t).padStart(2, '0')}h
           </text>
         ))}
         {/* Cursor hover */}
-        {hv !== null && !drag && <line x1={x(hv)} x2={x(hv)} y1={T} y2={H} stroke="rgb(255 255 255 / 0.3)" />}
+        {hv !== null && !drag && <line x1={x(hv)} x2={x(hv)} y1={T} y2={H} stroke="rgb(31 41 46 / 0.28)" />}
         {/* Cabezal */}
-        <line x1={px} x2={px} y1={0} y2={H} stroke="var(--color-volt)" strokeWidth="1.5" style={{ filter: 'drop-shadow(0 0 4px rgb(200 243 60 / 0.8))' }} />
-        <circle cx={px} cy={2} r={drag ? 5.5 : 4.2} fill="var(--color-volt)" stroke="#0a0e15" strokeWidth="1.8" style={{ transition: 'r 0.12s' }} />
+        <line x1={px} x2={px} y1={0} y2={H} stroke="#0b8f7c" strokeWidth="1.8" />
+        <circle cx={px} cy={2} r={drag ? 5.5 : 4.5} fill="#0b8f7c" stroke="#ffffff" strokeWidth="1.8" style={{ transition: 'r 0.12s' }} />
       </svg>
       {drag && (
         <div
-          className="num pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-volt px-1.5 py-0.5 text-[11px] font-semibold text-[#0b1104]"
-          style={{ left: Math.min(W - 24, Math.max(24, px)) }}
+          style={{ left: Math.min(W - 28, Math.max(28, px)), background: 'var(--gradient-zeia)' }}
+          className="num pointer-events-none absolute -top-8 -translate-x-1/2 rounded-lg px-2 py-0.5 text-[13px] font-semibold text-[#0f171b] shadow-[0_6px_16px_-6px_rgb(31_41_46/0.24)]"
         >
           {fmtHour(hour)}
         </div>
       )}
       {hv !== null && !drag && (
         <div
-          className="num pointer-events-none absolute -top-7 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0b1018]/95 px-1.5 py-0.5 text-[11px] text-ink shadow-[0_0_0_1px_rgba(255,255,255,0.12)_inset]"
-          style={{ left: Math.min(W - 40, Math.max(40, x(hv))) }}
+          className="num pointer-events-none absolute -top-8 -translate-x-1/2 whitespace-nowrap rounded-lg border border-line bg-panel-solid px-2 py-0.5 text-[13px] text-ink shadow-[0_6px_18px_-6px_rgb(31_41_46/0.20)]"
+          style={{ left: Math.min(W - 32, Math.max(32, x(hv))) }}
         >
-          {fmtHour(Math.floor(hv))} · {fmtKw(lerp24(cum[2], Math.floor(hv)))}
+          {fmtHour(Math.floor(hv))}
         </div>
       )}
     </div>
@@ -165,8 +165,8 @@ function MonthStrip({ compact }: { compact: boolean }) {
 
   if (compact) {
     return (
-      <div className="mt-1.5 flex items-center gap-2 border-t border-white/[0.06] pt-1.5">
-        <label htmlFor="vatio-month-select" className="shrink-0 text-[11px] font-medium text-ink-3">Mes</label>
+      <div className="mt-2 flex items-center gap-2.5 border-t border-line pt-2">
+        <label htmlFor="vatio-month-select" className="shrink-0 text-[13px] font-medium text-ink-3">Mes</label>
         <select
           id="vatio-month-select"
           aria-label="Mes"
@@ -175,7 +175,7 @@ function MonthStrip({ compact }: { compact: boolean }) {
             markMonthChangeViaKeyboard(false)
             selectMonth(e.target.value || null)
           }}
-          className="num h-7 min-w-0 flex-1 rounded-[8px] bg-white/[0.06] px-2 text-[12px] font-medium text-ink shadow-[0_0_0_1px_rgba(255,255,255,0.08)_inset]"
+          className="num h-10 min-w-0 flex-1 rounded-[10px] border border-line bg-ink/[0.05] px-3 text-[14px] font-medium text-ink"
         >
           <option value="" className="bg-panel-solid text-ink">Todo el periodo</option>
           {facts.map((f) => (
@@ -212,11 +212,11 @@ function MonthStrip({ compact }: { compact: boolean }) {
   }
 
   return (
-    <div className="mt-1.5 border-t border-white/[0.06] pt-1.5">
+    <div className="mt-1.5 border-t border-line pt-1.5">
       <div
         role="radiogroup"
         aria-label="Mes"
-        className="hud-scroll-x flex w-full items-center gap-0.5 rounded-[10px] bg-white/[0.04] p-[3px] shadow-[0_0_0_1px_rgba(255,255,255,0.06)_inset]"
+        className="hud-scroll-x flex w-full items-center gap-0.5 rounded-[10px] border border-line bg-ink/[0.05] p-[3px]"
       >
         {items.map((item, idx) => {
           const active = item.value === month
@@ -244,22 +244,22 @@ function MonthStrip({ compact }: { compact: boolean }) {
                 selectMonth(item.value)
               }}
               className={cx(
-                'hud-pressable hud-month-chip relative inline-flex h-[26px] min-w-[44px] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2 text-[11.5px] font-medium tracking-[-0.005em]',
+                'hud-pressable hud-month-chip relative inline-flex h-10 min-w-[52px] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-[13px] font-medium tracking-[-0.005em]',
                 active
-                  ? 'bg-white/[0.105] text-ink shadow-[0_0_0_1px_rgba(255,255,255,0.09)_inset,0_2px_6px_-1px_rgba(0,0,0,0.5)]'
-                  : 'text-ink-3',
+                  ? 'bg-panel-solid font-semibold text-ink shadow-[0_1px_3px_rgb(31_41_46/0.12),0_0_0_1px_rgb(11_143_124/0.30)]'
+                  : 'text-ink-3 hover:bg-ink/[0.05] hover:text-ink-2',
                 disabled && 'cursor-not-allowed opacity-45',
               )}
             >
               {item.facts && (
-                <span aria-hidden="true" className="flex h-[14px] w-[3.5px] shrink-0 items-end">
+                <span aria-hidden="true" className="flex h-4 w-1 shrink-0 items-end">
                   <span
-                    className="w-full rounded-[1.5px]"
+                    className="w-full rounded-[2px]"
                     style={{
                       height: barH,
                       background: item.spike
-                        ? active ? 'var(--color-warn)' : 'rgb(255 185 56 / 0.72)'
-                        : active ? 'var(--color-ink)' : 'rgb(255 255 255 / 0.36)',
+                        ? active ? '#dc2626' : 'rgb(220 38 38 / 0.65)'
+                        : active ? '#0b8f7c' : 'rgb(31 41 46 / 0.28)',
                     }}
                   />
                 </span>
@@ -327,32 +327,30 @@ export function Dock() {
       >
         <section
           aria-label="Reloj del día y mes"
-          className="hud-pill pointer-events-auto inline-flex h-11 items-center gap-2.5 pl-1.5 pr-2"
+          className="hud-pill pointer-events-auto inline-flex h-12 items-center gap-3 rounded-[14px] border border-line bg-panel pl-1.5 pr-2.5 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)]"
         >
           <button
             type="button"
             onClick={() => { setPlaying(true); setExpandedInAttention(true) }}
             aria-label="Reproducir el día"
-            title="Reproducir el día (Espacio)"
-            className="hud-pressable grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.1] text-ink hover:bg-volt hover:text-[#0b1104]"
+            className="hud-pressable grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink/[0.08] text-ink hover:bg-volt-fill hover:text-[#0f171b]"
           >
-            <Play size={13} fill="currentColor" strokeWidth={0} className="translate-x-px" />
+            <Play size={15} fill="currentColor" strokeWidth={0} className="translate-x-px" />
           </button>
-          <span data-role="clock-hour" className="num text-[14px] font-medium text-ink">{fmtHour(hour)}</span>
-          <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-2">
-            <Dot color={isOpen ? 'var(--color-save)' : 'var(--color-ink-3)'} size={6} />
+          <span data-role="clock-hour" className="num text-[15px] font-semibold text-ink">{fmtHour(hour)}</span>
+          <span className="inline-flex items-center gap-1.5 text-[13.5px] text-ink-2">
+            <Dot color={isOpen ? 'var(--color-save)' : 'var(--color-ink-3)'} size={7} />
             {isOpen ? 'Abierta' : 'Cerrada'}
           </span>
           <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
           <button
             type="button"
             onClick={() => setExpandedInAttention(true)}
-            className="hud-pressable inline-flex h-8 items-center gap-1.5 rounded-[10px] px-2 text-[12px] font-medium text-ink-2 hover:bg-white/[0.08] hover:text-ink"
-            title="Abrir selector de horas y meses"
+            className="hud-pressable inline-flex h-10 items-center gap-1.5 rounded-[11px] px-2.5 text-[13.5px] font-medium text-ink-2 hover:bg-ink/[0.07] hover:text-ink"
           >
-            <Calendar size={13} aria-hidden="true" />
+            <Calendar size={15} aria-hidden="true" />
             <span>Horas y meses</span>
-            <ChevronUp size={13} aria-hidden="true" />
+            <ChevronUp size={15} aria-hidden="true" />
           </button>
         </section>
       </div>
@@ -369,7 +367,7 @@ export function Dock() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
         aria-label="Reloj del día y mes"
-        className={cx('hud-panel pointer-events-auto w-full pb-2 pt-2', narrow ? 'px-3' : 'px-3.5', advanced ? 'max-w-[600px]' : 'max-w-[540px]')}
+        className={cx('hud-panel pointer-events-auto w-full border border-line bg-panel bg-none pb-2.5 pt-2.5 shadow-[0_18px_46px_-22px_rgb(31_41_46/0.22)]', narrow ? 'px-3' : 'px-4', advanced ? 'max-w-[620px]' : 'max-w-[560px]')}
         style={{ borderRadius: 18 }}
       >
         <div className={cx('flex items-center', narrow ? 'gap-2' : 'gap-3')}>
@@ -378,38 +376,37 @@ export function Dock() {
             type="button"
             onClick={() => setPlaying(!playing)}
             aria-label={playing ? 'Pausar el día' : 'Reproducir el día'}
-            title={`${playing ? 'Pausar' : 'Reproducir'} (Espacio)`}
+            style={playing ? undefined : { background: 'var(--gradient-zeia)' }}
             className={cx(
-              'grid h-[32px] w-[32px] shrink-0 place-items-center rounded-full transition-[transform,background-color,box-shadow,filter] duration-150 active:scale-[0.97]',
+              'grid h-10 w-10 shrink-0 place-items-center rounded-full transition-[transform,background-color,box-shadow,filter] duration-150 active:scale-[0.97]',
               playing
-                ? 'bg-volt/15 text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.45)_inset,0_0_20px_-4px_rgba(200,243,60,0.5)]'
-                : 'bg-volt text-[#0b1104] shadow-[0_0_0_1px_rgba(255,255,255,0.35)_inset,0_8px_20px_-8px_rgba(200,243,60,0.8)] hover:brightness-105',
+                ? 'border border-[rgb(11_143_124/0.35)] bg-[rgb(11_143_124/0.10)] text-volt'
+                : 'text-[#0f171b] shadow-[0_6px_16px_-6px_rgb(31_41_46/0.28)] hover:brightness-95',
             )}
           >
-            {playing ? <Pause size={14} fill="currentColor" strokeWidth={0} /> : <Play size={14} fill="currentColor" strokeWidth={0} className="translate-x-px" />}
+            {playing ? <Pause size={16} fill="currentColor" strokeWidth={0} /> : <Play size={16} fill="currentColor" strokeWidth={0} className="translate-x-px" />}
           </button>
 
           {/* 2. Hora grande */}
-          <div data-role="clock-hour" className={cx('num shrink-0 font-medium leading-none tracking-[-0.04em] text-ink', narrow ? 'text-[18px]' : 'text-[22px]')} aria-live="off">
+          <div data-role="clock-hour" className={cx('num shrink-0 font-semibold leading-none tracking-[-0.03em] text-ink', narrow ? 'text-[19px]' : 'text-[22px]')} aria-live="off">
             {fmtHour(hour)}
           </div>
 
           {/* 3. Scrubber 0–24 h */}
           <div ref={scrubRef} className="min-w-0 flex-1">
-            {loading ? <Skeleton className="h-[39px] w-full" /> : <Scrubber m={m} width={effectiveScrubW} />}
+            {loading ? <Skeleton className="h-[44px] w-full" /> : <Scrubber m={m} width={effectiveScrubW} />}
           </div>
 
           {/* 4. Píldora Abierta / Cerrada */}
           <span
             aria-label={isOpen ? 'Tienda abierta' : 'Tienda cerrada'}
-            title={`${isOpen ? 'Abierta' : 'Cerrada'} · La tienda abre a las ${String(open).padStart(2, '0')}:00 y cierra a las ${String(close).padStart(2, '0')}:00`}
             className={cx(
-              'inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full text-[11.5px] font-medium transition-colors duration-200',
-              narrow ? 'w-7 px-0' : 'px-2.5',
-              isOpen ? 'bg-save/12 text-save shadow-[0_0_0_1px_rgba(62,224,143,0.28)_inset]' : 'bg-white/[0.06] text-ink-2 shadow-[0_0_0_1px_rgba(255,255,255,0.08)_inset]',
+              'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border text-[13px] font-medium transition-colors duration-200',
+              narrow ? 'w-8 px-0' : 'px-3',
+              isOpen ? 'border-[rgb(21_128_61/0.28)] bg-[rgb(21_128_61/0.10)] text-save' : 'border-line bg-ink/[0.06] text-ink-2',
             )}
           >
-            <Dot color={isOpen ? 'var(--color-save)' : 'var(--color-ink-3)'} live={isOpen} size={6} />
+            <Dot color={isOpen ? 'var(--color-save)' : 'var(--color-ink-3)'} live={isOpen} size={7} />
             {!narrow && (isOpen ? 'Abierta' : 'Cerrada')}
           </span>
         </div>
@@ -419,7 +416,7 @@ export function Dock() {
 
         {/* Controles extra solo con ?advanced=1 */}
         {advanced && (
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
             <Segmented
               id="speed"
               ariaLabel="Velocidad del reloj"

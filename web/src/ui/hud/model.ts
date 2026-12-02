@@ -6,10 +6,10 @@ import { useDataset } from '../../data/useDataset'
 
 /* ───────── Medidas de layout (px) ───────── */
 export const EDGE = 16
-export const LEFT_W = 360
+export const LEFT_W = 396
 export const RIGHT_W = 380
 export const CHAT_W = 420          // el cajón de chat mide min(420px, 100vw-32px)
-export const TOP_H = 44
+export const TOP_H = 48
 export const PANEL_TOP = EDGE + TOP_H + 12
 
 /** Definición de hora punta que mostramos a la gerencia (la valida el pipeline contra los recibos). */

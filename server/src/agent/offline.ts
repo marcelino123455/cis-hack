@@ -1,11 +1,11 @@
 import { setTimeout } from 'node:timers/promises'
 import { z } from 'zod'
 import type { ChatRequest, Equipment, Finding, SimRequest } from '../../../shared/types.js'
-import { findSite, SITES, siteById } from '../../../shared/sites.js'
+import { findSite, siteById } from '../../../shared/sites.js'
 import { monthLongLabel, monthRangeDates } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
 import { MAIN_FEEDS, clock, number, soles } from '../series.js'
-import { createToolRunner, exampleSiteNote, type Emit } from './tools.js'
+import { createToolRunner, type Emit } from './tools.js'
 
 function normalize(text: string) {
   return text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
@@ -96,7 +96,7 @@ export async function planOffline(
   const chain = /\bcadena\b|\b(?:tiendas|sedes)\b|\bque (?:tienda|sede)\b|donde pierdo mas/.test(text)
   const ranked = /\b(?:las|los) (3|tres|2|dos|5|cinco)\b.*(?:tiendas|sedes|pierden)/.exec(text)
   const most = /pierde[n]? mas|perdid[ao] mayor|mayor perdida|donde pierdo mas|por cual.*empez/.test(text)
-  const demoNote = 'Las demás tiendas usan cifras de demostración.'
+  const demoNote = 'Las demás son de demostración.'
   const demoAlreadyMentioned = request.messages.slice(0, -1).some(({ role, content }) =>
     role === 'assistant' && /(?:demostración|ilustrativas)/i.test(content))
 
@@ -106,7 +106,7 @@ export async function planOffline(
     const first = siteById(ranking[0])
     return {
       text: count && first
-        ? `Marqué las ${count} tiendas con más gasto evitable. ${first.short} encabeza la lista. ${demoAlreadyMentioned ? '' : demoNote}`.trim()
+        ? `Marqué las ${count} tiendas con más pérdida. Encabeza ${first.short}. ${demoAlreadyMentioned ? '' : demoNote}`.trim()
         : 'Volviste al mapa. Elige una tienda para ver sus recomendaciones.',
       suggestions: mapSuggestions,
     }
@@ -118,16 +118,18 @@ export async function planOffline(
     const figures = details ?? (await call('list_sites', {})).sites.find(({ id }) => id === site.id)
     const first = details?.issues[0]
     const recommendation = details && 'findings' in details ? details.findings?.find(({ id }) => id === first?.findingId) : undefined
-    const note = details?.illustrative ? (request.voice ? 'Cifras de demostración. Verás la maqueta piloto.' : exampleSiteNote) : details ? '' : 'Cifras de demostración de esta tienda.'
-    const what = first?.title ?? (figures && 'mainIssue' in figures ? figures.mainIssue : null) ?? 'Hay oportunidades de ahorro'
+    const note = details?.illustrative ? 'Cifras de demostración; ves la maqueta piloto.' : details ? '' : 'Cifras de demostración.'
+    const what = first?.title ?? (figures && 'mainIssue' in figures ? figures.mainIssue : null) ?? 'Oportunidad de ahorro'
     const next = recommendation?.actions[0]
-      ?? (/luces/.test(what) ? 'Pide a seguridad una ronda al cerrar.'
+      ?? (/luces/.test(what) ? 'Pide a seguridad ronda de cierre.'
         : /cargo/.test(what) ? 'Pide a mantenimiento revisar el recargo.'
-          : /temprano/.test(what) ? 'Pide a mantenimiento prender el aire más tarde.'
+          : /temprano/.test(what) ? 'Pide a mantenimiento encender el aire más tarde.'
             : /aire.*cierre/.test(what) ? 'Pide a mantenimiento apagar el aire antes.'
-              : 'Pide a mantenimiento encender los equipos por turnos.')
+              : 'Pide a mantenimiento encender equipos por turnos.')
     return {
-      text: `${site.short}: ${what.toLowerCase()}. ${amountFor(figures?.avoidableMonthlyPEN ?? 0, 'al mes que podrías evitar')}. ${next} ${note}`.trim(),
+      text: request.voice
+        ? `${site.short}: ahorra ${amountFor(figures?.avoidableMonthlyPEN ?? 0, 'al mes')}. ${next} ${note}`.trim()
+        : `${site.short}: ${what.toLowerCase()}. Ahorro de ${amountFor(figures?.avoidableMonthlyPEN ?? 0, 'al mes')}. ${next} ${note}`.trim(),
       suggestions: site.connected ? ['¿Qué debería hacer primero?', '¿Qué pasa de noche?', '¿Volvemos al mapa?']
         : ['¿Qué tienda pierde más?', '¿Volvemos al mapa?'],
     }
@@ -138,22 +140,22 @@ export async function planOffline(
     const first = sites[0]
     const note = demoAlreadyMentioned ? '' : demoNote
     if (most || /primero|prioriz/.test(text)) return {
-      text: `${first.name} encabeza la lista con ${amountFor(first.avoidableMonthlyPEN, 'al mes que podrías evitar')}. Abre la tienda para ver por dónde empezar. ${note}`.trim(),
+      text: `${first.name} encabeza las pérdidas: ${amountFor(first.avoidableMonthlyPEN, 'al mes')}. Ábrela para actuar. ${note}`.trim(),
       suggestions: mapSuggestions,
     }
     const bill = /recib|gast|paga/.test(text) && !/evit|ahorr|perd/.test(text)
     return {
-      text: `La cadena ${bill ? 'gasta' : 'podría evitar'} ${amountFor(bill ? totalMonthlyBillPEN : totalAvoidableMonthlyPEN, 'al mes')}. ${note} Abre ${first.short} para ver dónde empezar.`.replace(/ {2,}/g, ' '),
+      text: `La cadena ${bill ? 'gasta' : 'puede ahorrar'} ${amountFor(bill ? totalMonthlyBillPEN : totalAvoidableMonthlyPEN, 'al mes')}. Abre ${first.short} primero. ${note}`.trim(),
       suggestions: mapSuggestions,
     }
   }
 
   if (!namedSite && /\b(?:abre|muestra|muestrame|ve a)\b.*\b(?:tienda|sede|oechsle)\b/.test(text)) return {
-    text: 'No pude identificar la tienda. Prueba con Jockey Plaza, Cajamarca o Centro Cívico.',
+    text: 'No pude identificar esa tienda. Prueba con Jockey Plaza, Cajamarca o Centro Cívico.',
     suggestions: mapSuggestions,
   }
   if (onMap) return {
-    text: /(?:tienda|sede|oechsle)/.test(text) ? 'No pude identificar la tienda. Prueba con Jockey Plaza, Cajamarca o Centro Cívico.' : 'Estás viendo la cadena. Elige una tienda para revisar su recibo o sus recomendaciones.',
+    text: /(?:tienda|sede|oechsle)/.test(text) ? 'No pude identificar esa tienda. Prueba con Jockey Plaza, Cajamarca o Centro Cívico.' : 'Elige una tienda en el mapa para ver su recibo y ahorros.',
     suggestions: mapSuggestions,
   }
 
@@ -334,7 +336,7 @@ export async function planOffline(
     const related = opportunities.find(({ id, title }) => /reactiv|factor de potencia/.test(normalize(id + ' ' + title)))
     if (related) await showFinding(await call('get_finding', { findingId: related.id }))
     return {
-      text: `La tienda paga un recargo ligado a sus motores. ${savingFor(result.annualPEN) || 'Los recibos disponibles no muestran ese cargo.'} Pide a mantenimiento revisar el equipo que reduce el recargo.`,
+      text: `La tienda paga un recargo ligado a motores. ${savingFor(result.annualPEN) || 'Sin cargo en estos recibos.'} Pide a mantenimiento revisar el equipo corrector.`,
       suggestions: ['¿Qué dice el último recibo?', '¿Cómo ahorro más rápido?'],
     }
   }
@@ -378,7 +380,7 @@ export async function planOffline(
     const demandFinding = options.find(({ category }) => category === 'demanda')
     await show(demandFinding?.equipmentIds ?? [], 'Equipos encendidos juntos por la tarde', 18)
     return {
-      text: 'Entre las 18:00 y las 23:00 la tienda paga un cargo por el momento de mayor uso de luz. Pide a mantenimiento revisar qué equipos se encienden juntos en ese horario.',
+      text: 'De 18:00 a 23:00 pagas por el momento de mayor uso de luz. Pide a mantenimiento encender equipos por turnos.',
       suggestions: ['¿Cuánto margen queda en el contrato?', '¿Dónde se va la plata?'],
     }
   }
@@ -386,12 +388,12 @@ export async function planOffline(
   if (/demanda|pico|contratad|contrato|enciende todo junto/.test(text) && !mentioned.length) {
     const { demand } = await call('get_summary', {})
     const max = Math.max(demand.maxHpKw, demand.maxHfpKw)
-    const situation = max <= demand.contractedKw ? 'La tienda quedó dentro del límite contratado.' : 'La tienda superó el límite contratado.'
+    const situation = max <= demand.contractedKw ? 'Dentro del límite contratado.' : 'Superó el límite contratado.'
     const opportunities = await call('list_findings', {})
     const item = opportunities.find(({ category }) => category === 'demanda')
     if (item) await show(item.equipmentIds, item.title, 18)
     return {
-      text: `${situation} El recibo refleja cuánto se usa cuando varios equipos funcionan a la vez. ${savingFor(item?.savings.annualPEN.base ?? 0)} Pide a mantenimiento que pruebe encenderlos por turnos.`,
+      text: `${situation} ${savingFor(item?.savings.annualPEN.base ?? 0)} Pide a mantenimiento encender los equipos por turnos.`,
       suggestions: ['¿Qué pasa cuando se enciende todo junto?', '¿Cómo ahorro más rápido?'],
     }
   }
@@ -404,7 +406,7 @@ export async function planOffline(
     await emit({ type: 'ui', action: { type: 'set_view', view: 'unifilar' } })
     await show(circuit.map(({ id }) => id), 'Distribución eléctrica')
     return {
-      text: 'El diagrama muestra por dónde llega la electricidad y cómo se reparte a los equipos. Usa las conexiones resaltadas para seguir su recorrido.',
+      text: 'El diagrama muestra cómo llega la luz y cómo se reparte a los equipos.',
       suggestions: ['¿Qué consume más?', '¿Cuánto cubren las mediciones?'],
     }
   }
@@ -416,11 +418,11 @@ export async function planOffline(
       const detail = await call('get_profile', { equipmentId: unit?.id ?? 'tg-tr2', dayType: weekend ? 'weekend' : 'weekday', month: profileMonth })
       if (unit) await call('focus_equipment', { equipmentId: unit.id })
       await highlightAir(hour)
-      const period = profileMonth ? ` de ${monthName(profileMonth)}` : ' de todo el periodo'
+      const period = profileMonth ? ` de ${monthName(profileMonth)}` : ''
       return {
         text: detail.kw
-          ? `En un día típico${period}, el aire acondicionado ${detail.kw[Math.floor(hour)] > 0 ? 'sigue usando luz' : 'aparece apagado'} a las ${clock(hour)}. Pide a mantenimiento revisar ese horario.`
-          : `No tengo mediciones de aire acondicionado para un día típico${period}.`,
+          ? `En un día típico${period}, el aire acondicionado ${detail.kw[Math.floor(hour)] > 0 ? 'sigue prendido' : 'está apagado'} a las ${clock(hour)}. Pide a mantenimiento revisar el horario.`
+          : `No tengo mediciones del aire para un día típico${period}.`,
         suggestions: ['Compara el aire en abril con setiembre', '¿Cómo ahorro más rápido?'],
       }
     }
@@ -434,7 +436,7 @@ export async function planOffline(
     if (ids.length) await call('get_profile', { equipmentId: ids[0], dayType: weekend ? 'weekend' : 'weekday', month: profileMonth })
     const variableCost = info.totalMeasuredKwh * info.closedHoursPct / 100 * money.marginalPricePerKwhPEN
     return {
-      text: `Con la tienda cerrada se usa **${number(info.closedHoursPct, 1)} %** de la energía medida en todo el periodo. Eso equivale a ${amountFor(variableCost, 'en el periodo')}. Pide a seguridad revisar qué queda prendido al cerrar.`,
+      text: `Con la tienda cerrada se usa **${number(info.closedHoursPct, 1)} %** de la luz (${amountFor(variableCost, 'en el periodo')}). Pide a seguridad ronda de cierre.`,
       suggestions: ['¿Qué consume más?', 'Simula reducir 20 % el consumo de noche'],
     }
   }
@@ -468,8 +470,8 @@ export async function planOffline(
         .sort((a, b) => (b.estimatedVariableCostPEN ?? 0) - (a.estimatedVariableCostPEN ?? 0))[0]
       return {
         text: highest
-          ? `${equipmentName(highest)} registra el mayor gasto estimado del grupo: ${amountFor(highest.estimatedVariableCostPEN ?? 0, 'en el periodo')}. Pide a mantenimiento revisar si los equipos pueden encenderse por turnos.`
-          : 'Faltan lecturas para comparar el gasto. Pide a mantenimiento revisar qué equipos tienen medidor.',
+          ? `${equipmentName(highest)} tiene el mayor gasto estimado: ${amountFor(highest.estimatedVariableCostPEN ?? 0, 'en el periodo')}. Pide a mantenimiento alternarlos.`
+          : 'Faltan lecturas para comparar. Pide a mantenimiento revisar los medidores.',
         suggestions: ['¿Y si prendo el aire más tarde?', '¿Cuánto cubren las mediciones?'],
       }
     }
@@ -508,7 +510,7 @@ export async function planOffline(
       const hour = atHour ?? peakHour
       await show([equipment.id], 'Perfil horario', hour)
       return {
-        text: `En un día típico ${weekend ? 'de fin de semana' : 'laborable'}${profileMonth ? ` de ${monthName(profileMonth)}` : ''}, ${equipmentName(equipment)} usa más luz a las ${clock(peakHour)}. ${atHour === undefined || request.voice ? '' : `A las ${clock(hour)} ${detail.kw[Math.floor(hour)] > 0 ? 'sigue usando luz' : 'aparece apagado'}. `}Pide a mantenimiento revisar el horario de encendido.`,
+        text: `${equipmentName(equipment)} usa más luz a las ${clock(peakHour)}. ${atHour === undefined || request.voice ? '' : `A las ${clock(hour)} ${detail.kw[Math.floor(hour)] > 0 ? 'sigue prendido' : 'está apagado'}. `}Pide a mantenimiento revisar su horario.`,
         suggestions: ['¿Qué pasa de noche?', '¿Y si prendo el aire más tarde?'],
       }
     }
@@ -516,15 +518,15 @@ export async function planOffline(
     await show([equipment.id])
     return {
       text: detail.estimatedVariableCostPEN === null
-        ? `Faltan lecturas para estimar lo que cuesta ${equipmentName(detail).toLowerCase()}. Revisa sus conexiones en el diagrama eléctrico.`
-        : `${equipmentName(detail)} gastó unos ${amountFor(detail.estimatedVariableCostPEN, 'en el periodo')}. Pide a mantenimiento revisar si el horario de uso coincide con la atención al público.`,
+        ? `Faltan lecturas para ${equipmentName(detail).toLowerCase()}. Revisa sus conexiones en el diagrama.`
+        : `${equipmentName(detail)} gastó ${amountFor(detail.estimatedVariableCostPEN, 'en el periodo')}. Pide a mantenimiento ajustar su horario al público.`,
       suggestions: ['¿Qué pasa de noche?', '¿Qué consume más?'],
     }
   }
 
   if (atHour !== undefined) {
     await show([], undefined, atHour)
-    return { text: `Ajusté el reloj a las **${clock(atHour)}**. Pregúntame por un equipo para revisar su consumo típico a esa hora.`, suggestions: defaultSuggestions }
+    return { text: `Reloj en las **${clock(atHour)}**. Pregunta por un equipo para ver su uso a esa hora.`, suggestions: defaultSuggestions }
   }
 
   if (/consum|gasto|plata|cuesta|paga|resumen/.test(text)) {
@@ -536,18 +538,18 @@ export async function planOffline(
     await show(ranking.map(({ id }) => id), 'Equipos con mayor consumo')
     if (/consum.*mas|mayor consumo|mas gast|ranking/.test(text) && name && biggest) {
       return {
-        text: `**${name}** es lo que más luz usa de lo medido. Su gasto estimado fue de ${amountFor(biggest.costPEN, 'en el periodo')}. Pide a mantenimiento revisar su horario de encendido.`,
+        text: `**${name}** es lo que más gasta: ${amountFor(biggest.costPEN, 'en el periodo')}. Pide a mantenimiento revisar su horario.`,
         suggestions: [`¿Cuándo usa más luz?`, '¿Cómo ahorro más rápido?'],
       }
     }
     return {
-      text: `El aire acondicionado es el grupo que más luz usa. La tienda paga ${amountFor(summary.money.avgMonthlyBillPEN, 'al mes en promedio')}, sin IGV. Pide a mantenimiento revisar el horario del aire.`,
+      text: `El aire acondicionado es lo que más gasta. Pagas ${amountFor(summary.money.avgMonthlyBillPEN, 'al mes')} sin IGV. Pide a mantenimiento revisar sus horarios.`,
       suggestions: ['¿Y si prendo el aire más tarde?', '¿Qué debería hacer primero?', '¿Qué pasa de noche?'],
     }
   }
 
   return {
-    text: 'Soy Vatio. Puedo ayudarte a entender el recibo, ubicar qué equipos gastan más o estimar el ahorro de un cambio de horario con los datos de la tienda. Elige una de estas preguntas para empezar.',
+    text: 'Soy Vatio. Te muestro tu recibo, dónde se pierde luz y cómo ahorrar. Elige una pregunta para empezar.',
     suggestions: defaultSuggestions,
   }
 }

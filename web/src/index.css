@@ -1,50 +1,59 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
+@import '@fontsource/poppins/latin-400.css';
+@import '@fontsource/poppins/latin-500.css';
+@import '@fontsource/poppins/latin-600.css';
+@import '@fontsource/poppins/latin-700.css';
 
-/* ───────── Vatio design tokens (compartidos por UI y escena 3D) ───────── */
+/* ───────── Vatio design tokens (compartidos por UI y escena 3D) ─────────
+   TEMA CLARO con la identidad de Zeia (zeia.com.pe): tipografía Poppins; fondo #F5F6F9, tarjetas blancas,
+   texto #1F292E, marca teal #38E5C4 → cian #00B7D7 (degradado) y azul #046BD2.
+   Ojo: el teal brillante NO se lee como texto sobre blanco. Para texto, líneas e iconos usa `volt` (teal profundo);
+   para rellenos (botones, puntos) usa `volt-fill` o `--gradient-zeia`, siempre con texto oscuro encima.
+   El rojo (`hot`) se reserva para «aquí hay que actuar». */
 @theme {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', monospace;
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Poppins', ui-sans-serif, system-ui, sans-serif; /* sin monoespaciada: las cifras usan tabular-nums */
 
-  --color-bg: #05070b;
-  --color-bg-2: #0a0e15;
-  --color-panel: rgb(14 19 28 / 0.62);
-  --color-panel-solid: #0e131c;
-  --color-line: rgb(255 255 255 / 0.08);
-  --color-line-strong: rgb(255 255 255 / 0.16);
-  --color-ink: #eef2f7;
-  --color-ink-2: #aab4c3;
-  --color-ink-3: #6c7889;
+  --color-bg: #f5f6f9;
+  --color-bg-2: #eaf0f6;
+  --color-panel: rgb(255 255 255 / 0.9);
+  --color-panel-solid: #ffffff;
+  --color-line: rgb(31 41 46 / 0.10);
+  --color-line-strong: rgb(31 41 46 / 0.22);
+  --color-ink: #1f292e;
+  --color-ink-2: #475569;
+  --color-ink-3: #64748b;
 
-  /* marca: "volt" (lima eléctrico) */
-  --color-volt: #c8f33c;
-  --color-volt-dim: #8fb21f;
-  /* semánticos */
-  --color-save: #3ee08f;     /* ahorro */
-  --color-warn: #ffb938;     /* atención */
-  --color-hot: #ff5d6c;      /* consumo alto / problema */
-  --color-cool: #4cc9f0;     /* consumo bajo / frío */
-  --color-hvac: #5eb6ff;
-  --color-light: #ffd166;
-  --color-emerg: #c084fc;
+  /* marca Zeia (el nombre «volt» se conserva para no tocar todo el código) */
+  --color-volt: #0b8f7c;          /* teal profundo: texto, líneas, iconos (AA sobre blanco) */
+  --color-volt-fill: #38e5c4;     /* teal Zeia: rellenos, con texto #0f171b encima */
+  --color-volt-dim: #0e7490;      /* cian profundo */
+  --color-zeia-blue: #046bd2;
+  --gradient-zeia: linear-gradient(90deg, #00b7d7 0%, #38e5c4 100%);
+  /* semánticos (versiones legibles sobre fondo claro) */
+  --color-save: #15803d;     /* ahorro */
+  --color-warn: #b45309;     /* atención */
+  --color-hot: #dc2626;      /* problema / dónde actuar */
+  --color-cool: #0891b2;     /* consumo bajo / frío */
+  --color-hvac: #046bd2;
+  --color-light: #b7791f;
+  --color-emerg: #7c3aed;
 
   --radius-card: 18px;
-  --shadow-glass: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 20px 60px -20px rgb(0 0 0 / 0.7);
+  --shadow-glass: 0 1px 0 0 rgb(255 255 255 / 0.9) inset, 0 18px 50px -22px rgb(31 41 46 / 0.30);
 }
 
-:root { color-scheme: dark; }
+:root { color-scheme: light; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-feature-settings: 'ss01', 'cv11';
-  -webkit-font-smoothing: antialiased;
+    -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -0.01em; }
 
 /* Vidrio: úsalo en TODOS los paneles flotantes */
 .glass {
@@ -57,6 +66,6 @@ body {
 }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.12); border-radius: 8px; }
+::-webkit-scrollbar-thumb { background: rgb(31 41 46 / 0.22); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::selection { background: rgb(200 243 60 / 0.3); }
+::selection { background: rgb(56 229 196 / 0.35); }

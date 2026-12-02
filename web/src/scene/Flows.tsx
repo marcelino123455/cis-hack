@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
-import { AdditiveBlending, Color, Curve, type Mesh, ShaderMaterial, TubeGeometry, Vector3 } from 'three'
+import { Color, Curve, type Mesh, ShaderMaterial, TubeGeometry, Vector3 } from 'three'
 import { FLOWS, type FlowSpec, type V3 } from './layout'
 import { env, getLive, peakOf } from './live'
 import { noRaycast } from './Part'
@@ -70,10 +70,10 @@ void main(){
   float x = fract((s - uPhase) / uPeriod);
   float head = smoothstep(0.0, 0.035, x) * (1.0 - smoothstep(0.035, 0.6, x));
   float pulse = pow(head, 1.5);
-  float rim = pow(abs(dot(normalize(vN), normalize(vV))), 0.7);
-  float I = uIdle + (0.22 + pulse * 2.8) * uInt;
-  vec3 col = uColor * I * (0.55 + 0.75 * rim) + vec3(0.9, 1.0, 0.8) * pulse * pulse * uInt * 0.35;
-  gl_FragColor = vec4(col, 1.0);
+  float rim = abs(dot(normalize(vN), normalize(vV)));
+  float opacity = uIdle + (0.35 + pulse * 0.8) * uInt;
+  gl_FragColor = vec4(uColor * (0.72 + rim * 0.28), clamp(opacity, 0.0, 1.0));
+  #include <colorspace_fragment>
 }`
 
 function FlowTube({ spec }: { spec: FlowSpec }) {
@@ -87,12 +87,11 @@ function FlowTube({ spec }: { spec: FlowSpec }) {
       new ShaderMaterial({
         vertexShader: vert,
         fragmentShader: frag,
-        blending: AdditiveBlending,
         transparent: true,
         depthWrite: false,
         toneMapped: false,
         uniforms: {
-          uPhase: { value: 0 }, uLen: { value: len }, uInt: { value: 0 }, uIdle: { value: 0.03 }, uPeriod: { value: 3.0 }, uColor: { value: new Color() },
+          uPhase: { value: 0 }, uLen: { value: len }, uInt: { value: 0 }, uIdle: { value: 0 }, uPeriod: { value: 3.0 }, uColor: { value: new Color() },
         },
       }),
     [len],
@@ -118,13 +117,13 @@ function FlowTube({ spec }: { spec: FlowSpec }) {
     u.uPhase.value = phase.current
     u.uColor.value.copy(col)
     u.uInt.value = (fl === 0 ? 0 : 0.18 + 0.82 * fl) * (1 - dim) * (1 + 0.7 * hlK) * reveal * attDim
-    u.uIdle.value = (off ? 0.05 : 0.035) * (1 - dim * 0.8) * reveal * attDim
+    u.uIdle.value = (off ? 0.14 : 0.18) * (1 - dim * 0.8) * reveal * attDim
     if (mesh.current) mesh.current.visible = reveal > 0.001
   })
   return <mesh ref={mesh} geometry={geo} material={mat} frustumCulled={false} renderOrder={2} raycast={noRaycast} />
 }
 
-/** Cables y bandejas con pulsos animados: velocidad y brillo ∝ kW del tramo; el generador queda apagado. */
+/** Cables y bandejas con pulsos animados según los kW del tramo; el generador queda apagado. */
 export function Flows() {
   return (
     <group>

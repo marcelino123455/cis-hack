@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
-  AdditiveBlending, BackSide, Color, ExtrudeGeometry, type Group, type InstancedMesh, type MeshBasicMaterial,
+  BackSide, Color, ExtrudeGeometry, type Group, type InstancedMesh, type MeshBasicMaterial,
   type PointLight, Object3D, Path, Shape, SRGBColorSpace,
 } from 'three'
 import { Facade } from './Glass'
@@ -9,7 +9,7 @@ import { useIntroDrop, useTintMaterial } from './hooks'
 import { ATRIUM, CORE, D, FLOORS, H, ROOF_Y, SLAB, W, floorY } from './layout'
 import { env, getLive } from './live'
 import { Part, glow } from './Part'
-import { ALERT, easeOutCubic, clamp01, heatColor, rng, smoothstep } from './palette'
+import { ALERT, MUTED_MATERIAL, SLAB_SIDE, TRIM, WALL, easeOutCubic, clamp01, heatColor, rng, smoothstep } from './palette'
 import { floorPlanTextures, roofTexture, verticalGradientTexture } from './textures'
 
 const SLAB_W = W + 0.4, SLAB_D = D + 0.4
@@ -112,7 +112,7 @@ function Floor({ n }: { n: number }) {
     fixtures.forEach((f, i) => {
       dummy.position.set(f.x, y0 + f.sy / 2, f.z); dummy.scale.set(f.sx, f.sy, f.sz); dummy.rotation.set(0, f.rot, 0); dummy.updateMatrix()
       m.setMatrixAt(i, dummy.matrix)
-      m.setColorAt(i, c.setHSL(0.58, 0.18, 0.12 + (i % 5) * 0.012))
+      m.setColorAt(i, c.setHSL(0.58, 0.18, 0.53 + (i % 5) * 0.025))
     })
     m.instanceMatrix.needsUpdate = true
     if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -136,7 +136,7 @@ function Floor({ n }: { n: number }) {
     pend.forEach((p, i) => {
       dummy.position.set(p.x, y0 + 3.15, p.z); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix()
       m.setMatrixAt(i, dummy.matrix)
-      m.setColorAt(i, tmpC.setRGB(0.02, 0.02, 0.03))
+      m.setColorAt(i, MUTED_MATERIAL)
     })
     m.instanceMatrix.needsUpdate = true
     if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -159,22 +159,25 @@ function Floor({ n }: { n: number }) {
       lastAct.current = key
       heatColor(L.t, tmpC).lerp(WARM, 0.55)
       if (L.alert > 0.01) tmpC.lerp(ALERT, Math.min(1, L.alert * 0.92))
-      const r = tmpC.r, g = tmpC.g, b = tmpC.b
-      const boost = 1 + 0.6 * L.hov + 1.2 * hlK + 1.1 * alertK
+      const boost = 1 + 0.2 * L.hov + 0.4 * hlK + 0.25 * alertK
       for (let i = 0; i < pend.length; i++) {
         const on = smoothstep(pend[i].thr, pend[i].thr + 0.06, act * 1.04)
-        const k = (0.04 + on * 3.6) * dimK * boost
-        m.instanceColor.setXYZ(i, r * k, g * k, b * k)
+        const k = Math.min(1, on * dimK * boost)
+        m.instanceColor.setXYZ(i,
+          MUTED_MATERIAL.r + (tmpC.r - MUTED_MATERIAL.r) * k,
+          MUTED_MATERIAL.g + (tmpC.g - MUTED_MATERIAL.g) * k,
+          MUTED_MATERIAL.b + (tmpC.b - MUTED_MATERIAL.b) * k,
+        )
       }
       m.instanceColor.needsUpdate = true
     }
     if (volMat.current) {
       volMat.current.color.copy(heatColor(L.t, tmpC)).lerp(WARM, 0.3)
       if (L.alert > 0.01) volMat.current.color.lerp(ALERT, Math.min(1, L.alert * 0.9))
-      volMat.current.opacity = (0.015 + 0.2 * act) * dimK * (1 + 0.6 * L.hov + 0.9 * hlK + 1.1 * alertK)
+      volMat.current.opacity = (0.01 + 0.055 * act) * dimK * (1 + 0.3 * L.hov + 0.4 * hlK + 0.7 * alertK)
     }
     if (lightRef.current) {
-      lightRef.current.intensity = (6 + 80 * act) * dimK
+      lightRef.current.intensity = (3 + 14 * act) * dimK
       lightRef.current.color.copy(heatColor(L.t, tmpC)).lerp(WARM, 0.55)
       if (L.alert > 0.01) lightRef.current.color.lerp(ALERT, Math.min(1, L.alert * 0.85))
     }
@@ -188,12 +191,12 @@ function Floor({ n }: { n: number }) {
         {/* losa (cara superior = planta de la tienda con brillo por consumo) */}
         <mesh geometry={slabGeo} position={[0, y0, 0]} receiveShadow castShadow>
           <meshStandardMaterial attach="material-0" color="#ffffff" map={tex.a} emissiveMap={tex.e} emissive="#ffffff" roughness={0.55} metalness={0.15} userData={gMat(0.9)} />
-          <meshStandardMaterial attach="material-1" color="#1b2230" roughness={0.8} metalness={0.2} />
+          <meshStandardMaterial attach="material-1" color={SLAB_SIDE} roughness={0.8} metalness={0.2} />
         </mesh>
 
         {/* fascia + borde luminoso */}
         <mesh geometry={fasciaGeo} position={[0, y0 - 0.62, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#0e131b" roughness={0.38} metalness={0.75} />
+          <meshStandardMaterial color={TRIM} roughness={0.6} metalness={0.2} />
         </mesh>
         <EdgeGlow y={y0 - 0.22} />
 
@@ -202,7 +205,7 @@ function Floor({ n }: { n: number }) {
         {/* columnas */}
         <instancedMesh ref={colRef} args={[undefined, undefined, columns.length]} castShadow receiveShadow frustumCulled={false}>
           <boxGeometry args={[0.5, H - SLAB, 0.5]} />
-          <meshStandardMaterial color="#47515f" roughness={0.75} metalness={0.15} />
+          <meshStandardMaterial color={WALL} roughness={0.75} metalness={0.15} />
         </instancedMesh>
 
         {/* góndolas */}
@@ -221,7 +224,7 @@ function Floor({ n }: { n: number }) {
         <mesh position={[0, y0 + (H - SLAB) / 2, 0]} renderOrder={3}>
           <boxGeometry args={[W - 0.2, H - SLAB - 0.05, D - 0.2]} />
           <meshBasicMaterial
-            ref={volMat} color="#ffd9a8" transparent opacity={0.1} side={BackSide} blending={AdditiveBlending}
+            ref={volMat} color="#ffd9a8" transparent opacity={0.1} side={BackSide}
             depthWrite={false} alphaMap={gradient} toneMapped={false}
           />
         </mesh>
@@ -251,13 +254,13 @@ function EdgeGlow({ y }: { y: number }) {
       {[b, -b].map((z) => (
         <mesh key={z} position={[0, y, z]}>
           <boxGeometry args={[len(W / 2), 0.08, 0.03]} />
-          <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.3)} toneMapped={false} />
+          <meshStandardMaterial color={TRIM} emissive="#ffffff" userData={glow(1.3)} toneMapped={false} />
         </mesh>
       ))}
       {[a, -a].map((x) => (
         <mesh key={x} position={[x, y, 0]}>
           <boxGeometry args={[0.03, 0.08, len(D / 2)]} />
-          <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
+          <meshStandardMaterial color={TRIM} emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
         </mesh>
       ))}
     </group>
@@ -271,7 +274,7 @@ function CoreWindows({ y0 }: { y0: number }) {
       {xs.map((x) => (
         <mesh key={x} position={[x, y0 + 2.0, CORE.z1 + 0.02]}>
           <boxGeometry args={[0.32, 2.5, 0.04]} />
-          <meshStandardMaterial color="#06090d" emissive="#ffffff" userData={glow(0.9)} toneMapped={false} />
+          <meshStandardMaterial color={TRIM} emissive="#ffffff" userData={glow(0.9)} toneMapped={false} />
         </mesh>
       ))}
     </group>
@@ -289,7 +292,7 @@ function Escalator({ n }: { n: number }) {
     <group position={[(x0 + x1) / 2, (yA + yB) / 2 + 0.3, z]} rotation={[0, 0, ang]}>
       <mesh castShadow>
         <boxGeometry args={[len, 0.5, 1.3]} />
-        <meshStandardMaterial color="#222a36" roughness={0.45} metalness={0.7} />
+        <meshStandardMaterial color={SLAB_SIDE} roughness={0.55} metalness={0.25} />
       </mesh>
       {[-0.62, 0.62].map((dz) => (
         <group key={dz}>
@@ -299,7 +302,7 @@ function Escalator({ n }: { n: number }) {
           </mesh>
           <mesh position={[0, 1.12, dz]}>
             <boxGeometry args={[len, 0.05, 0.09]} />
-            <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(0.7)} toneMapped={false} />
+            <meshStandardMaterial color={TRIM} emissive="#ffffff" userData={glow(0.7)} toneMapped={false} />
           </mesh>
         </group>
       ))}
@@ -319,7 +322,7 @@ function RoofShell() {
     t.needsUpdate = true
     return t
   }, [])
-  const edge = useTintMaterial('tg-tr2', 0.85, '#05080c')
+  const edge = useTintMaterial('tg-tr2', 0.85)
   const hw = W / 2 + 0.9, hd = D / 2 + 0.9
   const ph = 1.0
   const pt = 0.3
@@ -327,19 +330,19 @@ function RoofShell() {
     <group ref={wrap}>
       <mesh geometry={slab} position={[0, ROOF_Y, 0]} receiveShadow castShadow>
         <meshStandardMaterial attach="material-0" color="#ffffff" map={tex} roughness={0.9} metalness={0.05} />
-        <meshStandardMaterial attach="material-1" color="#10151d" roughness={0.6} metalness={0.5} />
+        <meshStandardMaterial attach="material-1" color={SLAB_SIDE} roughness={0.6} metalness={0.15} />
       </mesh>
       {/* parapeto */}
       {[hd, -hd].map((z) => (
         <mesh key={z} position={[0, ROOF_Y + ph / 2, z]} castShadow receiveShadow>
           <boxGeometry args={[hw * 2, ph, pt]} />
-          <meshStandardMaterial color="#121821" roughness={0.45} metalness={0.7} />
+          <meshStandardMaterial color={SLAB_SIDE} roughness={0.55} metalness={0.15} />
         </mesh>
       ))}
       {[hw, -hw].map((x) => (
         <mesh key={x} position={[x, ROOF_Y + ph / 2, 0]} castShadow receiveShadow>
           <boxGeometry args={[pt, ph, hd * 2 - pt]} />
-          <meshStandardMaterial color="#121821" roughness={0.45} metalness={0.7} />
+          <meshStandardMaterial color={SLAB_SIDE} roughness={0.55} metalness={0.15} />
         </mesh>
       ))}
       {[hd, -hd].map((z) => (
@@ -355,7 +358,7 @@ function RoofShell() {
       {/* penthouse del núcleo */}
       <mesh position={[(CORE.x0 + CORE.x1) / 2, ROOF_Y + 1.6, (CORE.z0 + CORE.z1) / 2]} castShadow receiveShadow>
         <boxGeometry args={[CORE.x1 - CORE.x0 + 0.4, 3.2, CORE.z1 - CORE.z0 + 0.4]} />
-        <meshStandardMaterial color="#1a212c" roughness={0.7} metalness={0.3} />
+        <meshStandardMaterial color={WALL} roughness={0.7} metalness={0.3} />
       </mesh>
     </group>
   )
@@ -394,7 +397,7 @@ function Mullions({ n }: { n: number }) {
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow frustumCulled={false}>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="#0f141c" roughness={0.35} metalness={0.85} />
+      <meshStandardMaterial color={TRIM} roughness={0.5} metalness={0.25} />
     </instancedMesh>
   )
 }
@@ -412,7 +415,7 @@ function Core() {
     <group ref={ref}>
       <mesh position={[(CORE.x0 + CORE.x1) / 2, ROOF_Y / 2, (CORE.z0 + CORE.z1) / 2]} castShadow receiveShadow>
         <boxGeometry args={[CORE.x1 - CORE.x0, ROOF_Y, CORE.z1 - CORE.z0]} />
-        <meshStandardMaterial color="#161c26" roughness={0.75} metalness={0.2} />
+        <meshStandardMaterial color={WALL} roughness={0.75} metalness={0.2} />
       </mesh>
     </group>
   )
@@ -422,13 +425,13 @@ function Core() {
 function Entrance() {
   const wrap = useRef<Group>(null)
   useIntroDrop(wrap, 0, FLOORS + 1)
-  const mat = useTintMaterial('light-1', 1.2, '#05080c')
+  const mat = useTintMaterial('light-1', 1.2)
   return (
     <group ref={wrap}>
       <group position={[-6, 0, D / 2 + 0.2]}>
         <mesh position={[0, 3.7, 2.2]} castShadow>
           <boxGeometry args={[10, 0.3, 4.6]} />
-          <meshStandardMaterial color="#0e131b" roughness={0.4} metalness={0.7} />
+          <meshStandardMaterial color={SLAB_SIDE} roughness={0.5} metalness={0.25} />
         </mesh>
         <mesh position={[0, 3.52, 2.2]} material={mat}>
           <boxGeometry args={[9.6, 0.05, 4.2]} />

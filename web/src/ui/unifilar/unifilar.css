@@ -2,8 +2,13 @@
 
 .unifilar-stage {
   position: absolute;
+  font-family: var(--font-sans);
   top: 72px;
   bottom: 86px;
+}
+
+.unifilar-stage.glass {
+  background: var(--color-panel-solid);
 }
 
 @keyframes vatio-edge-flow {

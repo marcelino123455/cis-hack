@@ -1,7 +1,7 @@
 import { ChevronDown, MoveUpRight, X } from 'lucide-react'
-import { useId, useState, type MouseEvent, type RefObject } from 'react'
-import type { Portfolio, SiteIssue } from '@shared/sites'
-import { LEVEL_LABEL, LEVEL_SYMBOL, fmtPEN, monthlyMoney, siteLabel, sourceLabel, type PortfolioSite } from './model'
+import { useId, type MouseEvent, type RefObject } from 'react'
+import type { Portfolio } from '@shared/sites'
+import { fmtPEN, monthlyMoney, siteLabel, sourceLabel, type PortfolioSite } from './model'
 
 export type SiteInteraction = (id: string | null) => void
 export type SelectStore = (id: string, event: MouseEvent<HTMLButtonElement>) => void
@@ -17,12 +17,6 @@ export interface RankingProps {
   onFocus: SiteInteraction
 }
 
-const Level = ({ level }: { level: PortfolioSite['figures']['level'] }) => (
-  <span className="portfolio-level" data-level={level}>
-    <span aria-hidden="true">{LEVEL_SYMBOL[level]}</span> {LEVEL_LABEL[level]}
-  </span>
-)
-
 export function PortfolioPanels({ figures, ranking, expanded, setExpanded, pilotStatus }: {
   figures: Portfolio
   ranking: RankingProps
@@ -36,21 +30,11 @@ export function PortfolioPanels({ figures, ranking, expanded, setExpanded, pilot
     <aside className="portfolio-sidebar hud-panel" aria-label="Resumen de las tiendas">
       <section className="portfolio-summary" aria-labelledby="portfolio-title">
         <h1 id="portfolio-title" tabIndex={-1}>Mis tiendas</h1>
-        <dl className="portfolio-totals">
-          <div className="portfolio-total">
-            <dt>Tiendas</dt>
-            <dd>{figures.sites.length}</dd>
-          </div>
-          <div className="portfolio-total">
-            <dt>Gastan al mes en luz</dt>
-            <dd>{fmtPEN(figures.totalMonthlyBillPEN)}</dd>
-          </div>
-          <div className="portfolio-total portfolio-total-saving">
-            <dt>Se puede evitar al mes</dt>
-            <dd>{fmtPEN(figures.totalAvoidableMonthlyPEN)}</dd>
-          </div>
-        </dl>
-        <p className="portfolio-note"><strong>Cifras de demostración.</strong> Solo la tienda piloto usa datos de muestra reales. Montos sin IGV.</p>
+        <p className="portfolio-saving">
+          <strong>{fmtPEN(figures.totalAvoidableMonthlyPEN)}</strong>
+          <span>Pérdida evitable al mes</span>
+        </p>
+        <p className="portfolio-note">Cifras de demostración · Sin IGV</p>
         <span className="portfolio-sr" role="status">{pilotStatus}</span>
       </section>
 
@@ -85,31 +69,14 @@ export function PortfolioPanels({ figures, ranking, expanded, setExpanded, pilot
                 onBlur={() => ranking.onFocus(null)}
                 onClick={(event) => ranking.onSelect(site.id, event)}
               >
-                <span className="portfolio-rank" aria-hidden="true">{index + 1}</span>
-                <span className="portfolio-ranking-place">
-                  <strong>{site.short}</strong>
-                  <span>{site.place}</span>
-                  <span>{sourceLabel(site, ranking.pilotReady)}</span>
-                </span>
-                <span className="portfolio-ranking-value">
-                  <strong>{monthlyMoney(site.figures.avoidableMonthlyPEN)}</strong>
-                  <Level level={site.figures.level} />
-                </span>
+                <span>{site.short}</span>
+                <strong>{monthlyMoney(site.figures.avoidableMonthlyPEN)}</strong>
               </button>
             </li>
           ))}
         </ol>
       </section>
     </aside>
-  )
-}
-
-function Issue({ issue }: { issue: SiteIssue }) {
-  return (
-    <div className="portfolio-issue">
-      <span>{issue.title}</span>
-      <strong>{fmtPEN(issue.savingsAnnualPEN)} al año</strong>
-    </div>
   )
 }
 
@@ -122,9 +89,7 @@ export function SiteDetail({ site, pilotReady, opening, dialogRef, onClose, onOp
   onOpen: SelectStore
 }) {
   const titleId = useId()
-  const locationId = useId()
-  const [more, setMore] = useState(false)
-  const orderedIssues = site.figures.issues.slice(0, 3)
+  const sourceId = useId()
 
   return (
     <section
@@ -133,51 +98,27 @@ export function SiteDetail({ site, pilotReady, opening, dialogRef, onClose, onOp
       id="portfolio-site-detail"
       role="dialog"
       aria-labelledby={titleId}
-      aria-describedby={locationId}
+      aria-describedby={sourceId}
       tabIndex={-1}
     >
       <header className="portfolio-detail-header">
-        <div>
-          <h2 id={titleId}>{site.name}</h2>
-          <p id={locationId}>{site.place}{site.connected ? ' · Ubicación referencial' : ''}</p>
-        </div>
+        <h2 id={titleId}>{site.name}</h2>
         <button className="portfolio-icon-button" type="button" aria-label="Cerrar tarjeta" onClick={(event) => onClose(event.detail === 0)}>
           <X size={20} aria-hidden="true" />
         </button>
       </header>
-      <div className="portfolio-detail-meta">
-        <span className="portfolio-source">{sourceLabel(site, pilotReady)}</span>
-        <Level level={site.figures.level} />
-      </div>
-      <p className="portfolio-detail-saving">
-        Podrías dejar de perder
-        <strong>{fmtPEN(site.figures.avoidableMonthlyPEN)} al mes</strong>
+      <p className="portfolio-saving">
+        <strong>{fmtPEN(site.figures.avoidableMonthlyPEN)}</strong>
+        <span>Pérdida evitable al mes</span>
       </p>
-      {orderedIssues.length > 0 && (
-        <div className="portfolio-issues">
-          {orderedIssues.slice(0, 2).map((issue) => <Issue key={issue.title} issue={issue} />)}
-          {orderedIssues.length === 3 && (
-            <>
-              <button
-                type="button"
-                className="portfolio-show-more"
-                aria-expanded={more}
-                onClick={() => setMore(!more)}
-              >
-                {more ? 'Ocultar el último problema' : 'Ver otro problema'} <ChevronDown size={16} aria-hidden="true" />
-              </button>
-              {more && <Issue issue={orderedIssues[2]} />}
-            </>
-          )}
-        </div>
-      )}
+      <p id={sourceId} className="portfolio-note">{sourceLabel(site, pilotReady)}{site.connected ? ' · Ubicación referencial' : ''}</p>
       <button
         type="button"
         className="portfolio-detail-cta"
         aria-disabled={opening || undefined}
         onClick={(event) => { if (!opening) onOpen(site.id, event) }}
       >
-        <span>{opening ? 'Abriendo la tienda…' : 'Ver recomendaciones de esta tienda'}</span>
+        <span>{opening ? 'Abriendo la tienda…' : 'Ver recomendaciones'}</span>
         <MoveUpRight size={17} aria-hidden="true" />
       </button>
     </section>

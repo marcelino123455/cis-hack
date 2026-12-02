@@ -24,50 +24,48 @@ import { useVoice, voiceLevel, type VoiceMood, type VoicePhase } from './voiceSt
 import './voice.css'
 
 const INITIAL_SUGGESTIONS: readonly string[] = [
-  '¿Cuánto consume el chiller?',
-  '¿Dónde se va la plata?',
-  '¿Qué debería hacer primero?',
+  '¿Cuánto cuesta el aire?',
+  '¿Dónde gastamos más?',
+  '¿Qué hago primero?',
 ]
 
 const MAP_SUGGESTIONS: readonly string[] = [
   '¿Qué tienda pierde más?',
-  'Muéstrame las recomendaciones de Jockey Plaza',
+  'Ver recomendaciones de Jockey Plaza',
   '¿Cuánto podemos ahorrar en total?',
 ]
 
 const DEMO_CARD: VoiceCard = {
-  title: 'Enfriador principal (Chiller 1)',
+  title: 'Aire acondicionado',
   items: [
-    { label: 'Consume ahora', value: '89 kW', tone: 'info' },
     { label: 'Costo por hora', value: 'S/ 42', tone: 'warn' },
-    { label: 'Ahorro posible', value: 'S/ 17 900', tone: 'save' },
+    { label: 'Ahorro al año', value: 'S/ 17 900', tone: 'save' },
   ],
-  note: 'Ahorro anual estimado encendiéndolo 1 hora más tarde cada mañana.',
+  note: 'Prueba encender el aire más tarde.',
 }
 
 const DEMO_CARD_LONG: VoiceCard = {
-  title: 'Consumo fuera de horario',
+  title: 'Gasto con la tienda cerrada',
   items: [
     { label: 'Participación total', value: '33 % de lo medido', tone: 'info' },
     { label: 'Gasto anual estimado', value: 'S/ 121 mil', tone: 'warn' },
-    { label: 'Ahorro posible al año', value: 'S/ 24 600 al año', tone: 'save' },
+    { label: 'Ahorro al año', value: 'S/ 24 600', tone: 'save' },
   ],
-  note: 'Corresponde a las horas con la tienda cerrada (22:00 a 10:00).',
+  note: 'Tienda cerrada de 22:00 a 10:00.',
 }
 
 const DEMO_CARD_MIXED: VoiceCard = {
-  title: 'Aire acondicionado',
+  title: DEMO_CARD.title,
   items: [
-    { label: 'Peso en recibo', value: '33 % de lo medido', tone: 'info' },
-    { label: 'Pico diario', value: 'S/ 121 mil', tone: 'warn' },
-    { label: 'Ahora', value: '89 kW', tone: 'save' },
+    { label: 'Participación', value: '33 % de lo medido', tone: 'info' },
+    ...DEMO_CARD.items,
   ],
 }
 
 const DEMO_FOLLOWUPS: string[] = [
   '¿Y si lo prendo más tarde?',
   '¿Qué otro equipo gasta más?',
-  '¿Qué debería hacer primero?',
+  '¿Qué hago primero?',
 ]
 
 const DEMO_VOICES: VoiceStatus = {
@@ -83,7 +81,7 @@ const DEMO_VOICES: VoiceStatus = {
   ],
 }
 
-const DEMO_LISTENING_WORDS = ['quiero', 'saber', 'cuánto', 'consume', 'el', 'chiller']
+const DEMO_LISTENING_WORDS = ['cuánto', 'cuesta', 'el', 'aire', 'acondicionado']
 
 type DemoPhaseParam = VoicePhase | 'happy'
 type DemoCardMode = 'normal' | 'long' | 'mixed'
@@ -251,7 +249,7 @@ function useVoiceDemo() {
           micOn: true,
           heard: DEMO_LISTENING_WORDS.join(' '),
           interim: '',
-          caption: 'Claro, vamos al chiller. Consume unos 89 kilovatios ahora.',
+          caption: 'El aire acondicionado cuesta unos S/ 42 por hora en este momento.',
           card: demoCard,
           suggestions: DEMO_FOLLOWUPS,
           error: null,
@@ -320,19 +318,19 @@ function useVoiceDemo() {
   }, [active])
 }
 
-/** Colores sobrios por tono: info (defecto) = azul frío, save = volt/verde, warn = ámbar SOLO en el valor. */
+/** Colores de apoyo de las cifras de voz. */
 const CARD_TONE_CLASS: Record<'save' | 'warn' | 'info', string> = {
-  info: 'text-cool',
-  save: 'text-volt',
+  info: 'text-volt-dim',
+  save: 'text-save',
   warn: 'text-warn',
 }
 
 /** Tipografía por tramos según la longitud de la cifra (sin recortes ni «…»). */
 function valueSizeClass(value: string, vertical: boolean): string {
   const len = value.trim().length
-  if (len <= 8) return vertical ? 'text-[17px] leading-[1.15]' : 'text-[18.5px] sm:text-[20px] leading-[1.12]'
-  if (len <= 14) return vertical ? 'text-[15px] leading-[1.2]' : 'text-[15px] sm:text-[16px] leading-[1.18]'
-  return 'text-[13px] sm:text-[13.5px] leading-[1.28]'
+  if (len <= 9) return 'text-[24px] leading-[1.15]'
+  if (len <= 14) return vertical ? 'text-[18px] leading-tight' : 'text-[20px] leading-tight'
+  return 'text-[16px] leading-snug'
 }
 
 function CardPanel({
@@ -375,7 +373,7 @@ function CardPanel({
       className="vatio-card-surface pointer-events-auto min-h-[104px] w-full px-3.5 py-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 break-words text-[12.5px] font-medium leading-snug tracking-[-0.005em] text-ink-2">
+        <span className="min-w-0 break-words text-[16px] font-semibold leading-snug tracking-[-0.005em] text-ink-2">
           {card.title}
         </span>
         <button
@@ -383,7 +381,7 @@ function CardPanel({
           onClick={onClose}
           aria-label="Cerrar tarjeta de cifras"
           title="Cerrar tarjeta"
-          className="grid h-6 w-6 shrink-0 place-items-center rounded-[8px] text-ink-3 transition-colors hover:bg-white/[0.08] hover:text-ink"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] text-ink-3 transition-colors hover:bg-ink/8 hover:text-ink"
         >
           <X size={13} />
         </button>
@@ -397,9 +395,9 @@ function CardPanel({
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: reduced ? 0 : index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-              className="flex min-w-0 items-baseline justify-between gap-3 rounded-[10px] bg-white/[0.035] px-3 py-2 shadow-[0_0_0_1px_rgba(255,255,255,0.055)_inset]"
+              className="flex min-w-0 items-baseline justify-between gap-3 rounded-[10px] bg-ink/5 px-3 py-2 ring-1 ring-inset ring-line"
             >
-              <div className="min-w-0 flex-1 text-[12px] leading-snug text-ink-2 [overflow-wrap:anywhere]">
+              <div className="min-w-0 flex-1 text-[14px] leading-snug text-ink-2 [overflow-wrap:anywhere]">
                 {item.label}
               </div>
               <div
@@ -425,11 +423,11 @@ function CardPanel({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.24, delay: reduced ? 0 : index * 0.05, ease: [0.22, 1, 0.36, 1] }}
                 className={cx(
-                  'flex min-w-0 flex-col justify-between rounded-[11px] bg-white/[0.035] px-2.5 py-2 shadow-[0_0_0_1px_rgba(255,255,255,0.055)_inset]',
+                  'flex min-w-0 flex-col justify-between rounded-[11px] bg-ink/5 px-2.5 py-2 ring-1 ring-inset ring-line',
                   len > 14 ? 'flex-[1.45_1_130px]' : 'flex-[1_1_96px]',
                 )}
               >
-                <div className="min-w-0 text-[11.5px] leading-snug text-ink-2 [overflow-wrap:anywhere]">
+                <div className="min-w-0 text-[14px] leading-snug text-ink-2 [overflow-wrap:anywhere]">
                   {item.label}
                 </div>
                 <div
@@ -447,7 +445,7 @@ function CardPanel({
         </div>
       )}
 
-      {card.note && <p className="mt-2 text-[12px] leading-snug text-ink-2/90">{card.note}</p>}
+      {card.note && <p className="mt-2 text-[14px] leading-snug text-ink-2">{card.note}</p>}
     </motion.div>
   )
 }
@@ -459,7 +457,6 @@ function ControlButton({
   active,
   pressed,
   disabled,
-  danger,
   pulse,
   children,
 }: {
@@ -469,7 +466,6 @@ function ControlButton({
   active?: boolean
   pressed?: boolean
   disabled?: boolean
-  danger?: boolean
   pulse?: boolean
   children: React.ReactNode
 }) {
@@ -482,16 +478,14 @@ function ControlButton({
       aria-pressed={pressed}
       title={title ?? label}
       className={cx(
-        'grid h-8 w-8 shrink-0 place-items-center rounded-[10px] transition-colors duration-150',
+        'grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-colors duration-150',
         disabled
           ? 'cursor-not-allowed text-ink-3/50'
-          : danger
-            ? 'text-ink-2 hover:bg-hot/15 hover:text-hot active:scale-95'
-            : pulse
-              ? 'vatio-mic-invite bg-volt/16 text-volt active:scale-95'
-              : active
-                ? 'bg-volt/16 text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.36)_inset] active:scale-95'
-                : 'text-ink-2 hover:bg-white/[0.08] hover:text-ink active:scale-95',
+          : pulse
+            ? 'vatio-mic-invite [background:var(--gradient-zeia)] text-[#0f171b] active:scale-95'
+            : active
+              ? 'bg-volt-fill/20 text-[#0f171b] ring-1 ring-volt/35 active:scale-95'
+              : 'text-ink-2 hover:bg-ink/8 hover:text-ink active:scale-95',
       )}
     >
       {children}
@@ -662,11 +656,11 @@ function VoiceStageContent() {
   }
 
   const idlePrompt = userName.trim()
-    ? `${userName.trim()}, pregúntame lo que quieras de tu tienda`
-    : 'Pregúntame lo que quieras de tu tienda'
+    ? `${userName.trim()}, ¿qué quieres saber?`
+    : '¿Qué quieres saber de tu tienda?'
 
   const noticeText = voiceDisabled
-    ? status?.reason?.trim() || 'La voz no está disponible ahora. Puedes escribir tu pregunta.'
+    ? status?.reason?.trim() || 'Voz no disponible. Escribe tu pregunta.'
     : error
 
   const voices = status?.voices ?? []
@@ -683,7 +677,7 @@ function VoiceStageContent() {
           : `idle-${caption || 'prompt'}`
 
   const controlsBar = (
-    <div className="relative flex items-center justify-between gap-1 border-t border-white/[0.07] pt-2">
+    <div className="relative flex items-center justify-between gap-1 border-t border-line pt-2">
       <div className="flex items-center gap-1">
         <ControlButton
           label={
@@ -737,7 +731,7 @@ function VoiceStageContent() {
           <Keyboard size={15} />
         </ControlButton>
 
-        <div ref={settingsRef} className="relative">
+        <div ref={settingsRef}>
           <ControlButton
             label="Ajustes de voz"
             title="Tu nombre y voz de Vatio"
@@ -757,34 +751,34 @@ function VoiceStageContent() {
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 role="dialog"
                 aria-label="Ajustes de conversación"
-                className="hud-panel absolute bottom-full left-0 z-40 mb-2.5 w-[252px] p-3.5"
+                className="hud-panel absolute bottom-full left-0 z-40 mb-2.5 w-[270px] max-w-full p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-semibold text-ink">Ajustes</span>
+                  <span className="text-[16px] font-semibold text-ink">Ajustes</span>
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(false)}
                     aria-label="Cerrar ajustes"
-                    className="grid h-6 w-6 place-items-center rounded-[7px] text-ink-3 hover:bg-white/[0.08] hover:text-ink"
+                    className="grid h-10 w-10 place-items-center rounded-[7px] text-ink-3 hover:bg-ink/8 hover:text-ink"
                   >
                     <X size={13} />
                   </button>
                 </div>
 
                 <label className="mt-3 block">
-                  <span className="block text-[12px] text-ink-2">Tu nombre (opcional)</span>
+                  <span className="block text-[14px] text-ink-2">Tu nombre (opcional)</span>
                   <input
                     type="text"
                     value={userName}
                     maxLength={30}
                     placeholder="Ej. Ana"
                     onChange={(e) => saveVoice({ userName: e.target.value.slice(0, 30) })}
-                    className="mt-1.5 h-9 w-full rounded-[10px] bg-white/[0.05] px-2.5 text-[13px] text-ink placeholder:text-ink-3 shadow-[0_0_0_1px_rgba(255,255,255,0.09)_inset] focus:bg-white/[0.08]"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-line-strong bg-panel-solid px-2.5 text-[15px] text-ink placeholder:text-ink-3 focus:border-volt"
                   />
                 </label>
 
                 <div className="mt-3">
-                  <span className="block text-[12px] text-ink-2">Voz de Vatio</span>
+                  <span className="block text-[14px] text-ink-2">Voz de Vatio</span>
                   {voices.length > 0 ? (
                     <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Elegir voz de Vatio">
                       {voices.map((v) => {
@@ -797,10 +791,10 @@ function VoiceStageContent() {
                             aria-checked={chosen}
                             onClick={() => saveVoice({ voiceId: v.id })}
                             className={cx(
-                              'inline-flex h-8 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-medium transition-colors',
+                              'inline-flex min-h-10 items-center gap-1.5 rounded-[9px] px-2.5 text-[14px] font-medium transition-colors',
                               chosen
-                                ? 'bg-volt/16 text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.4)_inset]'
-                                : 'bg-white/[0.045] text-ink-2 shadow-[0_0_0_1px_rgba(255,255,255,0.07)_inset] hover:bg-white/[0.08] hover:text-ink',
+                                ? 'bg-volt-fill/20 text-[#0f171b] ring-1 ring-inset ring-volt/35'
+                                : 'bg-ink/5 text-ink-2 ring-1 ring-inset ring-line hover:bg-ink/8 hover:text-ink',
                             )}
                           >
                             <span>{v.name}</span>
@@ -809,7 +803,7 @@ function VoiceStageContent() {
                       })}
                     </div>
                   ) : (
-                    <p className="mt-1 text-[12px] text-ink-3">Se usará la voz predeterminada.</p>
+                    <p className="mt-1 text-[14px] text-ink-3">Se usará la voz predeterminada.</p>
                   )}
                 </div>
               </motion.div>
@@ -818,7 +812,7 @@ function VoiceStageContent() {
         </div>
       </div>
 
-      <ControlButton label="Cerrar modo voz" title="Cerrar (Esc)" danger onClick={stopVoice}>
+      <ControlButton label="Cerrar modo voz" title="Cerrar (Esc)" onClick={stopVoice}>
         <X size={15} />
       </ControlButton>
     </div>
@@ -833,7 +827,7 @@ function VoiceStageContent() {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="relative flex min-h-[48px] items-center text-[14.5px] leading-[1.5] sm:text-[15px]"
+        className="relative flex min-h-[48px] items-center text-[15px] leading-[1.5]"
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {phase === 'speaking' ? (
@@ -912,7 +906,7 @@ function VoiceStageContent() {
           >
             <div
               role="status"
-              className="flex items-center justify-between gap-2 rounded-[10px] bg-white/[0.04] px-2.5 py-1.5 text-[12px] leading-snug text-ink-2 shadow-[0_0_0_1px_rgba(255,255,255,0.06)_inset]"
+              className="flex items-center justify-between gap-2 rounded-[10px] bg-ink/5 px-2.5 py-1.5 text-[14px] leading-snug text-ink-2 ring-1 ring-inset ring-line"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {micUnavailable ? (
@@ -926,7 +920,7 @@ function VoiceStageContent() {
                 <button
                   type="button"
                   onClick={openKeyboardAndFocus}
-                  className="shrink-0 rounded-[7px] bg-white/[0.08] px-2 py-0.5 text-[11.5px] font-medium text-ink transition-colors hover:bg-white/[0.14]"
+                  className="min-h-10 shrink-0 rounded-xl bg-ink/5 px-2 py-0.5 text-[14px] font-medium text-ink transition-colors hover:bg-ink/8"
                 >
                   Escribir
                 </button>
@@ -948,7 +942,7 @@ function VoiceStageContent() {
             onSubmit={handleSubmit}
             className="overflow-hidden"
           >
-            <div className="flex items-center gap-1.5 rounded-[12px] bg-white/[0.055] p-1 pl-3 shadow-[0_0_0_1px_rgba(255,255,255,0.09)_inset] focus-within:shadow-[0_0_0_1.5px_rgba(200,243,60,0.48)_inset]">
+            <div className="flex items-center gap-1.5 rounded-[12px] border border-line-strong bg-panel-solid p-1 pl-3 focus-within:border-volt">
               <input
                 ref={inputRef}
                 type="text"
@@ -956,7 +950,7 @@ function VoiceStageContent() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Escribe tu pregunta"
                 aria-label="Escribe tu pregunta para Vatio"
-                className="h-8 min-w-0 flex-1 bg-transparent text-[13.5px] text-ink placeholder:text-ink-3 focus:outline-none"
+                className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-3 focus:outline-none"
               />
               <button
                 type="submit"
@@ -964,10 +958,10 @@ function VoiceStageContent() {
                 aria-label="Enviar pregunta"
                 title="Enviar (Enter)"
                 className={cx(
-                  'grid h-7 w-7 shrink-0 place-items-center rounded-[9px] transition-all',
+                  'grid h-10 w-10 shrink-0 place-items-center rounded-[9px] transition-all',
                   draft.trim()
-                    ? 'bg-volt text-[#0b1104] hover:brightness-105 active:scale-95'
-                    : 'cursor-not-allowed bg-white/[0.06] text-ink-3',
+                    ? '[background:var(--gradient-zeia)] text-[#0f171b] hover:brightness-105 active:scale-95'
+                    : 'cursor-not-allowed bg-bg text-ink-3',
                 )}
               >
                 <ArrowUp size={14} strokeWidth={2.4} />
@@ -998,7 +992,7 @@ function VoiceStageContent() {
             key={text}
             type="button"
             onClick={() => sendTyped(text)}
-            className="hud-pill max-w-full truncate px-3 py-1.5 text-[12px] font-medium text-ink-2 transition-colors hover:bg-white/[0.1] hover:text-ink active:scale-[0.98]"
+            className="hud-pill min-h-10 max-w-full px-3 py-1.5 text-[14px] font-medium text-ink-2 transition-colors hover:bg-ink/8 hover:text-ink active:scale-[0.98]"
           >
             {text}
           </button>
@@ -1028,7 +1022,7 @@ function VoiceStageContent() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
             transition={{ duration: 0.18 }}
-            className="mt-1 whitespace-nowrap rounded-full bg-[#090d14]/92 px-2.5 py-0.5 text-[11px] font-medium text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.42)_inset,0_8px_18px_-8px_rgba(0,0,0,0.9)] transition-colors group-hover:bg-volt/16"
+            className="mt-1 whitespace-nowrap rounded-full [background:var(--gradient-zeia)] px-3 py-1.5 text-[14px] font-medium text-[#0f171b] transition-[filter] group-hover:brightness-105"
           >
             Toca para hablar
           </motion.span>
@@ -1062,7 +1056,7 @@ function VoiceStageContent() {
                   <button
                     type="button"
                     onClick={() => setMicOn(true)}
-                    className="pointer-events-auto self-start rounded-full bg-[#090d14]/92 px-2.5 py-1 text-[11.5px] font-medium text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.42)_inset,0_8px_18px_-8px_rgba(0,0,0,0.9)]"
+                    className="pointer-events-auto min-h-10 self-start rounded-full [background:var(--gradient-zeia)] px-2.5 py-1 text-[14px] font-medium text-[#0f171b]"
                   >
                     Toca para hablar
                   </button>

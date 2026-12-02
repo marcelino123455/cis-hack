@@ -19,7 +19,7 @@ import { MonthStory } from './MonthStory'
 
 const PANORAMA: BiChartSpec[] = [
   { title: 'Consumo por mes', equipmentIds: ['tg-tr2', 'tg-tr1', 'tge'], metric: 'kwh', groupBy: 'month' },
-  { title: 'Cómo se usa la energía en un día típico', equipmentIds: ['tg-tr2', 'tg-tr1', 'tge'], metric: 'kw', groupBy: 'hourOfDay' },
+  { title: 'Consumo en un día típico', equipmentIds: ['tg-tr2', 'tg-tr1', 'tge'], metric: 'kw', groupBy: 'hourOfDay' },
   { title: 'Qué equipo cuesta más', equipmentIds: ['chiller-1', 'chiller-2', 'light-1', 'light-2', 'light-3', 'light-4'], metric: 'pen', groupBy: 'equipment' },
   { title: 'Luces encendidas de madrugada', equipmentIds: ['light-1', 'light-2', 'light-3', 'light-4'], metric: 'kwh', groupBy: 'day', fromHour: 0, toHour: 7 },
 ]
@@ -76,7 +76,7 @@ function Kpis({ summary: s, fact, bill }: { summary: Summary; fact?: MonthFacts;
         <Kpi label="Ahorro posible al año" value={fmtPEN(s.savings.annualPEN.base)} className="bi-saving"
           hint={`Entre ${fmtPEN(s.savings.annualPEN.low, true)} y ${fmtPEN(s.savings.annualPEN.high, true)}`} />
       )}
-      <Kpi label="Pico de potencia" value={fmtKw(fact?.maxDemandKw ?? Math.max(s.demand.maxHpKw, s.demand.maxHfpKw))}
+      <Kpi label="Mayor uso de luz" value={fmtKw(fact?.maxDemandKw ?? Math.max(s.demand.maxHpKw, s.demand.maxHfpKw))}
         hint={fact ? (peakHour ? `A las ${peakHour}` : 'Hora sin registrar') : `${fmtNum(s.demand.contractUsagePct)} % de lo contratado`} />
       <Kpi label="Con la tienda cerrada" value={`${fmtNum(s.energy.closedHoursPct, 1)} %`} hint="De la energía medida en todo el periodo" />
     </dl>
@@ -374,8 +374,8 @@ export default function BiApp() {
           <section aria-label="Mi tablero" className="bi-workspace">
             <SectionTitle>Mi tablero</SectionTitle>
             {saved.length === 0 ? (
-              <div className="glass p-6 text-[13.5px] text-ink-2">
-                Aún no tienes gráficos guardados. <button type="button" className="bi-text-button" onClick={() => setView('ia')}>Pregúntale a Vatio</button> para crear uno.
+              <div className="glass p-6 text-[14px] text-ink-2">
+                Aún no hay gráficos guardados. <button type="button" className="bi-text-button" onClick={() => setView('ia')}>Crear un gráfico</button>
               </div>
             ) : (
               <div className="bi-chart-grid bi-saved-grid">

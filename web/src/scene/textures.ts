@@ -26,7 +26,7 @@ export function floorPlanTextures() {
   if (_plan) return _plan
   const w = 1536, h = 1024
   const a = canvas(w, h), e = canvas(w, h)
-  a.g.fillStyle = '#10151d'; a.g.fillRect(0, 0, w, h)
+  a.g.fillStyle = '#e9eef3'; a.g.fillRect(0, 0, w, h)
   e.g.fillStyle = '#000'; e.g.fillRect(0, 0, w, h)
   const rnd = rng(7)
   const px = (m: number) => (m / 36) * w
@@ -47,11 +47,11 @@ export function floorPlanTextures() {
     const wash = 0.05 + rnd() * 0.08
     e.g.fillStyle = `rgba(255,255,255,${wash})`
     e.g.fillRect(X0, Y0, X1 - X0, Y1 - Y0)
-    a.g.fillStyle = '#161d27'
+    a.g.fillStyle = '#dfe7ee'
     a.g.fillRect(X0, Y0, X1 - X0, Y1 - Y0)
     e.g.strokeStyle = 'rgba(255,255,255,0.85)'; e.g.lineWidth = 2.5
     e.g.strokeRect(X0, Y0, X1 - X0, Y1 - Y0)
-    a.g.strokeStyle = '#2e3a4c'; a.g.lineWidth = 2.5
+    a.g.strokeStyle = '#bccad6'; a.g.lineWidth = 2.5
     a.g.strokeRect(X0, Y0, X1 - X0, Y1 - Y0)
     // gôndolas interiores
     e.g.strokeStyle = 'rgba(255,255,255,0.35)'; e.g.lineWidth = 1.5
@@ -64,7 +64,7 @@ export function floorPlanTextures() {
   // perímetro
   e.g.strokeStyle = 'rgba(255,255,255,0.9)'; e.g.lineWidth = 5
   e.g.strokeRect(px(0.4), pz(0.4), w - px(0.8), h - pz(0.8))
-  a.g.strokeStyle = '#3a475a'; a.g.lineWidth = 5
+  a.g.strokeStyle = '#9fb0bf'; a.g.lineWidth = 5
   a.g.strokeRect(px(0.4), pz(0.4), w - px(0.8), h - pz(0.8))
   _plan = { albedo: tex(a.c), emissive: tex(e.c) }
   return _plan
@@ -88,19 +88,6 @@ export function grilleTexture() {
   g.beginPath(); g.arc(s / 2, s / 2, 124, 0, Math.PI * 2); g.lineWidth = 6; g.stroke()
   _grille = tex(c)
   return _grille
-}
-
-let _radial: CanvasTexture | null = null
-/** Degradado radial (blanco al centro → negro en el borde) para desvanecer el suelo. */
-export function radialAlphaTexture() {
-  if (_radial) return _radial
-  const s = 256
-  const { c, g } = canvas(s, s)
-  const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2)
-  gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#fff'); gr.addColorStop(0.85, '#222'); gr.addColorStop(1, '#000')
-  g.fillStyle = gr; g.fillRect(0, 0, s, s)
-  _radial = tex(c, false, false)
-  return _radial
 }
 
 let _win: CanvasTexture | null = null
@@ -134,8 +121,8 @@ export function roofTexture() {
   if (_roof) return _roof
   const s = 512
   const { c, g } = canvas(s, s)
-  g.fillStyle = '#242c37'; g.fillRect(0, 0, s, s)
-  g.strokeStyle = '#3a4554'; g.lineWidth = 2
+  g.fillStyle = '#e9eef3'; g.fillRect(0, 0, s, s)
+  g.strokeStyle = '#c5d1db'; g.lineWidth = 2
   for (let i = 0; i <= 4; i++) {
     const p = (i / 4) * s
     g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.stroke()
@@ -178,8 +165,8 @@ let _fins: CanvasTexture | null = null
 export function finsTexture() {
   if (_fins) return _fins
   const { c, g } = canvas(64, 64)
-  g.fillStyle = '#1c2633'; g.fillRect(0, 0, 64, 64)
-  g.fillStyle = '#34465c'
+  g.fillStyle = '#8fa0b0'; g.fillRect(0, 0, 64, 64)
+  g.fillStyle = '#becad6'
   for (let y = 0; y < 64; y += 4) g.fillRect(0, y, 64, 2)
   _fins = tex(c, true)
   return _fins
@@ -191,10 +178,10 @@ export function facadeTexture() {
   if (_facade) return _facade
   const w = 256, h = 256
   const { c, g } = canvas(w, h)
-  g.fillStyle = '#9aa6b8'; g.fillRect(0, 0, w, h)
+  g.fillStyle = '#e3e9ef'; g.fillRect(0, 0, w, h)
   for (let y = 6; y < h - 6; y += 16) {
     for (let x = 6; x < w - 6; x += 14) {
-      g.fillStyle = '#4c586c'
+      g.fillStyle = '#b9c7d3'
       g.fillRect(x, y, 8, 9)
     }
   }

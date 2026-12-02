@@ -34,9 +34,9 @@
 }
 
 @keyframes vatio-bolt-flicker {
-  0%, 100% { opacity: 1; transform: rotate(-2deg) scale(1); filter: brightness(1); }
-  45% { opacity: 0.76; transform: rotate(2.5deg) scale(1.04); filter: brightness(1.26); }
-  75% { opacity: 0.96; transform: rotate(-1deg) scale(1.01); filter: brightness(0.95); }
+  0%, 100% { opacity: 1; transform: rotate(-2deg) scale(1); }
+  45% { opacity: 0.85; transform: rotate(2.5deg) scale(1.04); }
+  75% { opacity: 0.96; transform: rotate(-1deg) scale(1.01); }
 }
 
 @keyframes vatio-think-spin {
@@ -53,10 +53,10 @@
 
 @keyframes vatio-mic-invite {
   0%, 100% {
-    box-shadow: 0 0 0 1px rgb(200 243 60 / 0.42) inset, 0 0 0 0 rgb(200 243 60 / 0.38);
+    box-shadow: 0 0 0 1px rgb(11 143 124 / 0.3) inset, 0 0 0 0 rgb(11 143 124 / 0.25);
   }
   55% {
-    box-shadow: 0 0 0 1px rgb(200 243 60 / 0.62) inset, 0 0 0 7px rgb(200 243 60 / 0);
+    box-shadow: 0 0 0 1px rgb(11 143 124 / 0.3) inset, 0 0 0 5px transparent;
   }
 }
 
@@ -223,64 +223,32 @@
 .vatio-think-dots span:nth-child(2) { animation-delay: 0.2s; }
 .vatio-think-dots span:nth-child(3) { animation-delay: 0.4s; }
 
-/* Tarjeta de cifras con vidrio más opaco para buena lectura sobre el 3D */
-.vatio-card-surface {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.05) 0, rgb(255 255 255 / 0) 90px),
-    rgb(9 14 22 / 0.9);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
+/* Superficies opacas para que la escena no interfiera con las cifras ni los subtítulos. */
+.vatio-card-surface,
+.vatio-bubble-surface {
+  --vatio-surface-line: var(--color-line);
+  background: var(--color-panel-solid);
   border-radius: 18px;
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.1) inset,
-    0 1px 0 0 rgb(255 255 255 / 0.13) inset,
-    0 28px 60px -24px rgb(0 0 0 / 0.88);
+    0 0 0 1px var(--vatio-surface-line) inset,
+    0 16px 38px -12px rgb(31 41 46 / 0.18);
 }
 
 .vatio-card-surface[data-save='true'] {
-  background:
-    radial-gradient(110% 100% at 0% 0%, rgb(200 243 60 / 0.1), rgb(200 243 60 / 0) 60%),
-    rgb(9 14 22 / 0.91);
-  box-shadow:
-    0 0 0 1px rgb(200 243 60 / 0.22) inset,
-    0 1px 0 0 rgb(255 255 255 / 0.13) inset,
-    0 28px 60px -24px rgb(0 0 0 / 0.88);
+  --vatio-surface-line: rgb(11 143 124 / 0.25);
 }
 
-/* Burbuja de subtítulos con opacidad sólida para leer bien sobre el 3D */
 .vatio-bubble-surface {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.045) 0, rgb(255 255 255 / 0) 80px),
-    rgb(8 12 19 / 0.89);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
-  border-radius: 18px;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.1) inset,
-    0 1px 0 0 rgb(255 255 255 / 0.12) inset,
-    0 24px 52px -22px rgb(0 0 0 / 0.88);
   transition: box-shadow 240ms ease;
 }
 
-.vatio-bubble-surface[data-phase='listening'] {
-  box-shadow:
-    0 0 0 1px rgb(200 243 60 / 0.36) inset,
-    0 1px 0 0 rgb(200 243 60 / 0.18) inset,
-    0 24px 52px -22px rgb(0 0 0 / 0.88);
+.vatio-bubble-surface[data-phase='listening'],
+.vatio-bubble-surface[data-phase='speaking'] {
+  --vatio-surface-line: rgb(11 143 124 / 0.35);
 }
 
 .vatio-bubble-surface[data-phase='thinking'] {
-  box-shadow:
-    0 0 0 1px rgb(76 201 240 / 0.3) inset,
-    0 1px 0 0 rgb(76 201 240 / 0.15) inset,
-    0 24px 52px -22px rgb(0 0 0 / 0.88);
-}
-
-.vatio-bubble-surface[data-phase='speaking'] {
-  box-shadow:
-    0 0 0 1px rgb(229 255 96 / 0.24) inset,
-    0 1px 0 0 rgb(255 255 255 / 0.13) inset,
-    0 24px 52px -22px rgb(0 0 0 / 0.88);
+  --vatio-surface-line: rgb(8 145 178 / 0.32);
 }
 
 /* Respeto estricto a prefers-reduced-motion */

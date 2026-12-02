@@ -8,7 +8,7 @@
 |---|---|---|
 | Repositorio (MIT) | Código completo; falta hacer los commits | raíz del repo, `LICENSE`, `README.md` |
 | Láminas en PDF (≤ 7 de contenido) | Listo. 8 páginas 16:9 (portada + 7 de contenido) | `docs/entrega/laminas.pdf` (fuente editable: `docs/entrega/laminas.html`) |
-| Video demo (≤ 1 min) | Pendiente de grabar. Recorrido automático de respaldo | ver §2 |
+| Video demo (≤ 1 min) | Pendiente de grabar. Guion con conversación por voz con Vatio (tienda piloto Centro Cívico); respaldo con chat escrito y recorrido automático | ver §2 y §3 |
 
 **El despliegue de Vercel para los jurados usa los datos reales** (`data/processed`, decisión del 2026-12-02; debe ser privado). Las láminas y el video públicos usan el dataset **anonimizado** (`data/sample`): `AGENTS.md` prohíbe mostrar capturas de los datos reales del reto. Si Zeia autoriza mostrar las cifras reales, basta ejecutar `npm run dev` (usa `data/processed`) y repetir las capturas con `scripts/shot.sh`.
 
@@ -22,31 +22,54 @@ npm run dev:sample                         # servidor + web con los datos anonim
 # opcional, para que el agente use Claude en vivo (si no, responde en modo sin conexión, con las mismas cifras):
 #   copia server/.env.example a server/.env y completa el proveedor antes de npm run dev:sample:
 #   Bedrock (el del equipo): VATIO_PROVIDER=bedrock + AWS_BEARER_TOKEN_BEDROCK; o API directa: ANTHROPIC_API_KEY
+# para la voz (el centro de este video) hace falta además SOL_API_KEY en server/.env; sin ella el modo voz queda en escritura con subtítulos
 ```
 
-Graba el recorrido manual desde `http://localhost:5173/` en Chrome a pantalla completa. Ensaya la respuesta del agente y recorta las esperas para dejar el video en unos 55 segundos.
+**El video se centra en la conversación por voz con Vatio**, que pesa más que el chat escrito (`docs/11-voz-sol.md`). La tienda es **Centro Cívico**: la piloto y la única con datos de muestra derivados de mediciones reales y anonimizados. Con ella no aparece el aviso «Tienda de demostración» ni hace falta explicarlo en pantalla. Grábalo siempre con `npm run dev:sample`.
 
-| Tiempo | Qué mostrar |
-|---|---|
-| 0–10 s | Mapa de las 11 tiendas, marcadores, gasto mensual y pérdida evitable. Señala la etiqueta «Cifras de demostración». |
-| 10–21 s | Abre el chat y escribe «Muéstrame Jockey Plaza». Deja que el mapa se acerque y abra el edificio. |
-| 21–32 s | Muestra el aviso «Tienda de demostración» y los tres focos rojos de la maqueta piloto. |
-| 32–47 s | Pulsa «Ver qué hacer» en el primer foco. La cámara se acerca y el detalle explica el problema, el ahorro anual y la acción. |
-| 47–55 s | Pulsa Esc para volver a la vista general y cierra con las recomendaciones y el ahorro anual de la muestra piloto. |
+### Tres voces, sin mezclarlas
 
-**Respaldo.** `?demo=1` dura 54 s desde el inicio del recorrido. Enfoca Jockey Plaza, abre automáticamente la piloto, muestra el modo atención y un detalle, compara abril con setiembre y luego pregunta al agente por el horario del aire. `&captions=0` oculta sus subtítulos.
+| Voz | Quién | Cómo se genera |
+|---|---|---|
+| **Narrador** | Sol, «Hombre joven» (Perú), `voice_id` `v_rxn2dp15ll2gas` | Aparte de la interfaz: `POST /api/voice/speak` con `{ text, voiceId: "v_rxn2dp15ll2gas" }` (PCM 24 kHz mono) y se monta al editar. |
+| **Vatio** (el asistente) | Sol, «Mujer adulta» (la voz de siempre de la app) | En vivo, dentro de la app. **No cambies** `SOL_VOICE_ID` ni `SOL_VOICE_GENDER`. Antes de grabar comprueba en los ajustes del escenario que esté marcada «Mujer adulta»: si el navegador guardó otra voz (`vatio-voz` en `localStorage`), esa manda sobre la del servidor. |
+| **La persona que pregunta** | Tu voz (un wav corto, recomendado) o, si no, Sol «Mujer joven» | Micrófono simulado, como en la prueba de `docs/11`. Evita usar la voz del narrador o la de Vatio para que se distingan las tres. |
 
-## 3. Texto del locutor (55 s)
+### Cómo se graba
 
-> **0–10 s** Vatio abre con once tiendas Oechsle. La gerencia ve cuánto gasta la cadena en luz y dónde puede ahorrar. Diez tiendas usan cifras de demostración.
+Se graba **por turnos** (saludo, pregunta 1, pregunta 2, cierre) y se monta con `ffmpeg`. Así se recortan las esperas del agente sin perder la sincronía. Las respuestas de Vatio son en vivo y cambian de redacción: repite la toma hasta que diga las cifras de la columna «Debe decir». Cada intento gasta unos centavos de voz y de Claude (cuenta para los topes). El video final dura **≤ 60 s**; el guion suma unos 56 s.
+
+| Tiempo | Pantalla | Audio |
+|---|---|---|
+| 0–8 s | Mapa de las 11 tiendas con la etiqueta «Cifras de demostración» y el marcador de Centro Cívico (la piloto). | **Narrador** (§3). |
+| 8–13 s | Pulsa «Hablar» (tecla `V`): se abre el escenario y la mascota saluda. | **Vatio** saluda con su texto fijo: «Hola. Soy Vatio. Pregúntame lo que quieras de tu tienda y te la voy mostrando.» |
+| 13–17 s | Los subtítulos en vivo muestran lo que dice la persona. | **Persona:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?» |
+| 17–29 s | El mapa se acerca, se abre el edificio, la cámara vuela al equipo y aparece una tarjeta con 1–3 cifras. | **Vatio** (≤ 25 palabras). Debe decir: unos S/ 17 900 al año por bajar unos 25 kW a las 18:30–19:30, y una acción con responsable (mantenimiento). |
+| 29–33 s | Sigue en el edificio. | **Persona:** «¿Y por qué me subió tanto el recibo en julio?» |
+| 33–44 s | El selector de mes pasa a julio y la tarjeta muestra consumo casi igual y precio de la energía casi triple. | **Vatio** (≤ 25 palabras). Debe decir: casi no consumió más, la energía cuesta casi el triple desde julio, y que lo consulte con su comercializadora (no inventa una causa). |
+| 44–56 s | Pulsa Esc para volver a la vista general: siete recomendaciones y el ahorro anual. Cierra con una tarjeta final (nombre del producto y repositorio). | **Narrador** (§3). |
+
+**Respaldo.** Si falla el micrófono o la voz, el escenario permite escribir: usa el chat escrito con «Muéstrame Centro Cívico» y los mismos pasos de pantalla. El recorrido automático `?demo=1` dura 54 s desde el inicio, enfoca Jockey Plaza (tienda de demostración), abre automáticamente la piloto, muestra el modo atención y un detalle, compara abril con setiembre y luego pregunta al agente por el horario del aire. `&captions=0` oculta sus subtítulos.
+
+## 3. Texto del narrador y guion de la conversación (≈ 56 s)
+
+**Narrador** (voz «Hombre joven», `v_rxn2dp15ll2gas`; solo habla en dos momentos, para no pisar a Vatio):
+
+> **0–8 s** Once tiendas Oechsle: diez con cifras de demostración y la piloto, Centro Cívico, con datos de muestra anonimizados. Hablemos con Vatio.
 >
-> **10–21 s** Le pido «Muéstrame Jockey Plaza». Vatio ubica la tienda en el mapa y abre el edificio.
+> **44–56 s** Siete recomendaciones y casi cuarenta y cuatro mil soles de ahorro anual en la piloto. Todo explicado hablando, sin tecnicismos.
+
+**Conversación** (la persona pregunta con su voz; Vatio responde con la voz «Mujer adulta»). Las respuestas de Vatio son orientativas: las genera el agente en vivo, con un máximo de 25 palabras (regla del modo voz en `server/src/agent/prompt.ts`) y solo con cifras que devuelven sus herramientas.
+
+> **13–17 s · Persona:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?»
 >
-> **21–32 s** El aviso indica que vemos la maqueta de la piloto. Los tres focos rojos señalan los problemas con mayor ahorro directo en los datos de muestra.
+> **17–29 s · Vatio:** «Abro Centro Cívico. A las siete de la noche se encienden demasiados equipos juntos: unos dieciocho mil soles al año. Pide a mantenimiento escalonarlos.»
 >
-> **32–47 s** Abro el primero. Se encienden demasiados equipos juntos. Pídele a mantenimiento que los encienda por turnos. El ahorro estimado es de unos dieciocho mil soles al año.
+> **29–33 s · Persona:** «¿Y por qué me subió tanto el recibo en julio?»
 >
-> **47–55 s** Vuelvo a la vista general. La muestra piloto reúne siete recomendaciones y casi cuarenta y cuatro mil soles de ahorro anual estimado.
+> **33–44 s · Vatio:** «Casi no consumiste más, pero desde julio la energía cuesta casi el triple. Pregunta a tu comercializadora el motivo.»
+
+Cifras de la muestra piloto que respaldan lo anterior (`data/sample`): hallazgo `peak-demand` (bajar 25 kW entre 18:30 y 19:30, ahorro base S/ 17 900 al año, rango S/ 10 700–36 000); hallazgo `energy-price-spike` (precio marginal de S/ 0,19 a S/ 0,51 por kWh, confianza baja, sin causa asegurada); suma de los siete hallazgos: S/ 43 900 al año (rango S/ 27 900–78 100), sin contar la negociación del precio.
 
 ## 4. Pitch de la Gran Final (4 min + 2 min de preguntas)
 

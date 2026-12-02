@@ -1,6 +1,7 @@
 import type { ChatEvent, ChatRequest } from '@shared/types'
 import { useDataset } from '../../data/useDataset'
-import { fmtKw, fmtNum, fmtPEN } from '../../theme'
+import { findingCopy } from '@shared/findingCopy'
+import { fmtPEN } from '../../theme'
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -34,7 +35,7 @@ async function* streamWords(
 
 /**
  * Generador asíncrono local para probar el flujo del chat sin levantar el servidor.
- * Respuestas breves (≤ 60 palabras), sin jerga y siempre con cifras del dataset cargado.
+ * Respuestas breves (≤ 35 palabras), sin jerga y con una cifra en soles cuando hay datos.
  */
 export async function* mockChat(
   request: ChatRequest,
@@ -43,7 +44,7 @@ export async function* mockChat(
   const lastUser = [...request.messages].reverse().find((m) => m.role === 'user')
   const q = (lastUser?.content ?? '').toLowerCase()
 
-  const { summary, findings, profiles } = useDataset.getState()
+  const { summary, findings } = useDataset.getState()
 
   // Caso 1: arrancar los chillers más tarde (flujo MVP paso 5)
   if (
@@ -55,7 +56,7 @@ export async function* mockChat(
     await sleep(420, signal)
     yield { type: 'tool_end', id: t1, ok: true }
 
-    const startFinding = findings.find((f) => f.id === 'hvac-early-start') ?? findings[0]
+    const startFinding = findings.find((f) => f.id === 'hvac-early-start')
     yield { type: 'ui', action: { type: 'set_hour', hour: 9 } }
     yield { type: 'ui', action: { type: 'focus', equipmentId: 'chiller-1' } }
     yield {
@@ -63,21 +64,21 @@ export async function* mockChat(
       action: {
         type: 'highlight',
         equipmentIds: ['chiller-1', 'chiller-2'],
-        label: 'Aire acondicionado · se prende 1 h más tarde',
+        label: 'Aire acondicionado · encendido más tarde',
       },
     }
 
     const base = startFinding?.savings.annualPEN.base
     const body = base
-      ? `Prender el aire acondicionado **1 hora más tarde** (hacia las 9:30, justo antes de abrir) ahorraría unos **${fmtPEN(base)} al año**.\n\nEn los datos no se ve pérdida de frío al abrir. Pídele a mantenimiento que lo pruebe dos semanas y revisa que la tienda esté cómoda a las 10:00.`
-      : 'Prender el aire acondicionado **1 hora más tarde** evita enfriar la tienda vacía antes de abrir.\n\nPídele a mantenimiento que lo prenda a las 9:30 durante dos semanas y revisa que la tienda esté cómoda a las 10:00.'
+      ? `Encender el aire más tarde podría ahorrar **${fmtPEN(base)} al año**. Pide a mantenimiento que pruebe el cambio durante dos semanas.`
+      : 'Pide a mantenimiento que pruebe encender el aire más cerca de la apertura.'
 
     yield* streamWords(body, signal)
     yield {
       type: 'suggestions',
       items: [
-        '¿Qué debería hacer primero?',
-        '¿Dónde se va la plata?',
+        '¿Qué hago primero?',
+        '¿Dónde gastamos más?',
         '¿Qué pasa de noche?',
       ],
     }
@@ -85,7 +86,7 @@ export async function* mockChat(
     return
   }
 
-  // Caso 2: ¿Dónde se va la plata?
+  // Caso 2: ¿Dónde gastamos más?
   if (q.includes('plata') || q.includes('gasta') || q.includes('dónde') || q.includes('donde')) {
     const t1 = 'mock-tool-sum-1'
     yield { type: 'tool_start', id: t1, name: 'get_summary', label: 'Revisando el gasto mensual' }
@@ -103,21 +104,16 @@ export async function* mockChat(
     }
 
     const bill = summary?.money.avgMonthlyBillPEN
-    const hvac = summary?.energy.sharePct.hvac
-    const light = summary?.energy.sharePct.lighting
-    const save = summary?.savings.annualPEN.base
-
-    const body =
-      bill !== undefined && hvac !== undefined && light !== undefined
-        ? `Tu tienda gasta **${fmtPEN(bill)} al mes** en luz. El **${fmtNum(Math.round(hvac))} %** se va en aire acondicionado y el **${fmtNum(Math.round(light))} %** en luces.\n\n${save ? `Con los ajustes detectados podrías ahorrar **${fmtPEN(save)} al año**.` : 'Ajustar los horarios del aire es el primer paso.'}`
-        : 'Casi la mitad del gasto eléctrico se va en el aire acondicionado y un tercio en la iluminación de los cuatro pisos.'
+    const body = bill == null
+      ? 'Pide a mantenimiento que revise cuánto gasta el aire acondicionado.'
+      : `La tienda paga **${fmtPEN(bill)} al mes** por la luz. Pide a mantenimiento que revise los horarios del aire acondicionado.`
 
     yield* streamWords(body, signal)
     yield {
       type: 'suggestions',
       items: [
-        '¿Y si prendo el aire 1 hora más tarde?',
-        '¿Qué debería hacer primero?',
+        '¿Y si enciendo el aire más tarde?',
+        '¿Qué hago primero?',
         '¿Qué pasa de noche?',
       ],
     }
@@ -125,7 +121,7 @@ export async function* mockChat(
     return
   }
 
-  // Caso 3: ¿Qué debería hacer primero? / ahorro más fácil
+  // Caso 3: ¿Qué hago primero? / ahorro más fácil
   if (q.includes('primero') || q.includes('fácil') || q.includes('facil') || q.includes('ahorro') || q.includes('rápido') || q.includes('hacer')) {
     const t1 = 'mock-tool-find-1'
     yield { type: 'tool_start', id: t1, name: 'list_findings', label: 'Ordenando las recomendaciones' }
@@ -133,27 +129,33 @@ export async function* mockChat(
     yield { type: 'tool_end', id: t1, ok: true }
 
     const top = findings[0]
+    const recommendation = top && findingCopy(top)
     if (top) {
       yield { type: 'ui', action: { type: 'open_finding', findingId: top.id } }
       if (top.equipmentIds.length > 0) {
         yield {
           type: 'ui',
-          action: { type: 'highlight', equipmentIds: top.equipmentIds, label: top.title },
+          action: { type: 'highlight', equipmentIds: top.equipmentIds, label: recommendation?.title ?? top.title },
         }
         yield { type: 'ui', action: { type: 'focus', equipmentId: top.equipmentIds[0] } }
       }
     }
 
-    const body = top
-      ? `Empieza por **${top.title}**: puede ahorrar **${fmtPEN(top.savings.annualPEN.base)} al año**.\n\n**Qué hacer:** ${top.actions[0] ?? 'Ajustar la programación con mantenimiento.'}`
-      : 'Aún están cargando las recomendaciones de tu tienda. Intenta de nuevo en unos segundos.'
+    const firstAction = recommendation?.actions[0]
+    const action = firstAction && firstAction.split(/\s+/).length <= 23
+      ? firstAction
+      : 'Pide a mantenimiento que revise la primera recomendación.'
+    const savings = top?.savings.annualPEN.base
+    const body = savings && savings > 0
+      ? `Puedes ahorrar **${fmtPEN(savings)} al año**. ${action}`
+      : top ? action : 'Las recomendaciones aún se están cargando. Intenta de nuevo en unos segundos.'
 
     yield* streamWords(body, signal)
     yield {
       type: 'suggestions',
       items: [
-        '¿Y si prendo el aire 1 hora más tarde?',
-        '¿Dónde se va la plata?',
+        '¿Y si enciendo el aire más tarde?',
+        '¿Dónde gastamos más?',
         '¿Qué pasa de noche?',
       ],
     }
@@ -176,23 +178,18 @@ export async function* mockChat(
       action: { type: 'highlight', equipmentIds: ['light-2'], label: 'Luces nocturnas · Piso 2' },
     }
 
-    const p2Night = profiles?.['light-2']?.weekday?.[2]
-    const body = [
-      p2Night !== undefined
-        ? `De madrugada las luces del **Piso 2** marcan **${fmtKw(p2Night)}**, muy por encima de los otros pisos.`
-        : 'De madrugada las luces del **Piso 2** quedan encendidas con mucha más carga que el resto.',
-      nightFinding
-        ? `Apagarlas ahorraría unos **${fmtPEN(nightFinding.savings.annualPEN.base)} al año**. Haz una ronda a las 23:00 y pon un temporizador en el tablero.`
-        : 'Haz una ronda a las 23:00 y programa un temporizador para apagar la sala de ventas al cerrar.',
-    ].join('\n\n')
+    const savings = nightFinding?.savings.annualPEN.base
+    const body = savings && savings > 0
+      ? `Apagar las luces del piso 2 al cerrar podría ahorrar **${fmtPEN(savings)} al año**. Pide a seguridad una ronda de apagado.`
+      : 'Pide a seguridad que revise las luces del piso 2 al cierre.'
 
     yield* streamWords(body, signal)
     yield {
       type: 'suggestions',
       items: [
-        '¿Dónde se va la plata?',
-        '¿Y si prendo el aire 1 hora más tarde?',
-        '¿Qué debería hacer primero?',
+        '¿Dónde gastamos más?',
+        '¿Y si enciendo el aire más tarde?',
+        '¿Qué hago primero?',
       ],
     }
     yield { type: 'done' }
@@ -211,21 +208,18 @@ export async function* mockChat(
     action: { type: 'highlight', equipmentIds: ['chiller-1', 'chiller-2'], label: 'Aire acondicionado' },
   }
 
-  const chillerTop = summary?.topEquipment.find((e) => e.id === 'chiller-1')
-  const startFinding = findings.find((f) => f.id === 'hvac-early-start') ?? findings[0]
-
-  const body =
-    chillerTop
-      ? `El **aire acondicionado** es lo que más luz gasta: cerca de **${fmtNum(Math.round(chillerTop.pct))} %** de lo medido.\n\n${startFinding ? `Prenderlo más tarde puede ahorrar **${fmtPEN(startFinding.savings.annualPEN.base)} al año**. Pídeselo a mantenimiento.` : 'Revisar a qué hora se prende es la mejora más directa.'}`
-      : 'El **aire acondicionado** es lo que más luz gasta en la tienda. Cambiar a qué hora se prende es la mejora más directa: pídeselo a mantenimiento.'
+  const savings = findings.find((f) => f.id === 'hvac-early-start')?.savings.annualPEN.base
+  const body = savings && savings > 0
+    ? `Encender el aire más tarde podría ahorrar **${fmtPEN(savings)} al año**. Pide a mantenimiento que ajuste el horario.`
+    : 'Pide a mantenimiento que revise a qué hora se enciende el aire acondicionado.'
 
   yield* streamWords(body, signal)
   yield {
     type: 'suggestions',
     items: [
-      '¿Y si prendo el aire 1 hora más tarde?',
-      '¿Dónde se va la plata?',
-      '¿Qué debería hacer primero?',
+      '¿Y si enciendo el aire más tarde?',
+      '¿Dónde gastamos más?',
+      '¿Qué hago primero?',
     ],
   }
   yield { type: 'done' }

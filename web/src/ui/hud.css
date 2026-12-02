@@ -4,58 +4,50 @@
 /* ───────── Superficies ───────── */
 .hud-panel {
   position: relative;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.04) 0, rgb(255 255 255 / 0) 140px),
-    rgb(9 13 20 / 0.78);
-  backdrop-filter: blur(28px) saturate(150%);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
-  border-radius: 20px;
+  background: var(--color-panel);
+  backdrop-filter: blur(22px) saturate(125%);
+  -webkit-backdrop-filter: blur(22px) saturate(125%);
+  border-radius: 18px;
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.075) inset,
-    0 1px 0 0 rgb(255 255 255 / 0.1) inset,
-    0 40px 80px -30px rgb(0 0 0 / 0.85),
-    0 4px 14px -4px rgb(0 0 0 / 0.5);
+    0 0 0 1px var(--color-line) inset,
+    0 16px 42px -14px rgb(31 41 46 / 0.18);
 }
 .hud-pill {
   position: relative;
-  background: rgb(9 13 20 / 0.72);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  background: var(--color-panel);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
   border-radius: 14px;
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.075) inset,
-    0 1px 0 0 rgb(255 255 255 / 0.09) inset,
-    0 14px 34px -14px rgb(0 0 0 / 0.8);
+    0 0 0 1px var(--color-line) inset,
+    0 10px 24px -8px rgb(31 41 46 / 0.18);
 }
 .hud-card {
-  background: rgb(255 255 255 / 0.032);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06) inset;
+  background: var(--color-panel-solid);
+  box-shadow: 0 0 0 1px var(--color-line) inset;
   border-radius: 14px;
 }
 .hud-card-hover {
   transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 .hud-card-hover:hover {
-  background: rgb(255 255 255 / 0.058);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) inset;
+  background: var(--color-bg);
+  box-shadow: 0 0 0 1px var(--color-line-strong) inset;
 }
 .hud-card-hover:active { transform: scale(0.992); }
 .hud-volt-card {
-  background:
-    radial-gradient(120% 90% at 0% 0%, rgb(200 243 60 / 0.13), rgb(200 243 60 / 0) 60%),
-    rgb(255 255 255 / 0.03);
-  box-shadow: 0 0 0 1px rgb(200 243 60 / 0.22) inset;
+  background: color-mix(in srgb, var(--color-volt-fill) 12%, var(--color-panel-solid));
+  box-shadow: 0 0 0 1px rgb(11 143 124 / 0.22) inset;
   border-radius: 14px;
 }
 
 /* ───────── Tipografía ───────── */
 .hud-root {
-  --color-ink-3: #8393a7;   /* un punto más claro que el token base: contraste AA en texto pequeño */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 .tn { font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
 .eyebrow {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 550;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -68,12 +60,12 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 5px;
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   line-height: 1;
-  color: var(--color-ink-3);
-  background: rgb(255 255 255 / 0.05);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09) inset, 0 1px 0 0 rgb(255 255 255 / 0.04);
+  color: var(--color-ink-2);
+  background: rgb(31 41 46 / 0.05);
+  box-shadow: 0 0 0 1px var(--color-line) inset;
 }
 
 /* ───────── Foco accesible ───────── */
@@ -99,7 +91,7 @@
 @media (hover: hover) and (pointer: fine) {
   .hud-month-chip:not(:disabled):not([aria-checked='true']):hover {
     color: var(--color-ink-2);
-    background-color: rgb(255 255 255 / 0.045);
+    background-color: rgb(31 41 46 / 0.05);
   }
 }
 
@@ -116,7 +108,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
 /* Desvanecido sobre el pie fijo de un panel con scroll */
@@ -126,7 +118,7 @@
   left: 0; right: 0; bottom: 100%;
   height: 22px;
   pointer-events: none;
-  background: linear-gradient(0deg, rgb(9 13 20 / 0.7), rgb(9 13 20 / 0));
+  background: linear-gradient(0deg, var(--color-panel), transparent);
 }
 
 /* ───────── Slider ───────── */
@@ -134,7 +126,7 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 22px;
+  height: 40px;
   background: transparent;
   cursor: pointer;
   --p: 50%;
@@ -142,12 +134,12 @@
 .hud-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--color-volt) 0 var(--p), rgb(255 255 255 / 0.12) var(--p) 100%);
+  background: linear-gradient(90deg, var(--color-volt) 0 var(--p), var(--color-line-strong) var(--p) 100%);
 }
 .hud-range::-moz-range-track {
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--color-volt) 0 var(--p), rgb(255 255 255 / 0.12) var(--p) 100%);
+  background: linear-gradient(90deg, var(--color-volt) 0 var(--p), var(--color-line-strong) var(--p) 100%);
 }
 .hud-range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -156,30 +148,30 @@
   height: 16px;
   margin-top: -6px;
   border-radius: 50%;
-  background: #fff;
-  border: 0;
-  box-shadow: 0 0 0 4px rgb(200 243 60 / 0.28), 0 2px 8px rgb(0 0 0 / 0.5);
+  background: var(--color-panel-solid);
+  border: 1px solid var(--color-volt);
+  box-shadow: 0 2px 8px rgb(31 41 46 / 0.18);
   transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
 .hud-range::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  border: 0;
-  box-shadow: 0 0 0 4px rgb(200 243 60 / 0.28), 0 2px 8px rgb(0 0 0 / 0.5);
+  background: var(--color-panel-solid);
+  border: 1px solid var(--color-volt);
+  box-shadow: 0 2px 8px rgb(31 41 46 / 0.18);
 }
 .hud-range:hover::-webkit-slider-thumb,
 .hud-range:active::-webkit-slider-thumb {
-  box-shadow: 0 0 0 7px rgb(200 243 60 / 0.22), 0 2px 8px rgb(0 0 0 / 0.5);
+  box-shadow: 0 0 0 4px rgb(11 143 124 / 0.12), 0 2px 8px rgb(31 41 46 / 0.18);
 }
 .hud-range:focus-visible { outline: none; }
 .hud-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-volt); }
 
 /* ───────── Animaciones ───────── */
 @keyframes hud-pulse {
-  0% { box-shadow: 0 0 0 0 var(--pulse, rgb(62 224 143 / 0.55)); }
-  70%, 100% { box-shadow: 0 0 0 7px rgb(0 0 0 / 0); }
+  0% { box-shadow: 0 0 0 0 var(--pulse, rgb(11 143 124 / 0.30)); }
+  70%, 100% { box-shadow: 0 0 0 7px transparent; }
 }
 .hud-dot-live { animation: hud-pulse 2s ease-out infinite; }
 
@@ -188,8 +180,8 @@
   100% { background-position: 240px 0; }
 }
 .hud-skeleton {
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 0, rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.04) 100%) 0 0 / 480px 100%;
-  background-color: rgb(255 255 255 / 0.04);
+  background: linear-gradient(90deg, rgb(31 41 46 / 0.04) 0, var(--color-line) 50%, rgb(31 41 46 / 0.04) 100%) 0 0 / 480px 100%;
+  background-color: var(--color-bg);
   animation: hud-shimmer 1.4s linear infinite;
   border-radius: 10px;
 }

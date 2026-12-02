@@ -121,3 +121,17 @@ Si un dueño necesita un cambio en un archivo ajeno, lo **pide en su reporte** (
 **Principios de IHM.** La jerarquía visual usa el rojo como señal preatentiva, acompañado de número y texto. La divulgación progresiva va de mapa a tienda, problema y detalle. La ley de Hick limita a tres los focos iniciales y la de Fitts amplía el área del botón principal. Las etiquetas junto a los equipos favorecen el reconocimiento. El indicador «Abriendo…» y el aviso de demostración hacen visible el estado. Esc cierra el detalle y «← Todas mis tiendas» vuelve al mapa. Los controles tienen foco de teclado y respetan `prefers-reduced-motion`. El contraste AA es un criterio de diseño pendiente de auditoría integral.
 
 **Verificación de la ronda (reportada por el coordinador).** Chrome de escritorio y a 390 px cubrió mapa → tienda → atención → detalle → Esc. Claude en vivo abrió una tienda y volvió al mapa. El servidor pasó 140 pruebas, incluidas las de navegación sin modelo. También pasaron typecheck y build. El lint solo mostró avisos previos. Quedan por verificar la voz con micrófono real, Vercel de punta a punta y el mapa sin mosaicos en una sesión sin internet.
+
+## 9. Identidad de Zeia y texto legible (2026-12-02, tarde)
+
+Pedido: que Vatio se vea como un producto terminado que Zeia pueda usar, y que nadie tenga que acercarse a la pantalla para leer.
+
+| Regla | Detalle |
+|---|---|
+| Tipografía | **Poppins** (la de zeia.com.pe) en toda la interfaz y en las láminas. No hay fuente monoespaciada: las cifras usan `tabular-nums`. |
+| Tema | **Claro**, como zeia.com.pe: fondo `#F5F6F9`, tarjetas blancas, texto `#1F292E`. Marca: degradado cian → teal (`#00B7D7` → `#38E5C4`, `--gradient-zeia`) en botones principales con texto oscuro; azul `#046BD2`. El teal brillante no se lee como texto sobre blanco: el texto, las líneas y los iconos usan el teal profundo `#0B8F7C` (`--color-volt`) y los rellenos usan `--color-volt-fill`. Tokens en `web/src/index.css`. |
+| Rojo | Solo para «aquí hay que actuar»: puntos del modo atención y problemas. Nunca decorativo. |
+| Tamaño mínimo | Nada visible por debajo de **13 px** (cuerpo 14–15, títulos 16–20, cifras clave desde 24). Marcas de ejes de gráficos: 12 px y pocas. |
+| Si no cabe, se borra | Un texto que obliga a acercarse no es relevante: se elimina en lugar de achicarlo (subtítulos, etiquetas secundarias, leyendas, números pequeños). |
+| Recomendaciones | Lista: título corto + «Ahorra S/ X al año». Detalle: cifra grande, «Qué pasa» (1 frase), «Qué hacer» (1 frase con responsable) y un gráfico; supuestos y detalle técnico plegados en «Ver más detalle». |
+| Agente | Respuestas de hasta 40 palabras (25 en voz), una cifra en soles y una acción con responsable. |

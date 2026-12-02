@@ -42,12 +42,12 @@ export function Simulator({ spec }: { spec: SimSpec }) {
 
   const progress = spec.max > spec.min ? ((value - spec.min) / (spec.max - spec.min)) * 100 : 0
   return (
-    <section className="hud-card p-3" aria-label="Simulador de ahorro">
-      <h3 className="text-[13px] font-semibold text-ink">{spec.title}</h3>
+    <section className="hud-card rounded-[14px] border border-line bg-panel-solid p-3.5 shadow-[0_2px_10px_-4px_rgb(31_41_46/0.08)]" aria-label="Simulador de ahorro">
+      <h3 className="text-[14px] font-semibold text-ink">{spec.title}</h3>
       {spec.param && (
         <div className="mt-2.5">
-          <label htmlFor={`sim-${spec.action}`} className="block text-[12px] text-ink-2">{spec.prompt}</label>
-          <output htmlFor={`sim-${spec.action}`} className="num text-[13px] font-medium text-ink">{spec.valueLabel(value)}</output>
+          <label htmlFor={`sim-${spec.action}`} className="block text-[13px] text-ink-2">{spec.prompt}</label>
+          <output htmlFor={`sim-${spec.action}`} className="num mt-0.5 block text-[14px] font-semibold text-ink">{spec.valueLabel(value)}</output>
           <input
             id={`sim-${spec.action}`}
             type="range" min={spec.min} max={spec.max} step={spec.step} value={value}
@@ -59,24 +59,24 @@ export function Simulator({ spec }: { spec: SimSpec }) {
         </div>
       )}
 
-      <div className="mt-2.5 border-t border-line pt-2.5">
+      <div className="mt-3 border-t border-line pt-3">
         {state === 'error' ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p role="status">El cálculo falló. Puedes intentarlo otra vez.</p>
-            <button type="button" onClick={() => setRetry((n) => n + 1)} className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.07] px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-white/[0.12]">
-              <RotateCcw size={12} aria-hidden="true" /> Reintentar
+          <div className="flex flex-wrap items-center gap-2.5">
+            <p role="status" className="text-[13.5px] text-ink-2">El cálculo falló. Vuelve a intentarlo.</p>
+            <button type="button" onClick={() => setRetry((n) => n + 1)} className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-ink/[0.06] px-3.5 text-[13.5px] font-medium text-ink hover:bg-ink/[0.11]">
+              <RotateCcw size={14} aria-hidden="true" /> Reintentar
             </button>
           </div>
         ) : state === 'loading' ? (
-          <p role="status">Calculando el ahorro…</p>
+          <p role="status" className="text-[13.5px] text-ink-2">Calculando el ahorro…</p>
         ) : result && (
           <>
-            <p className="text-[12px] text-ink-2">Ahorro estimado al año</p>
-            <AnimatedNumber value={result.annualPEN} duration={0.5} from={result.annualPEN} format={fmtPEN} className="num block text-[23px] font-medium leading-tight text-save" />
-            {result.annualKwh > 0 && <p className="mt-1">Usarías {energyInWords(fmtKwh(result.annualKwh))} menos al año.</p>}
-            {result.peakKwReduction > 0 && <p className="mt-1">El pico bajaría {fmtNum(result.peakKwReduction, result.peakKwReduction < 10 ? 1 : 0)} kilovatios.</p>}
+            <p className="text-[13px] text-ink-2">Ahorro estimado al año</p>
+            <AnimatedNumber value={result.annualPEN} duration={0.5} from={result.annualPEN} format={fmtPEN} className="num mt-0.5 block text-[26px] font-semibold leading-tight text-volt" />
+            {result.annualKwh > 0 && <p className="mt-1.5 text-[13px] text-ink-2">Usarías {energyInWords(fmtKwh(result.annualKwh))} menos al año.</p>}
+            {result.peakKwReduction > 0 && <p className="mt-1 text-[13px] text-ink-2">El pico bajaría {fmtNum(result.peakKwReduction, result.peakKwReduction < 10 ? 1 : 0)} kilovatios.</p>}
             {result.assumptions.length > 0 && (
-              <ul className="mt-2 list-disc space-y-1 pl-4 text-[12px] text-ink-3">
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-[13px] text-ink-3">
                 {result.assumptions.map((assumption) => <li key={assumption}>{energyInWords(assumption)}</li>)}
               </ul>
             )}

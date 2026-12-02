@@ -2,7 +2,7 @@ import type { JSX, ReactNode } from 'react'
 
 /**
  * Resalta cifras de moneda (S/, US$) y energía/potencia (kW, kWh, MWh, kVArh, kVA)
- * en fuente monoespaciada dentro de texto plano.
+ * usando cifras tabulares en el texto.
  */
 const METRIC_RE =
   /((?:S\/\s?|US\$\s?)\d[\d\s.,]*(?:\s?[–-]\s?(?:S\/\s?|US\$\s?)?\d[\d\s.,]*)?(?:\s?(?:mil|M))?|\b\d[\d\s.,]*(?:\s?[–-]\s?\d[\d\s.,]*)?\s?(?:kVArh|MWh|kWh|kVA|kV|kW)(?:\/(?:año|mes|día|h))?\b)/g
@@ -27,8 +27,8 @@ function highlightMetrics(text: string, keyPrefix: string): ReactNode[] {
         key={`${keyPrefix}-m-${idx}`}
         className={
           isMoney
-            ? 'num font-mono font-medium text-volt'
-            : 'num rounded-[5px] bg-white/[0.06] px-1 py-[0.5px] font-mono text-[0.94em] text-ink'
+            ? 'num font-medium text-save'
+            : 'num rounded-[5px] bg-ink/5 px-1 py-[0.5px] text-ink'
         }
       >
         {token}
@@ -67,7 +67,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(
         <code
           key={`${keyPrefix}-c-${idx}`}
-          className="num rounded-[6px] border border-line bg-white/[0.06] px-1.5 py-[1px] font-mono text-[0.88em] text-ink"
+          className="num rounded-[6px] border border-line bg-ink/5 px-1.5 py-[1px] text-ink"
         >
           {token.slice(1, -1)}
         </code>,
@@ -176,11 +176,11 @@ export function ChatMarkdown({ content, streaming = false }: ChatMarkdownProps):
 
   if (blocks.length === 0) {
     return (
-      <div className="text-[13.5px] leading-[1.6] text-ink/90">
+      <div className="text-[15px] leading-[1.6] text-ink/90">
         {streaming && (
           <span
             aria-hidden="true"
-            className="ml-0.5 inline-block h-[14px] w-[2px] animate-pulse rounded-full bg-volt align-middle"
+            className="ml-0.5 inline-block h-[14px] animate-pulse border-l-2 border-volt align-middle"
           />
         )}
       </div>
@@ -188,20 +188,20 @@ export function ChatMarkdown({ content, streaming = false }: ChatMarkdownProps):
   }
 
   return (
-    <div className="space-y-2.5 text-[13.5px] leading-[1.62] text-ink/92">
+    <div className="space-y-2.5 text-[15px] leading-[1.62] text-ink/92">
       {blocks.map((block, bIdx) => {
         const isLast = bIdx === blocks.length - 1
         const cursor =
           streaming && isLast ? (
             <span
               aria-hidden="true"
-              className="ml-1 inline-block h-[14px] w-[2px] animate-pulse rounded-full bg-volt align-middle"
+              className="ml-1 inline-block h-[14px] animate-pulse border-l-2 border-volt align-middle"
             />
           ) : null
 
         if (block.kind === 'heading') {
           return (
-            <p key={`b-${bIdx}`} className="text-[13.5px] font-semibold tracking-[-0.01em] text-ink">
+            <p key={`b-${bIdx}`} className="text-[16px] font-semibold tracking-[-0.01em] text-ink">
               {renderInline(block.text, `h-${bIdx}`)}
               {cursor}
             </p>
@@ -217,7 +217,7 @@ export function ChatMarkdown({ content, streaming = false }: ChatMarkdownProps):
                   <li key={`ul-${bIdx}-${itemIdx}`} className="flex items-start gap-2">
                     <span
                       aria-hidden="true"
-                      className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-volt/80"
+                      className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full border border-volt bg-volt-fill/30"
                     />
                     <span className="min-w-0 flex-1">
                       {renderInline(item, `uli-${bIdx}-${itemIdx}`)}
@@ -237,7 +237,7 @@ export function ChatMarkdown({ content, streaming = false }: ChatMarkdownProps):
                 const isLastItem = itemIdx === block.items.length - 1
                 return (
                   <li key={`ol-${bIdx}-${itemIdx}`} className="flex items-start gap-2">
-                    <span className="num mt-[1px] min-w-[18px] shrink-0 font-mono text-[12px] text-ink-3">
+                    <span className="num mt-[1px] min-w-[18px] shrink-0 text-[14px] text-ink-3">
                       {itemIdx + 1}.
                     </span>
                     <span className="min-w-0 flex-1">

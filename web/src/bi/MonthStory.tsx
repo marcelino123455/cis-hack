@@ -5,7 +5,7 @@ import type { OnMonthChange } from './MonthStrip'
 
 const monthName = (month: string) => monthLongLabel(month).toLowerCase()
 const billInk = 'var(--color-cool)'
-const energyInk = '#e6b775'
+const energyInk = 'var(--color-volt)'
 
 function comparison(facts: MonthFacts[], selected?: MonthFacts) {
   const first = facts[0]
@@ -19,9 +19,9 @@ function comparison(facts: MonthFacts[], selected?: MonthFacts) {
   const priceExplains = stableEnergy && ratio >= 1.25 && priceUp
   const months = `En ${monthName(target.month)}, frente a ${monthName(first.month)}`
   return {
-    title: priceExplains ? 'El consumo casi no cambió y el recibo sí' : 'Recibo y consumo por mes',
+    title: priceExplains ? 'Subió el precio de la luz' : 'Recibo y consumo por mes',
     text: priceExplains
-      ? `${months}, el recibo se multiplicó por ${fmtNum(ratio, 1)}. Lo que cambió fue el precio de la energía.`
+      ? `${months}, el recibo se multiplicó por ${fmtNum(ratio, 1)} y el consumo casi no cambió.`
       : `${months}, el consumo ${stableEnergy ? 'casi no cambió' : target.energyMWh > first.energyMWh ? 'subió' : 'bajó'} y el recibo ${ratio === 1 ? 'se mantuvo' : ratio > 1 ? 'subió' : 'bajó'}.`,
   }
 }
@@ -62,16 +62,16 @@ export function MonthStory({ facts, month, ready, onChange }: {
         <div ref={ref} className="bi-story-plot">
           {width > 0 && <svg width="100%" height={baseline} aria-hidden="true">
             {[0, 1, 2, 3].map((step) => (
-              <line key={step} x1={0} x2={width} y1={baseline - step * 38 - 0.5} y2={baseline - step * 38 - 0.5} stroke="var(--color-line)" />
+              <line key={step} x1={0} x2={width} y1={baseline - step * 38 - 0.5} y2={baseline - step * 38 - 0.5} stroke="rgb(31 41 46 / 0.12)" />
             ))}
             {facts.map((fact, index) => {
               const active = fact.month === month
               const top = y(fact.billPEN, billMax)
               return (
                 <g key={fact.month}>
-                  {active && <rect x={x(index) - band / 2 + 2} y={0} width={Math.max(0, band - 4)} height={baseline} rx={8} fill="rgba(94,182,255,0.09)" />}
+                  {active && <rect x={x(index) - band / 2 + 2} y={0} width={Math.max(0, band - 4)} height={baseline} rx={8} fill="rgb(8 145 178 / 0.08)" />}
                   <rect x={x(index) - barWidth / 2} y={top} width={barWidth} height={baseline - top}
-                    rx={Math.min(4, barWidth / 2)} fill={billInk} opacity={active ? 1 : 0.5} />
+                    rx={Math.min(4, barWidth / 2)} fill={billInk} opacity={active ? 1 : 0.78} />
                 </g>
               )
             })}

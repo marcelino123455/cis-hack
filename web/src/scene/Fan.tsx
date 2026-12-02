@@ -46,7 +46,7 @@ export function Fan({ id, r = 0.9, speed = 18, housing = true }: { id: string; r
         <>
           <mesh position={[0, 0.1, 0]} castShadow>
             <cylinderGeometry args={[r + 0.06, r + 0.06, 0.34, 40, 1, true]} />
-            <meshStandardMaterial color="#3d4857" roughness={0.45} metalness={0.8} side={DoubleSide} />
+            <meshStandardMaterial color="#8ea0b0" roughness={0.45} metalness={0.8} side={DoubleSide} />
           </mesh>
           <mesh position={[0, 0.27, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[r + 0.06, 0.035, 8, 40]} />
@@ -57,11 +57,11 @@ export function Fan({ id, r = 0.9, speed = 18, housing = true }: { id: string; r
       {/* pozo luminoso */}
       <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[r, 40]} />
-        <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.5)} toneMapped={false} />
+        <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.5)} toneMapped={false} />
       </mesh>
       <group ref={rot} position={[0, 0.08, 0]} scale={r / 0.8}>
         <mesh geometry={rotor}>
-          <meshStandardMaterial color="#10151c" roughness={0.5} metalness={0.7} />
+          <meshStandardMaterial color="#aebdcb" roughness={0.5} metalness={0.7} />
         </mesh>
       </group>
       <mesh position={[0, 0.24, 0]} rotation={[-Math.PI / 2, 0, 0]}>

@@ -2,25 +2,23 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent, MouseEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
-import type { Equipment, EquipmentGroup, Profiles, Topology } from '@shared/types'
+import type { Equipment, Profiles, Topology } from '@shared/types'
 import { useUI } from '../../store'
 import type { DayType } from '../../store'
 import { useDataset, useMonthFacts } from '../../data/useDataset'
-import { GROUP_COLOR, HEAT_STOPS, fmtKw, fmtNum, heat } from '../../theme'
+import { GROUP_COLOR, HEAT_STOPS, fmtKw, fmtPEN, heat } from '../../theme'
 import { EquipmentIcon } from './icons'
 import { useHud } from '../hud/layout'
 import { CHAT_W, EDGE, LEFT_W } from '../hud/model'
 import { EQUIP_PANEL_W } from '../hud/EquipmentPanel'
-import { plainDescription, plainName, plainShort, technicalTag } from '../plainNames'
+import { plainDescription, plainName, plainShort } from '../plainNames'
 import { COL_STEP, NODE_W, computeUnifilarLayout } from './layout'
 import './unifilar.css'
 
-const GROUP_LABEL: Record<EquipmentGroup, string> = {
-  supply: 'Suministro',
-  hvac: 'Aire acondicionado',
-  lighting: 'Iluminación',
-  emergency: 'Servicios esenciales',
-}
+// Las etiquetas de 15 unidades SVG se mantienen por encima de 13 px al reducir el diagrama.
+const MIN_DIAGRAM_SCALE = 0.87
+const ACCENT = 'var(--color-volt)'
+const GRID_LINE = 'rgb(31 41 46 / 0.12)'
 
 const HEAT_GRADIENT_CSS = `linear-gradient(90deg, ${HEAT_STOPS.map(
   ([stop, color]) => `${color} ${Math.round(stop * 100)}%`,
@@ -133,7 +131,7 @@ function UnifilarSkeleton(): JSX.Element {
         className="max-h-[340px] w-full max-w-[720px]"
         aria-hidden="true"
       >
-        <g stroke="rgba(255,255,255,0.1)" strokeWidth="2" fill="none" strokeDasharray="6 6">
+        <g stroke={GRID_LINE} strokeWidth="2" fill="none" strokeDasharray="6 6">
           <path d="M 140 170 L 210 170" />
           <path d="M 330 170 L 365 170 L 365 95 L 400 95" />
           <path d="M 330 170 L 365 170 L 365 245 L 400 245" />
@@ -159,13 +157,13 @@ function UnifilarSkeleton(): JSX.Element {
             width={120}
             height={48}
             rx={11}
-            fill="rgba(255,255,255,0.05)"
-            stroke="rgba(255,255,255,0.1)"
+            fill="rgb(31 41 46 / 0.05)"
+            stroke={GRID_LINE}
             className="unifilar-skeleton-pulse"
           />
         ))}
       </svg>
-      <p className="text-[12.5px] text-ink-3">Cargando el diagrama eléctrico…</p>
+      <p className="text-[14px] text-ink-3">Cargando el diagrama…</p>
     </div>
   )
 }
@@ -275,12 +273,6 @@ export function UnifilarView(): JSX.Element {
   )
 
   const hoveredEquipment: Equipment | undefined = tooltip ? byId[tooltip.id] : undefined
-  const hoveredKw =
-    tooltip && hoveredEquipment?.measured
-      ? sampleProfileKw(profiles, tooltip.id, dayType, hour)
-      : null
-  const hoveredTech = technicalTag(hoveredEquipment)
-
   const tooltipLeft = tooltip
     ? tooltip.viaKeyboard
       ? 16
@@ -299,7 +291,7 @@ export function UnifilarView(): JSX.Element {
       {view === 'unifilar' && (
         <motion.section
           key="vatio-unifilar-view"
-          aria-label="Diagrama unifilar de la instalación eléctrica"
+          aria-label="Diagrama eléctrico"
           initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
           animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
@@ -318,24 +310,15 @@ export function UnifilarView(): JSX.Element {
           />
 
           {/* Cabecera y leyenda mínima */}
-          <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-volt shadow-[0_0_8px_rgba(200,243,60,0.7)]"
-              />
-              <h2 className="truncate text-[13px] font-medium tracking-[-0.01em] text-ink">
-                Diagrama unifilar
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-3">
+          <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
+            <h2 className="text-[16px] font-semibold text-ink">Diagrama eléctrico</h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               {highlightLabel && hasHighlight && (
                 <button
                   type="button"
                   onClick={clearHighlight}
                   title="Quitar resaltado"
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-volt/40 bg-volt/12 px-2.5 py-0.5 text-[11px] font-medium text-volt transition-colors hover:bg-volt/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                  className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-volt/40 bg-volt-fill/20 px-2.5 py-0.5 text-[13px] font-medium text-[#0f171b] transition-colors hover:bg-volt-fill/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
                 >
                   <span className="max-w-[180px] truncate">{highlightLabel}</span>
                   <X className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -343,15 +326,15 @@ export function UnifilarView(): JSX.Element {
               )}
 
               <div
-                className="flex items-center gap-2 text-[10.5px] text-ink-3"
+                className="flex items-center gap-2 text-[13px] text-ink-3"
                 aria-label="Escala de consumo: bajo a alto"
               >
-                <span>bajo</span>
+                <span>Bajo</span>
                 <div
-                  className="h-[5px] w-16 rounded-full border border-white/10"
+                  className="h-[5px] w-16 rounded-full border border-line"
                   style={{ background: HEAT_GRADIENT_CSS }}
                 />
-                <span>alto</span>
+                <span>Alto</span>
               </div>
             </div>
           </header>
@@ -361,288 +344,240 @@ export function UnifilarView(): JSX.Element {
             {!layout || !profiles ? (
               <UnifilarSkeleton />
             ) : (
-              <svg
-                viewBox={`0 0 ${layout.width} ${layout.height}`}
-                preserveAspectRatio="xMidYMid meet"
-                className="h-full w-full select-none p-2 sm:p-2.5"
-                role="img"
-                aria-label="Esquema eléctrico interactivo con consumo por equipo"
-              >
-                <defs>
-                  <filter id="vatio-volt-glow" x="-30%" y="-30%" width="160%" height="160%">
-                    <feGaussianBlur stdDeviation="4" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                  <linearGradient id="vatio-node-bg" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#121927" stopOpacity="0.92" />
-                    <stop offset="100%" stopColor="#0a0f18" stopOpacity="0.95" />
-                  </linearGradient>
-                </defs>
+              <div className="min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt" tabIndex={0} aria-label="Desplazar el diagrama">
+                <svg
+                  viewBox={`0 0 ${layout.width} ${layout.height}`}
+                  preserveAspectRatio="xMidYMid meet"
+                  className="block h-full w-full select-none"
+                  style={{ minWidth: layout.width * MIN_DIAGRAM_SCALE, minHeight: layout.height * MIN_DIAGRAM_SCALE }}
+                  role="group"
+                  aria-label="Instalación eléctrica de la tienda"
+                >
+                  {/* Columnas por nivel */}
+                  <g aria-hidden="true">
+                    {layout.columns.map((col, idx) => (
+                      <g key={col.level}>
+                        {idx % 2 === 1 && (
+                          <rect
+                            x={col.x - 12}
+                            y={12}
+                            width={NODE_W + 24 + (col.span - 1) * COL_STEP}
+                            height={layout.height - 20}
+                            rx={14}
+                            fill="rgb(31 41 46 / 0.035)"
+                          />
+                        )}
+                        <text
+                          x={col.cx}
+                          y={28}
+                          textAnchor="middle"
+                          fill="var(--color-ink-2)"
+                          fontSize={15}
+                          fontWeight={500}
+                        >
+                          {col.label}
+                        </text>
+                      </g>
+                    ))}
+                  </g>
 
-                {/* Columnas por nivel */}
-                <g aria-hidden="true">
-                  {layout.columns.map((col, idx) => (
-                    <g key={col.level}>
-                      {idx % 2 === 1 && (
-                        <rect
-                          x={col.x - 12}
-                          y={12}
-                          width={NODE_W + 24 + (col.span - 1) * COL_STEP}
-                          height={layout.height - 20}
-                          rx={14}
-                          fill="rgba(255,255,255,0.015)"
-                        />
-                      )}
-                      <text
-                        x={col.cx}
-                        y={28}
-                        textAnchor="middle"
-                        fill="#7a889b"
-                        fontSize={10.5}
-                        fontWeight={500}
-                        letterSpacing="0.07em"
-                        style={{ textTransform: 'uppercase' }}
-                      >
-                        {col.label}
-                      </text>
-                    </g>
-                  ))}
-                </g>
+                  {/* Conexiones ortogonales con flujo animado proporcional al kW */}
+                  <g>
+                    {layout.edges.map((edge) => {
+                      const childFlowKw = effectiveFlowByNode[edge.to] ?? 0
+                      const isActive = childFlowKw > 0.05
+                      const ratio = Math.min(1, childFlowKw / kwMax)
+                      const strokeColor = heat(ratio)
+                      const strokeWidth = isActive ? 1.5 + Math.pow(ratio, 0.7) * 2.5 : 1.3
+                      const durationSec = Math.max(0.65, 3.4 - Math.pow(ratio, 0.65) * 2.75)
 
-                {/* Conexiones ortogonales con flujo animado proporcional al kW */}
-                <g>
-                  {layout.edges.map((edge) => {
-                    const childFlowKw = effectiveFlowByNode[edge.to] ?? 0
-                    const isActive = childFlowKw > 0.05
-                    const ratio = Math.min(1, childFlowKw / kwMax)
-                    const strokeColor = isActive ? heat(ratio) : 'rgba(154,166,184,0.24)'
-                    const strokeWidth = isActive ? 1.5 + Math.pow(ratio, 0.7) * 2.5 : 1.3
-                    const durationSec = Math.max(0.65, 3.4 - Math.pow(ratio, 0.65) * 2.75)
+                      const edgeHighlighted =
+                        hasHighlight &&
+                        (highlightSet.has(edge.toNode.node.equipmentId) ||
+                          highlightSet.has(edge.fromNode.node.equipmentId))
+                      const edgeSelected =
+                        selectedId === edge.toNode.node.equipmentId ||
+                        selectedId === edge.fromNode.node.equipmentId
+                      const edgeOpacity = hasHighlight
+                        ? edgeHighlighted
+                          ? 1
+                          : 0.24
+                        : isActive
+                          ? 0.92
+                          : 0.72
 
-                    const edgeHighlighted =
-                      hasHighlight &&
-                      (highlightSet.has(edge.toNode.node.equipmentId) ||
-                        highlightSet.has(edge.fromNode.node.equipmentId))
-                    const edgeSelected =
-                      selectedId === edge.toNode.node.equipmentId ||
-                      selectedId === edge.fromNode.node.equipmentId
-                    const edgeOpacity = hasHighlight
-                      ? edgeHighlighted
-                        ? 1
-                        : 0.24
-                      : isActive
-                        ? 0.92
-                        : 0.32
-
-                    return (
-                      <g key={edge.id} opacity={edgeOpacity}>
-                        <path
-                          d={edge.path}
-                          fill="none"
-                          stroke={
-                            edgeSelected || edgeHighlighted
-                              ? 'rgba(200,243,60,0.45)'
-                              : isActive
-                                ? strokeColor
-                                : 'rgba(154,166,184,0.35)'
-                          }
-                          strokeOpacity={isActive ? 0.26 : 0.4}
-                          strokeWidth={strokeWidth + (edgeSelected ? 1 : 0)}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeDasharray={isActive ? undefined : '4 5'}
-                        />
-
-                        {isActive && (
+                      return (
+                        <g key={edge.id} opacity={edgeOpacity}>
                           <path
                             d={edge.path}
                             fill="none"
-                            stroke={edgeHighlighted ? '#c8f33c' : strokeColor}
-                            strokeWidth={strokeWidth}
+                            stroke={edgeSelected || edgeHighlighted ? ACCENT : 'var(--color-ink-2)'}
+                            strokeOpacity={isActive ? 0.42 : 0.45}
+                            strokeWidth={strokeWidth + (edgeSelected ? 1 : 0)}
                             strokeLinecap="round"
                             strokeLinejoin="round"
-                            className="unifilar-flow-line"
-                            style={{ animationDuration: `${durationSec.toFixed(2)}s` }}
+                            strokeDasharray={isActive ? undefined : '4 5'}
                           />
-                        )}
-                      </g>
-                    )
-                  })}
-                </g>
 
-                {/* Nodos: nombre simple + kW (códigos técnicos solo en tooltip) */}
-                <g>
-                  {layout.nodes.map((ln) => {
-                    const { node } = ln
-                    const eq: Equipment | undefined = byId[node.equipmentId]
-                    const isMeasured = eq ? eq.measured : measuredKwByNode[node.id] !== null
-                    const kw = measuredKwByNode[node.id]
-                    const isActive = isMeasured && kw !== null && kw > 0.05
-                    const ratio = isMeasured && kw !== null ? Math.min(1, kw / kwMax) : 0
-                    const heatColor = isActive ? heat(ratio) : '#6c7889'
-                    const groupAccent = eq ? (GROUP_COLOR[eq.group] ?? '#9aa6b8') : '#9aa6b8'
+                          {isActive && (
+                            <path
+                              d={edge.path}
+                              fill="none"
+                              stroke={edgeHighlighted ? ACCENT : strokeColor}
+                              strokeWidth={Math.max(1.1, strokeWidth - 1)}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="unifilar-flow-line"
+                              style={{ animationDuration: `${durationSec.toFixed(2)}s` }}
+                            />
+                          )}
+                        </g>
+                      )
+                    })}
+                  </g>
 
-                    const isSelected = selectedId === node.equipmentId
-                    const isHovered = hoveredId === node.equipmentId
-                    const isHighlighted = highlightSet.has(node.equipmentId)
-                    const dimmed = hasHighlight && !isHighlighted && !isSelected
+                  {/* Nodos con la lectura adicional en el modo avanzado. */}
+                  <g>
+                    {layout.nodes.map((ln) => {
+                      const { node } = ln
+                      const eq: Equipment | undefined = byId[node.equipmentId]
+                      const isMeasured = eq ? eq.measured : measuredKwByNode[node.id] !== null
+                      const kw = measuredKwByNode[node.id]
+                      const isActive = isMeasured && kw !== null && kw > 0.05
+                      const ratio = isMeasured && kw !== null ? Math.min(1, kw / kwMax) : 0
+                      const heatColor = isActive ? heat(ratio) : 'var(--color-ink-3)'
+                      const groupAccent = eq ? GROUP_COLOR[eq.group] : 'var(--color-ink-3)'
 
-                    const borderColor = isSelected || isHighlighted
-                      ? '#c8f33c'
-                      : isActive
-                        ? heatColor
-                        : isHovered
-                          ? 'rgba(255,255,255,0.28)'
-                          : 'rgba(255,255,255,0.11)'
+                      const isSelected = selectedId === node.equipmentId
+                      const isHovered = hoveredId === node.equipmentId
+                      const isHighlighted = highlightSet.has(node.equipmentId)
+                      const dimmed = hasHighlight && !isHighlighted && !isSelected
 
-                    const label = truncateText(plainShort(eq, node.label), 18)
-                    const hourlyCost =
-                      advanced && metric === 'cost' && isMeasured && kw !== null && marginalPrice !== undefined
-                        ? kw * marginalPrice
+                      const borderColor = isSelected || isHighlighted
+                        ? ACCENT
+                        : isHovered ? 'var(--color-ink-3)' : 'var(--color-line-strong)'
+
+                      const name = plainName(eq, node.label).replace(/^Chiller /, 'Enfriador ')
+                      const label = truncateText(plainShort(eq, node.label).replace(/^Chiller /, 'Enfriador '), 19)
+                      const reading = advanced && kw != null
+                        ? metric === 'cost' && marginalPrice != null
+                          ? `${fmtPEN(kw * marginalPrice)}/h`
+                          : fmtKw(kw)
                         : null
 
-                    return (
-                      <g
-                        key={node.id}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`${plainName(eq, node.label)}: ${
-                          isMeasured && kw !== null ? fmtKw(kw) : 'sin medidor'
-                        }`}
-                        aria-pressed={isSelected}
-                        opacity={dimmed ? 0.42 : 1}
-                        className="unifilar-node-group"
-                        onClick={() => select(node.equipmentId)}
-                        onKeyDown={(e) => handleNodeKeyDown(node.equipmentId, e)}
-                        onMouseEnter={(e) => {
-                          hover(node.equipmentId)
-                          updateTooltipFromPointer(node.equipmentId, e)
-                        }}
-                        onMouseMove={(e) => updateTooltipFromPointer(node.equipmentId, e)}
-                        onMouseLeave={handleNodeLeave}
-                        onFocus={() => handleNodeFocus(node.equipmentId)}
-                        onBlur={handleNodeLeave}
-                      >
-                        {(isActive || isSelected || isHighlighted) && (
-                          <rect
-                            x={ln.x - 2}
-                            y={ln.y - 2}
-                            width={ln.width + 4}
-                            height={ln.height + 4}
-                            rx={14}
-                            fill="none"
-                            stroke={isSelected || isHighlighted ? '#c8f33c' : heatColor}
-                            strokeOpacity={isSelected ? 0.55 : isHighlighted ? 0.7 : 0.22}
-                            strokeWidth={isSelected ? 3.2 : 2.6}
-                            filter={isSelected || isHighlighted ? 'url(#vatio-volt-glow)' : undefined}
-                            className={isHighlighted && !isSelected ? 'unifilar-pulse-ring' : undefined}
-                          />
-                        )}
-
-                        <rect
-                          x={ln.x - 4}
-                          y={ln.y - 4}
-                          width={ln.width + 8}
-                          height={ln.height + 8}
-                          rx={15}
-                          fill="none"
-                          stroke="#c8f33c"
-                          strokeWidth={2}
-                          opacity={0}
-                          className="unifilar-focus-ring"
-                        />
-
-                        <rect
-                          x={ln.x}
-                          y={ln.y}
-                          width={ln.width}
-                          height={ln.height}
-                          rx={12}
-                          fill="url(#vatio-node-bg)"
-                          stroke={borderColor}
-                          strokeWidth={isSelected ? 1.8 : isHovered ? 1.5 : 1.15}
-                        />
-
-                        <rect
-                          x={ln.x + 1}
-                          y={ln.y + 9}
-                          width={3}
-                          height={ln.height - 18}
-                          rx={1.5}
-                          fill={isActive ? heatColor : groupAccent}
-                          fillOpacity={isActive ? 0.95 : 0.35}
-                        />
-
-                        <rect
-                          x={ln.x + 10}
-                          y={ln.y + 11}
-                          width={28}
-                          height={28}
-                          rx={8}
-                          fill="rgba(255,255,255,0.045)"
-                          stroke="rgba(255,255,255,0.07)"
-                          strokeWidth={0.8}
-                        />
-                        <EquipmentIcon
-                          kind={node.kind}
-                          color={isSelected ? '#c8f33c' : isActive ? heatColor : groupAccent}
-                          x={ln.x + 15}
-                          y={ln.y + 16}
-                        />
-
-                        <text
-                          x={ln.x + 45}
-                          y={ln.y + 22}
-                          fill="#eef2f7"
-                          fontSize={12}
-                          fontWeight={550}
-                          letterSpacing="-0.01em"
+                      return (
+                        <g
+                          key={node.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={reading ? `${name}, ${reading}` : name}
+                          aria-pressed={isSelected}
+                          className="unifilar-node-group"
+                          onClick={() => select(node.equipmentId)}
+                          onKeyDown={(e) => handleNodeKeyDown(node.equipmentId, e)}
+                          onMouseEnter={(e) => {
+                            hover(node.equipmentId)
+                            updateTooltipFromPointer(node.equipmentId, e)
+                          }}
+                          onMouseMove={(e) => updateTooltipFromPointer(node.equipmentId, e)}
+                          onMouseLeave={handleNodeLeave}
+                          onFocus={() => handleNodeFocus(node.equipmentId)}
+                          onBlur={handleNodeLeave}
                         >
-                          {label}
-                        </text>
+                          {(isSelected || isHighlighted) && (
+                            <rect
+                              x={ln.x - 2}
+                              y={ln.y - 2}
+                              width={ln.width + 4}
+                              height={ln.height + 4}
+                              rx={14}
+                              fill="none"
+                              stroke={ACCENT}
+                              strokeOpacity={isSelected ? 0.55 : 0.7}
+                              strokeWidth={isSelected ? 3.2 : 2.6}
+                              className={isHighlighted && !isSelected ? 'unifilar-pulse-ring' : undefined}
+                            />
+                          )}
 
-                        {isMeasured && kw !== null ? (
+                          <rect
+                            x={ln.x - 4}
+                            y={ln.y - 4}
+                            width={ln.width + 8}
+                            height={ln.height + 8}
+                            rx={15}
+                            fill="none"
+                            stroke={ACCENT}
+                            strokeWidth={2}
+                            opacity={0}
+                            className="unifilar-focus-ring"
+                          />
+
+                          <rect
+                            x={ln.x}
+                            y={ln.y}
+                            width={ln.width}
+                            height={ln.height}
+                            rx={12}
+                            fill={dimmed ? 'var(--color-bg)' : 'var(--color-panel-solid)'}
+                            stroke={borderColor}
+                            strokeWidth={isSelected ? 1.8 : isHovered ? 1.5 : 1.15}
+                          />
+
+                          <rect
+                            x={ln.x + 1}
+                            y={ln.y + 9}
+                            width={3}
+                            height={ln.height - 18}
+                            rx={1.5}
+                            fill={isActive ? heatColor : groupAccent}
+                            fillOpacity={dimmed ? 0.38 : 1}
+                          />
+
+                          <rect
+                            x={ln.x + 10}
+                            y={ln.y + 11}
+                            width={28}
+                            height={28}
+                            rx={8}
+                            fill="rgb(31 41 46 / 0.04)"
+                            stroke="var(--color-line)"
+                            strokeWidth={0.8}
+                          />
+                          <EquipmentIcon
+                            kind={node.kind}
+                            color={isSelected ? ACCENT : dimmed ? 'var(--color-ink-3)' : groupAccent}
+                            x={ln.x + 15}
+                            y={ln.y + 16}
+                          />
+
                           <text
                             x={ln.x + 45}
-                            y={ln.y + 39}
-                            fill={isActive ? '#eef2f7' : '#7a889b'}
-                            fontSize={12.5}
+                            y={reading ? ln.y + 20 : ln.cy}
+                            dominantBaseline={reading ? undefined : 'central'}
+                            fill={dimmed ? 'var(--color-ink-2)' : 'var(--color-ink)'}
+                            fontSize={15}
                             fontWeight={600}
-                            fontFamily="Geist Mono Variable, ui-monospace, monospace"
                           >
-                            {fmtKw(kw)}
-                            {hourlyCost !== null && isActive && (
-                              <tspan fill="#c8f33c" fontSize={10} fontWeight={500}>
-                                {` · S/ ${fmtNum(hourlyCost, hourlyCost < 10 ? 1 : 0)}/h`}
-                              </tspan>
-                            )}
+                            {label}
                           </text>
-                        ) : (
-                          <text
-                            x={ln.x + 45}
-                            y={ln.y + 38}
-                            fill="#6c7889"
-                            fontSize={10.5}
-                            fontWeight={450}
-                          >
-                            sin medidor
-                          </text>
-                        )}
+                          {reading && (
+                            <text x={ln.x + 45} y={ln.y + 40} fill="var(--color-ink-2)" fontSize={15} className="num">
+                              {reading}
+                            </text>
+                          )}
 
-                        {isSelected && (
-                          <circle cx={ln.x + ln.width - 9} cy={ln.y + 9} r={3} fill="#c8f33c" />
-                        )}
-                      </g>
-                    )
-                  })}
-                </g>
-              </svg>
+                          {isSelected && (
+                            <circle cx={ln.x + ln.width - 9} cy={ln.y + 9} r={3} fill={ACCENT} />
+                          )}
+                        </g>
+                      )
+                    })}
+                  </g>
+                </svg>
+              </div>
             )}
 
-            {/* Tooltip al pasar el cursor: aquí viven los códigos técnicos y ratings */}
+            {/* Descripción del equipo al enfocarlo. */}
             <AnimatePresence>
               {tooltip && hoveredEquipment && (
                 <motion.div
@@ -653,39 +588,14 @@ export function UnifilarView(): JSX.Element {
                   exit={{ opacity: 0 }}
                   transition={{ duration: reducedMotion ? 0.05 : 0.14 }}
                   style={{ left: tooltipLeft, top: tooltipTop }}
-                  className="glass pointer-events-none absolute z-30 w-[280px] rounded-[14px] border border-line-strong bg-panel-solid/95 p-3 shadow-2xl"
+                  className="pointer-events-none absolute z-30 w-[calc(100%-24px)] max-w-[280px] rounded-[14px] border border-line-strong bg-panel-solid p-3 shadow-[0_6px_18px_rgb(31_41_46_/_0.18)]"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[12.5px] font-semibold text-ink">
-                        {plainName(hoveredEquipment)}
-                      </p>
-                      <span className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] text-ink-3">
-                        <span
-                          aria-hidden="true"
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{
-                            backgroundColor: GROUP_COLOR[hoveredEquipment.group] ?? '#9aa6b8',
-                          }}
-                        />
-                        {GROUP_LABEL[hoveredEquipment.group]}
-                      </span>
-                    </div>
-                    <span className="num shrink-0 rounded-md border border-line bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-ink">
-                      {hoveredEquipment.measured && hoveredKw !== null
-                        ? fmtKw(hoveredKw)
-                        : 'sin medidor'}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[12px] leading-[1.45] text-ink-2">
-                    {plainDescription(hoveredEquipment)}
+                  <p className="text-[15px] font-semibold text-ink">
+                    {plainName(hoveredEquipment).replace(/^Chiller /, 'Enfriador ')}
                   </p>
-                  {hoveredTech && (
-                    <p className="num mt-2 border-t border-line pt-1.5 font-mono text-[10.5px] text-ink-3">
-                      Plano: {hoveredTech}
-                    </p>
-                  )}
-                  <p className="mt-1 text-[10.5px] text-ink-3">Clic para ver el equipo</p>
+                  <p className="mt-1.5 text-[14px] leading-snug text-ink-2">
+                    {plainDescription(hoveredEquipment).replace(/Chiller /g, 'enfriador ')}
+                  </p>
                 </motion.div>
               )}
             </AnimatePresence>

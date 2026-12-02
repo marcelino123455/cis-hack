@@ -4,12 +4,12 @@ import { LIMA_POINT, type Point, type Rect } from './model'
 
 /**
  * Mapa base. CARTO ya pide una clave de API (sin ella devuelve una imagen de «clave requerida»), así que:
- *  - sin clave (lo normal): mosaicos estándar de OpenStreetMap, que no piden clave, oscurecidos con un filtro CSS (`.is-osm-tiles`);
- *  - con `VITE_CARTO_BASEMAP_KEY`: mosaicos oscuros de CARTO.
+ *  - sin clave: mosaicos estándar de OpenStreetMap;
+ *  - con `VITE_CARTO_BASEMAP_KEY`: mosaicos claros de CARTO.
  * En ambos casos se mantiene la atribución a OpenStreetMap. Es uso ligero de demostración (política de uso de tile.openstreetmap.org).
  */
 const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-const CARTO_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+const CARTO_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
 const CARTO_ATTRIBUTION = `${OSM_ATTRIBUTION}, &copy; <a href="https://carto.com/attribution/">CARTO</a>`
 const TILE_PROBES = ['6/18/34', '11/585/1093']
@@ -25,7 +25,7 @@ export const FIT_PADDING: L.PointTuple = [26, 28]
 
 async function hasBasemap(key: string, signal: AbortSignal) {
   const tiles = await Promise.all(TILE_PROBES.map(async (coordinates) => {
-    const url = new URL(key ? `https://a.basemaps.cartocdn.com/dark_all/${coordinates}.png` : `https://tile.openstreetmap.org/${coordinates}.png`)
+    const url = new URL(key ? `https://a.basemaps.cartocdn.com/light_all/${coordinates}.png` : `https://tile.openstreetmap.org/${coordinates}.png`)
     if (key) url.searchParams.set('key', key)
     const response = await fetch(url, { signal })
     if (!response.ok) throw new Error('El mapa base no está disponible')

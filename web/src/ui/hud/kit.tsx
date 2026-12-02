@@ -77,7 +77,7 @@ export function Segmented<T extends string | number>({
     <div
       role={role}
       aria-label={ariaLabel}
-      className={cx('relative inline-flex items-center rounded-[11px] bg-white/[0.045] p-[3px] shadow-[0_0_0_1px_rgba(255,255,255,0.06)_inset]', fill && 'flex w-full', className)}
+      className={cx('relative inline-flex items-center rounded-[13px] border border-line bg-ink/[0.05] p-[3px]', fill && 'flex w-full', className)}
     >
       {options.map((o) => {
         const active = o.value === value
@@ -92,8 +92,8 @@ export function Segmented<T extends string | number>({
             title={o.title}
             onClick={() => onChange(o.value)}
             className={cx(
-              'relative z-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium tracking-[-0.005em] transition-colors duration-150',
-              size === 'sm' ? 'h-6 px-2.5 text-[11.5px]' : 'h-7 px-3 text-[12.5px]',
+              'relative z-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] font-medium tracking-[-0.005em] transition-colors duration-150',
+              size === 'sm' ? 'h-9 px-3 text-[13px]' : 'h-10 px-3.5 text-[14px]',
               fill && 'flex-1',
               active ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
             )}
@@ -101,7 +101,7 @@ export function Segmented<T extends string | number>({
             {active && (
               <motion.span
                 layoutId={`seg-${id}`}
-                className="absolute inset-0 -z-10 rounded-[8px] bg-white/[0.105] shadow-[0_0_0_1px_rgba(255,255,255,0.09)_inset,0_2px_6px_-1px_rgba(0,0,0,0.5)]"
+                className="absolute inset-0 -z-10 rounded-[10px] bg-panel-solid shadow-[0_1px_3px_rgb(31_41_46/0.12),0_0_0_1px_rgb(31_41_46/0.06)]"
                 transition={{ type: 'spring', stiffness: 520, damping: 40, mass: 0.7 }}
               />
             )}
@@ -115,12 +115,12 @@ export function Segmented<T extends string | number>({
 
 export type Tone = 'neutral' | 'save' | 'warn' | 'hot' | 'volt' | 'cool'
 const TONE: Record<Tone, string> = {
-  neutral: 'bg-white/[0.06] text-ink-2 shadow-[0_0_0_1px_rgba(255,255,255,0.07)_inset]',
-  save: 'bg-save/12 text-save shadow-[0_0_0_1px_rgba(62,224,143,0.22)_inset]',
-  warn: 'bg-warn/12 text-warn shadow-[0_0_0_1px_rgba(255,185,56,0.24)_inset]',
-  hot: 'bg-hot/12 text-hot shadow-[0_0_0_1px_rgba(255,93,108,0.24)_inset]',
-  volt: 'bg-volt/12 text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.26)_inset]',
-  cool: 'bg-cool/12 text-cool shadow-[0_0_0_1px_rgba(76,201,240,0.24)_inset]',
+  neutral: 'bg-ink/[0.06] text-ink-2 border border-line',
+  save: 'bg-[rgb(21_128_61/0.10)] text-save border border-[rgb(21_128_61/0.28)]',
+  warn: 'bg-[rgb(180_83_9/0.10)] text-warn border border-[rgb(180_83_9/0.30)]',
+  hot: 'bg-[rgb(220_38_38/0.08)] text-hot border border-[rgb(220_38_38/0.35)]',
+  volt: 'bg-[rgb(11_143_124/0.10)] text-volt border border-[rgb(11_143_124/0.28)]',
+  cool: 'bg-[rgb(8_145_178/0.10)] text-volt-dim border border-[rgb(8_145_178/0.28)]',
 }
 export const TONE_COLOR: Record<Tone, string> = {
   neutral: 'var(--color-ink-2)', save: 'var(--color-save)', warn: 'var(--color-warn)',
@@ -131,7 +131,7 @@ export function Chip({ tone = 'neutral', children, className, title }: { tone?: 
   return (
     <span
       title={title}
-      className={cx('inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11px] font-medium leading-none', TONE[tone], className)}
+      className={cx('inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium leading-none', TONE[tone], className)}
     >
       {children}
     </span>
@@ -149,7 +149,7 @@ export function Dot({ color, live, size = 6 }: { color: string; live?: boolean; 
 }
 
 export function IconButton({
-  label, onClick, children, className, active, size = 32, title,
+  label, onClick, children, className, active, size = 40, title,
 }: { label: string; onClick?: () => void; children: ReactNode; className?: string; active?: boolean; size?: number; title?: string }) {
   return (
     <button
@@ -159,8 +159,8 @@ export function IconButton({
       onClick={onClick}
       style={{ width: size, height: size }}
       className={cx(
-        'grid shrink-0 place-items-center rounded-[10px] text-ink-2 transition-colors duration-150 hover:bg-white/[0.08] hover:text-ink active:scale-95',
-        active && 'bg-white/[0.1] text-ink',
+        'grid shrink-0 place-items-center rounded-[12px] text-ink-2 transition-colors duration-150 hover:bg-ink/[0.07] hover:text-ink active:scale-95',
+        active && 'bg-ink/[0.10] text-ink',
         className,
       )}
     >
@@ -170,7 +170,7 @@ export function IconButton({
 }
 
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('eyebrow', className)}>{children}</div>
+  return <div className={cx('text-[13px] font-semibold tracking-[0.01em] text-ink-3', className)}>{children}</div>
 }
 
 export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
@@ -181,16 +181,16 @@ export function Skeleton({ className, style }: { className?: string; style?: CSS
 export function Disclosure({ label, hint, children, defaultOpen = false }: { label: string; hint?: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div className="hud-card overflow-hidden">
+    <div className="hud-card overflow-hidden rounded-[14px] border border-line bg-panel-solid shadow-[0_2px_10px_-4px_rgb(31_41_46/0.08)]">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[12.5px] font-medium text-ink-2 transition-colors hover:text-ink"
+        className="flex min-h-[44px] w-full items-center gap-2 px-4 py-2.5 text-left text-[14px] font-medium text-ink-2 transition-colors hover:bg-ink/[0.03] hover:text-ink"
       >
         <span className="flex-1">{label}</span>
-        {hint && <span className="num text-[11px] font-normal text-ink-3">{hint}</span>}
-        <ChevronDown size={14} className={cx('text-ink-3 transition-transform duration-200', open && 'rotate-180')} />
+        {hint && <span className="num text-[13px] font-normal text-ink-3">{hint}</span>}
+        <ChevronDown size={16} className={cx('text-ink-3 transition-transform duration-200', open && 'rotate-180')} />
       </button>
       <AnimatePresence initial={false}>
         {open && (
@@ -201,7 +201,7 @@ export function Disclosure({ label, hint, children, defaultOpen = false }: { lab
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="px-3.5 pb-3 pt-0.5 text-[12.5px] leading-relaxed text-ink-2">{children}</div>
+            <div className="px-4 pb-3.5 pt-1 text-[13.5px] leading-relaxed text-ink-2">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>

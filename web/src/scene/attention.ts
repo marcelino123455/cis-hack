@@ -10,13 +10,23 @@ import type { Finding } from '@shared/types'
 import { findingCopy, findingQuickAction } from '@shared/findingCopy'
 import { PARTS, type V3 } from './layout'
 
+const CARD_COPY: Partial<Record<string, { title?: string; action: string }>> = {
+  'peak-demand': { action: 'Enciéndelos por turnos' },
+  'reactive-charge': { action: 'Revisa el equipo del recargo' },
+  'hvac-early-start': { title: 'El aire prende temprano', action: 'Enciéndelo más tarde' },
+  'night-lights': { action: 'Haz una ronda de apagado' },
+  'hvac-late-stop': { action: 'Apaga el aire a las 21:00' },
+  'energy-price-spike': { title: 'Subió el precio eléctrico', action: 'Negocia el precio de la luz' },
+  'coverage-gap': { action: 'Mide cada zona por separado' },
+}
+
 export interface AttentionFocus {
   /** Orden de impacto (1, 2 o 3). */
   rank: 1 | 2 | 3
   finding: Finding
-  /** Título corto en lenguaje llano (de `shared/findingCopy.ts`). */
+  /** Título corto en lenguaje llano (para la tarjeta). */
   title: string
-  /** Qué hacer, en pocas palabras (`findingQuickAction`); puede faltar si el hallazgo no tiene texto corto. */
+  /** Qué hacer, en pocas palabras para la tarjeta, puede faltar si el hallazgo no tiene texto corto. */
   action?: string
   /** Ahorro anual directo en soles (sin IGV). */
   annualPEN: number
@@ -60,11 +70,15 @@ export function selectAttentionFoci(findings: Finding[]): AttentionFocus[] {
     usedAnchors.add(anchor)
     usedCoords.push(PARTS[anchor].c)
 
+    const copy = findingCopy(finding)
+    const card = CARD_COPY[finding.id]
+    const title = card?.title ?? copy.title.trim().split(/\s+/).slice(0, 5).join(' ')
+    const action = card?.action ?? findingQuickAction(finding.id) ?? copy.actions[0]
     out.push({
       rank: (out.length + 1) as 1 | 2 | 3,
       finding,
-      title: findingCopy(finding).title,
-      action: findingQuickAction(finding.id),
+      title,
+      action,
       annualPEN: finding.savings.annualPEN.base,
       anchorId: anchor,
       partIds: [anchor],

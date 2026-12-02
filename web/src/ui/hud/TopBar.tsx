@@ -10,14 +10,14 @@ import { Segmented, Skeleton, cx, useViewport } from './kit'
 import { useHud } from './layout'
 import { VoiceButton } from '../../voice/VoiceButton'
 
-export function BrandMark({ size = 28 }: { size?: number }) {
+export function BrandMark({ size = 30 }: { size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="relative grid shrink-0 place-items-center rounded-[9px] shadow-[0_0_26px_-6px_rgba(200,243,60,0.7),0_0_0_1px_rgba(255,255,255,0.25)_inset]"
-      style={{ width: size, height: size, background: 'linear-gradient(145deg, #dcfc62 0%, #b3de24 55%, #93bd14 100%)' }}
+      className="relative grid shrink-0 place-items-center rounded-[10px] shadow-[0_4px_12px_-4px_rgb(31_41_46/0.18)]"
+      style={{ width: size, height: size, background: 'var(--gradient-zeia)' }}
     >
-      <Zap size={Math.round(size * 0.58)} strokeWidth={2.4} className="fill-[#0b1104] text-[#0b1104]" />
+      <Zap size={Math.round(size * 0.56)} strokeWidth={2.4} className="fill-[#0f171b] text-[#0f171b]" />
     </span>
   )
 }
@@ -65,42 +65,41 @@ export function TopBar() {
       className="pointer-events-none absolute z-20 flex items-center justify-between gap-2.5 transition-[right] duration-250 ease-out"
       style={{ top: EDGE, left: EDGE, right: chatOpen ? CHAT_W + EDGE * 2 : EDGE, height: TOP_H }}
     >
-      {/* 1. Izquierda: en mapa = marca + «Mis tiendas» · en tienda = «← Todas mis tiendas» + nombre de la tienda */}
+      {/* 1. Izquierda: en mapa = marca + «Mis tiendas» · en tienda = «← Tiendas» + nombre de la tienda */}
       {onMap ? (
-        <div className="hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2.5 pl-2.5 pr-3.5">
+        <div className="hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-3 rounded-[14px] border border-line bg-panel pl-2.5 pr-4 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)]">
           <div className="flex shrink-0 items-center gap-2">
             <BrandMark />
-            <span className="text-[15px] font-semibold tracking-[-0.025em] text-ink">Vatio</span>
+            <span className="text-[16px] font-semibold tracking-[-0.02em] text-ink">Vatio</span>
           </div>
           <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line-strong" />
-          <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink-2">
-            <MapPin size={14} className="shrink-0 text-volt" aria-hidden="true" />
+          <div className="flex min-w-0 items-center gap-1.5 text-[14px] font-medium text-ink-2">
+            <MapPin size={15} className="shrink-0 text-volt" aria-hidden="true" />
             <span className="truncate">Mis tiendas</span>
           </div>
         </div>
       ) : (
         <div
           className={cx(
-            'hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2 pl-1.5 pr-3',
-            tier === 'lg' ? 'max-w-[calc(50%-180px)]' : tier === 'md' ? 'max-w-[calc(50%-145px)]' : 'max-w-[calc(50%-78px)]',
+            'hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2 rounded-[14px] border border-line bg-panel pl-1.5 pr-3.5 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)]',
+            tier === 'lg' ? 'max-w-[calc(50%-210px)]' : tier === 'md' ? 'max-w-[calc(50%-165px)]' : 'max-w-[calc(50%-86px)]',
           )}
         >
           <button
             type="button"
             onClick={() => showPortfolio()}
             aria-label="Volver a todas mis tiendas"
-            title="Todas mis tiendas (Esc)"
-            className="hud-pressable inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] bg-white/[0.06] px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-white/[0.12]"
+            className="hud-pressable inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[11px] bg-ink/[0.06] px-3 text-[14px] font-medium text-ink transition-colors hover:bg-ink/[0.11]"
           >
-            <ArrowLeft size={14} className="shrink-0" aria-hidden="true" />
-            {tier === 'lg' ? <span>Todas mis tiendas</span> : tier === 'md' ? <span>Tiendas</span> : <span className="sr-only">Todas mis tiendas</span>}
+            <ArrowLeft size={16} className="shrink-0" aria-hidden="true" />
+            {tier === 'lg' ? <span>Mis tiendas</span> : tier === 'md' ? <span>Tiendas</span> : <span className="sr-only">Mis tiendas</span>}
           </button>
 
           {tier !== 'sm' && <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line-strong" />}
 
           {site || summary ? (
-            <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
-              {tier === 'lg' && <BrandMark size={22} />}
+            <div className="flex min-w-0 items-center gap-2 text-[14px]">
+              {tier === 'lg' && <BrandMark size={24} />}
               {w >= 520 && (
                 <span
                   className="min-w-0 truncate font-medium text-ink"
@@ -110,10 +109,7 @@ export function TopBar() {
                 </span>
               )}
               {month && tier !== 'sm' && (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-ink-2"
-                  title={`Viendo ${monthLongLabel(month).toLowerCase()}`}
-                >
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-[14px] font-medium text-ink-2">
                   <span aria-hidden="true" className="text-ink-3">·</span>
                   <span>{monthLongLabel(month)}</span>
                 </span>
@@ -121,11 +117,11 @@ export function TopBar() {
               {dataset === 'sample' && (
                 <span
                   role="status"
-                  aria-label="Datos de muestra anonimizados"
-                  title="Estás viendo datos de muestra anonimizados"
+                  aria-label="Datos de muestra"
+                  title="Datos de muestra"
                   className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
                 >
-                  <span className="h-2 w-2 rounded-full bg-warn/85 shadow-[0_0_8px_rgba(255,185,56,0.6)]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-warn" />
                 </span>
               )}
             </div>
@@ -138,7 +134,7 @@ export function TopBar() {
       {/* 2. Selector de vista (solo dentro de una tienda): Edificio 3D · Diagrama · Tablero */}
       {!onMap && (
         <div className="pointer-events-none absolute left-1/2 top-0 h-full -translate-x-1/2">
-          <div className="hud-pill pointer-events-auto flex h-full items-center gap-2 px-1.5">
+          <div className="hud-pill pointer-events-auto flex h-full items-center gap-2 rounded-[14px] border border-line bg-panel px-1 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)]">
             <Segmented<'building' | 'unifilar' | 'bi'>
               id="view"
               ariaLabel="Vista"
@@ -148,10 +144,9 @@ export function TopBar() {
                 {
                   value: 'building',
                   ariaLabel: 'Edificio 3D',
-                  title: 'Edificio 3D (1)',
                   label: (
                     <>
-                      <Box size={14} />
+                      <Box size={15} />
                       {!iconOnly && (tier === 'md' ? 'Edificio' : 'Edificio 3D')}
                     </>
                   ),
@@ -159,10 +154,9 @@ export function TopBar() {
                 {
                   value: 'unifilar',
                   ariaLabel: 'Diagrama',
-                  title: 'Diagrama eléctrico (2)',
                   label: (
                     <>
-                      <Network size={14} />
+                      <Network size={15} />
                       {!iconOnly && 'Diagrama'}
                     </>
                   ),
@@ -170,10 +164,9 @@ export function TopBar() {
                 {
                   value: 'bi',
                   ariaLabel: 'Tablero',
-                  title: 'Tablero de energía',
                   label: (
                     <>
-                      <BarChart3 size={14} />
+                      <BarChart3 size={15} />
                       {!iconOnly && 'Tablero'}
                     </>
                   ),
@@ -189,8 +182,8 @@ export function TopBar() {
                   value={metric}
                   onChange={setMetric}
                   options={[
-                    { value: 'power', title: 'Colorear por potencia (kW)', label: iconOnly ? 'kW' : 'Potencia' },
-                    { value: 'cost', title: 'Colorear por costo (S/)', label: iconOnly ? 'S/' : 'Costo' },
+                    { value: 'power', label: iconOnly ? 'Uso' : 'Consumo' },
+                    { value: 'cost', label: iconOnly ? 'S/' : 'Costo' },
                   ]}
                 />
               </>
@@ -206,12 +199,12 @@ export function TopBar() {
           type="button"
           onClick={() => setChatOpen(!chatOpen)}
           aria-pressed={chatOpen}
-          title="Pregúntale a Vatio ( / )"
+          style={chatOpen ? undefined : { background: 'var(--gradient-zeia)' }}
           className={cx(
-            'group relative inline-flex h-full items-center gap-2 overflow-hidden rounded-[14px] px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-[transform,background-color,box-shadow,filter] duration-150 active:scale-[0.97]',
+            'group relative inline-flex h-full min-h-[44px] items-center gap-2 overflow-hidden rounded-[14px] px-4 text-[14px] font-semibold tracking-[-0.01em] transition-[transform,background-color,box-shadow,filter] duration-150 active:scale-[0.97]',
             chatOpen
-              ? 'bg-volt/12 text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.4)_inset]'
-              : 'bg-volt text-[#0b1104] shadow-[0_0_0_1px_rgba(255,255,255,0.35)_inset,0_10px_28px_-10px_rgba(200,243,60,0.75)] hover:brightness-105',
+              ? 'border border-[rgb(11_143_124/0.35)] bg-[rgb(11_143_124/0.10)] text-volt'
+              : 'text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.28)] hover:brightness-95',
           )}
         >
           {!chatOpen && (
@@ -220,7 +213,7 @@ export function TopBar() {
               className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/45 to-transparent opacity-0 group-hover:opacity-100 group-hover:[animation:hud-sweep_0.9s_ease-out]"
             />
           )}
-          <Sparkles size={15} strokeWidth={2.2} />
+          <Sparkles size={16} strokeWidth={2.2} />
           {onMap
             ? (w >= 620 ? 'Pregúntale a Vatio' : w >= 420 ? 'Preguntar' : <span className="sr-only">Pregúntale a Vatio</span>)
             : (tier === 'lg' ? 'Pregúntale a Vatio' : tier === 'md' ? 'Preguntar' : <span className="sr-only">Pregúntale a Vatio</span>)}

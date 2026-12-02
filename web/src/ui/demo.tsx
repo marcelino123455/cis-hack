@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { buildMonthProfiles, monthLongLabel } from '@shared/months'
+import { monthLongLabel } from '@shared/months'
 import { PILOT_SITE_ID, SITES } from '@shared/sites'
 import { selectMonth, useDataset } from '../data/useDataset'
 import { useUI } from '../store'
@@ -46,16 +46,12 @@ function buildSteps(): Step[] {
     const f = data().monthFacts
     return f.length >= 2 ? { first: f[0], last: f[f.length - 1] } : null
   }
-  const hvacNightKw = (month: string) => {
-    const h = data().hourly
-    return h ? buildMonthProfiles(h, month)['tg-tr2']?.weekday[21] : undefined
-  }
   const ratio = (n: number) => `${n.toFixed(1).replace('.', ',')} veces`
 
   return [
     {
       at: 0,
-      caption: () => `${SITES.length} tiendas en un vistazo: cuánto gasta cada una y dónde se pierde más plata.`,
+      caption: () => `${SITES.length} tiendas en un vistazo: gasto mensual y dónde se pierde más.`,
       run: () => {
         selectMonth(null)
         ui().setChatOpen(false)
@@ -64,14 +60,14 @@ function buildSteps(): Step[] {
     },
     {
       at: 6,
-      caption: () => 'Un toque en cualquier sede muestra su recibo y los problemas que cuestan más.',
+      caption: () => 'Toca cualquier tienda para ver su recibo y principales pérdidas.',
       run: () => {
         ui().focusSite('jockey-plaza')
       },
     },
     {
       at: 10,
-      caption: () => 'Entremos a la tienda piloto para ver exactamente dónde se pierde el dinero.',
+      caption: () => 'Entremos a la tienda piloto para ubicar cada pérdida.',
       run: () => {
         applyUiAction({ type: 'open_site', siteId: PILOT_SITE_ID })
       },
@@ -81,8 +77,8 @@ function buildSteps(): Step[] {
       caption: () => {
         const sv = data().summary?.savings.annualPEN.base
         return sv
-          ? `Sin explicar nada: los 3 puntos rojos señalan dónde se pierden hasta ${fmtPEN(sv)} al año.`
-          : 'Sin explicar nada: los 3 puntos rojos señalan dónde se pierde plata.'
+          ? `Los 3 puntos rojos muestran dónde ahorrar hasta ${fmtPEN(sv)} al año.`
+          : 'Los 3 puntos rojos señalan dónde se pierde más dinero.'
       },
       run: () => {
         if (ui().screen !== 'site') ui().enterSite(PILOT_SITE_ID)
@@ -97,7 +93,7 @@ function buildSteps(): Step[] {
     },
     {
       at: 20.5,
-      caption: () => 'Al tocar un punto rojo se abre la recomendación: qué pasa, cuánto ahorra y qué hacer.',
+      caption: () => 'Cada punto rojo explica qué pasa, cuánto ahorra y qué hacer.',
       run: () => {
         const f = sorted()[0]
         if (f) showFinding(f, { fromAttention: true })
@@ -107,10 +103,9 @@ function buildSteps(): Step[] {
       at: 28,
       caption: () => {
         const e = edgeMonths()
-        const kw = e ? hvacNightKw(e.first.month) : undefined
         return e
-          ? `${monthLongLabel(e.first.month)}: recibo de ${fmtPEN(e.first.billPEN)}${kw !== undefined ? ` y el aire casi apagado a las 9 de la noche (${Math.round(kw)} kW)` : ''}.`
-          : 'Elige un mes y Vatio lo enlaza con su recibo.'
+          ? `${monthLongLabel(e.first.month)}: recibo de ${fmtPEN(e.first.billPEN)}, con el aire casi apagado de noche.`
+          : 'Elige un mes para ver su recibo y comportamiento.'
       },
       run: () => {
         const e = edgeMonths()
@@ -129,8 +124,7 @@ function buildSteps(): Step[] {
         const e = edgeMonths()
         if (!e) return ''
         const bill = e.last.billPEN / e.first.billPEN
-        const price = e.last.energyPriceUSDperMWh / e.first.energyPriceUSDperMWh
-        return `${monthLongLabel(e.last.month)}: el recibo subió ${ratio(bill)}. El consumo casi no cambió; la energía costó ${ratio(price)} más.`
+        return `${monthLongLabel(e.last.month)}: recibo ${ratio(bill)} más alto por el precio de la luz.`
       },
       run: () => {
         const e = edgeMonths()
@@ -139,7 +133,7 @@ function buildSteps(): Step[] {
     },
     {
       at: 39.5,
-      caption: () => 'Pregúntale a Vatio en español: calcula con datos reales y responde en soles.',
+      caption: () => 'Pregunta en español: Vatio calcula con datos reales y responde en soles.',
       run: () => {
         selectMonth(null)
         hud().setLeftOpen(false)
@@ -156,8 +150,8 @@ function buildSteps(): Step[] {
       caption: () => {
         const sv = data().summary?.savings
         return sv
-          ? `Vatio · ${sv.findingsCount} recomendaciones y ${fmtPEN(sv.annualPEN.base)} al año de ahorro. Sin jerga.`
-          : 'Vatio · tus tiendas, en soles y sin jerga.'
+          ? `Vatio: ${sv.findingsCount} recomendaciones y ${fmtPEN(sv.annualPEN.base)} al año de ahorro.`
+          : 'Vatio: tus tiendas, en soles y sin jerga.'
       },
       run: () => {
         ui().setChatOpen(false)
@@ -204,9 +198,9 @@ export function DemoTour() {
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
-            className="glass flex max-w-[760px] items-center gap-3 rounded-full px-5 py-2.5 text-[14.5px] font-medium text-ink"
+            className="flex max-w-[820px] items-center gap-3 rounded-full border border-line bg-panel-solid/95 px-6 py-3 text-[16px] font-medium text-ink shadow-[0_14px_34px_-14px_rgb(31_41_46/0.22)] backdrop-blur-xl"
           >
-            <span aria-hidden className="size-2 shrink-0 rounded-full bg-volt shadow-[0_0_12px_var(--color-volt)]" />
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-volt-fill ring-1 ring-volt/30" />
             {caption}
           </motion.div>
         )}

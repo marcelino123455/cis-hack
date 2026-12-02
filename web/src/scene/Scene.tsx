@@ -9,6 +9,7 @@ import { Effects } from './Effects'
 import { Flows } from './Flows'
 import { LABEL_CSS, LabelLayer, LabelTracker } from './Labels'
 import { Sim } from './live'
+import { SCENE_BG } from './palette'
 import { type SceneParams, sceneParams } from './params'
 import { RoofEquipment } from './RoofEquipment'
 import { World } from './World'
@@ -130,7 +131,7 @@ export function Scene() {
         ref={box}
         style={{
           position: 'absolute', inset: 0,
-          filter: blurred ? 'blur(14px) saturate(0.7) brightness(0.42)' : 'none',
+          filter: blurred ? 'blur(14px) saturate(0.65)' : 'none',
           transform: blurred ? 'scale(1.04)' : 'none',
           transition: 'filter .6s ease, transform .6s ease',
           pointerEvents: blurred || onMap ? 'none' : 'auto',
@@ -149,12 +150,13 @@ export function Scene() {
             if (ui.selectedId) ui.select(null)
           }}
         >
+          <color attach="background" args={[SCENE_BG]} />
           {!HEADLESS && params.q === null && <AutoQuality onLevel={setAutoQ} />}
           <FrameGuard paused={onMap || idleBehind} />
           <SizeGuard target={box} />
           <Sim />
           <CameraRig params={params} />
-          <World quality={quality} />
+          <World />
           <Building />
           <RoofEquipment />
           <Yard />
@@ -166,7 +168,7 @@ export function Scene() {
         </Canvas>
       </div>
       {params.stats && (
-        <div ref={fps} style={{ position: 'absolute', right: 12, bottom: 12, font: '12px var(--font-mono)', color: 'var(--color-volt)', pointerEvents: 'none', zIndex: 5 }} />
+        <div ref={fps} style={{ position: 'absolute', right: 12, bottom: 12, font: '13px var(--font-sans)', color: 'var(--color-ink-2)', pointerEvents: 'none', zIndex: 5 }} />
       )}
       <LabelLayer />
       <AttentionLayer />

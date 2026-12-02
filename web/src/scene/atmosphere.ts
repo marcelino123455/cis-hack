@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three'
-import { clamp01, lerp, smoothstep } from './palette'
+import { SCENE_BG, SCENE_SKY, clamp01, lerp, smoothstep } from './palette'
 
 /** Atmósfera según la hora del reloj (0–24): cielo, niebla, luz solar/lunar. Mutable y reutilizada cada frame. */
 export interface Atmosphere {
@@ -16,18 +16,14 @@ export interface Atmosphere {
   hemiGround: Color
   hemiIntensity: number
   envIntensity: number
-  groundColor: Color
-  starsAlpha: number
 }
 
 const c = (h: string) => new Color(h)
-const NIGHT_TOP = c('#03060f'), NIGHT_HOR = c('#0a1430')
-const DAY_TOP = c('#245f9b'), DAY_HOR = c('#86b2d6')
-const TW_TOP = c('#2a2a5e'), TW_HOR = c('#f08a5a')
-const SUN_LOW = c('#ffb07a'), SUN_HIGH = c('#fff2dc'), MOON = c('#7a9bff')
-const HEMI_SKY_N = c('#1a2a5a'), HEMI_SKY_D = c('#8fb8e0')
-const HEMI_GND_N = c('#05080f'), HEMI_GND_D = c('#243040')
-const GROUND_N = c('#0b111c'), GROUND_D = c('#33425a')
+const NIGHT_TOP = c('#e6ebf4'), DAY_TOP = c(SCENE_SKY)
+const HORIZON = c(SCENE_BG), TW_HOR = c('#f7efe9')
+const SUN_LOW = c('#ffe3cd'), SUN_HIGH = c('#fff9f0'), MOON = c('#e0e9fb')
+const HEMI_SKY_N = c('#e8eef9'), HEMI_SKY_D = c('#f5f9ff')
+const HEMI_GROUND = c('#d7e0ea')
 
 const tmp = new Color()
 const MOON_DIR = new Vector3(0.45, 0.62, 0.55).normalize()
@@ -37,8 +33,8 @@ export function makeAtmosphere(): Atmosphere {
     day: 1, night: 0, twilight: 0,
     top: new Color(), horizon: new Color(), fog: new Color(),
     sunDir: new Vector3(0, 1, 0), sunColor: new Color(), sunIntensity: 1,
-    hemiSky: new Color(), hemiGround: new Color(), hemiIntensity: 0.5,
-    envIntensity: 0.6, groundColor: new Color(), starsAlpha: 0,
+    hemiSky: new Color(), hemiGround: new Color(), hemiIntensity: 1.2,
+    envIntensity: 0.35,
   }
 }
 
@@ -48,10 +44,9 @@ export function updateAtmosphere(a: Atmosphere, hour: number) {
   const tw = Math.exp(-Math.pow(el / 0.3, 2))                     // pico al amanecer/atardecer
   a.day = day; a.night = 1 - day; a.twilight = tw
 
-  a.top.copy(NIGHT_TOP).lerp(DAY_TOP, day).lerp(TW_TOP, tw * 0.6)
-  a.horizon.copy(NIGHT_HOR).lerp(DAY_HOR, day).lerp(TW_HOR, tw * 0.7)
-  a.fog.copy(a.horizon).multiplyScalar(lerp(1, 0.55, day))
-  a.groundColor.copy(GROUND_N).lerp(GROUND_D, day)
+  a.top.copy(NIGHT_TOP).lerp(DAY_TOP, day)
+  a.horizon.copy(HORIZON).lerp(TW_HOR, tw * 0.45)
+  a.fog.copy(a.horizon)
 
   // sol: arco por el sur (Lima); luna: dirección fija suave
   const ang = clamp01((hour - 6) / 12) * Math.PI
@@ -62,11 +57,10 @@ export function updateAtmosphere(a: Atmosphere, hour: number) {
 
   tmp.copy(SUN_LOW).lerp(SUN_HIGH, smoothstep(0.05, 0.6, el))
   a.sunColor.copy(MOON).lerp(tmp, sunUp)
-  a.sunIntensity = lerp(0.9, lerp(1.4, 2.5, smoothstep(0, 0.6, el)), sunUp)
+  a.sunIntensity = lerp(0.38, lerp(0.48, 0.85, smoothstep(0, 0.6, el)), sunUp)
 
   a.hemiSky.copy(HEMI_SKY_N).lerp(HEMI_SKY_D, day)
-  a.hemiGround.copy(HEMI_GND_N).lerp(HEMI_GND_D, day)
-  a.hemiIntensity = lerp(0.55, 0.62, day)
-  a.envIntensity = lerp(0.3, 0.7, day)
-  a.starsAlpha = clamp01(1 - day * 1.4)
+  a.hemiGround.copy(HEMI_GROUND)
+  a.hemiIntensity = lerp(1.25, 1.15, day)
+  a.envIntensity = lerp(0.3, 0.42, day)
 }

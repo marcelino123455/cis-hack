@@ -61,7 +61,7 @@ export function LeftPanel() {
             aria-label="Resumen y recomendaciones"
             initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="hud-panel pointer-events-auto absolute z-[25] flex flex-col overflow-hidden"
+            className="hud-panel pointer-events-auto absolute z-[25] flex flex-col overflow-hidden rounded-[18px] border border-line bg-panel bg-none shadow-[0_18px_46px_-22px_rgb(31_41_46/0.22)]"
             style={{ left: EDGE, top, width: LEFT_W, maxWidth: `calc(100vw - ${EDGE * 2}px)`, maxHeight: `calc(100dvh - ${top + EDGE}px)` }}
           >
             <div className="flex shrink-0 items-center gap-2 px-3 pb-2.5 pt-3">
@@ -70,17 +70,17 @@ export function LeftPanel() {
                 value={tab} onChange={changeTab}
                 options={[
                   { value: 'overview', label: 'Resumen' },
-                  { value: 'findings', label: (<>Recomendaciones {findings.length > 0 && <span className="num text-[11px] text-ink-3">{findings.length}</span>}</>) },
+                  { value: 'findings', label: (<>Recomendaciones {findings.length > 0 && <span className="num text-[13px] text-ink-3">{findings.length}</span>}</>) },
                 ]}
               />
-              <IconButton label="Ocultar panel" onClick={() => setOpen(false)} size={30}><PanelLeftClose size={16} /></IconButton>
+              <IconButton label="Ocultar panel" onClick={() => setOpen(false)} size={40}><PanelLeftClose size={18} /></IconButton>
             </div>
             <div className="h-px shrink-0 bg-line" />
 
             <div className="flex min-h-0 flex-1 flex-col">
               {loading ? (
                 status === 'error' && !forced ? (
-                  <p className="px-6 py-12 text-center text-[13px] text-ink-2">Cuando los datos vuelvan a cargar, aquí verás el resumen y las recomendaciones.</p>
+                  <p className="px-6 py-12 text-center text-[14px] text-ink-2">Cuando los datos vuelvan a cargar, aquí verás el resumen y las recomendaciones.</p>
                 ) : (
                   <div key="sk" className="hud-scroll min-h-0"><PanelSkeleton /></div>
                 )
@@ -111,7 +111,7 @@ export function LeftPanel() {
             aria-label="Mostrar panel de resumen"
             title="Mostrar panel"
             initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}
-            className="hud-pill hud-pressable pointer-events-auto absolute z-[25] grid h-11 w-11 place-items-center text-ink-2 transition-colors hover:text-ink"
+            className="hud-pill hud-pressable pointer-events-auto absolute z-[25] grid h-11 w-11 place-items-center rounded-[14px] border border-line bg-panel text-ink-2 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)] transition-colors hover:bg-panel-solid hover:text-ink"
             style={{ left: EDGE, top }}
           >
             <PanelLeftOpen size={18} />

@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { useMemo, type CSSProperties } from 'react'
 import type { SiteLevel } from '@shared/sites'
 import { LIMA_ID } from './leaflet'
-import { LABEL_HEIGHT, LABEL_WIDTH, LEVEL_SYMBOL, monthlyMoney, placeLabels, siteLabel, sourceLabel, TARGET_SIZE, type Point, type PortfolioSite, type Rect } from './model'
+import { LABEL_HEIGHT, LABEL_WIDTH, LEVEL_SYMBOL, monthlyMoney, placeLabels, siteLabel, TARGET_SIZE, type Point, type PortfolioSite, type Rect } from './model'
 import type { RankingProps } from './PortfolioPanels'
 
 export interface MapGeometry {
@@ -89,7 +89,6 @@ export function MapMarkers({ anchors, geometry, markerSites, limaSites, clusterL
               <span className="portfolio-marker-symbol" aria-hidden="true">{LEVEL_SYMBOL[level]}</span>
               <strong>{monthlyMoney(site?.figures.avoidableMonthlyPEN ?? clusterTotal)}</strong>
               <span className="portfolio-marker-name">{site?.short ?? `Lima · ${limaSites.length} tiendas`}</span>
-              <span className="portfolio-marker-source">{site ? sourceLabel(site, ranking.pilotReady) : 'Cifras de demostración'}</span>
             </button>
           </>
         )}

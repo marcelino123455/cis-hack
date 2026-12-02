@@ -1,18 +1,17 @@
-import { Environment, Grid, Lightformer, MeshReflectorMaterial } from '@react-three/drei'
+import { Environment, Grid, Lightformer } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
-  AdditiveBlending, BackSide, Color, DirectionalLight, type Fog, type HemisphereLight, type InstancedMesh, type Mesh,
+  BackSide, Color, DirectionalLight, type Fog, type HemisphereLight, type InstancedMesh, type Mesh,
   type MeshBasicMaterial, type MeshStandardMaterial, Object3D, RepeatWrapping, ShaderMaterial,
 } from 'three'
 import { YARD } from './layout'
 import { env } from './live'
 import { noRaycast } from './Part'
-import { rng } from './palette'
-import { facadeTexture, radialAlphaTexture, windowsTexture } from './textures'
+import { SCENE_BG, SCENE_GROUND, SCENE_SKY, rng } from './palette'
+import { facadeTexture, windowsTexture } from './textures'
 
 const dummy = new Object3D()
-const POOL_DAY = new Color('#a8c6ee')
 
 // ───────────────────────── Cielo ─────────────────────────
 
@@ -26,24 +25,13 @@ void main(){
 }`
 
 const skyFrag = /* glsl */ `
-uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uStars; uniform float uTime;
+uniform vec3 uTop; uniform vec3 uHor;
 varying vec3 vDir;
-float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main(){
-  vec3 d = normalize(vDir);
-  float h = d.y;
-  float t = smoothstep(-0.02, 0.65, h);
+  float t = smoothstep(-0.25, 0.65, normalize(vDir).y);
   vec3 col = mix(uHor, uTop, pow(t, 0.62));
-  col = mix(col, uHor * 0.92, smoothstep(0.0, -0.2, h));
-  float sd = max(dot(d, uSunDir), 0.0);
-  col += uSunCol * (pow(sd, 1400.0) * 3.0 + pow(sd, 70.0) * 0.22 + pow(sd, 5.0) * 0.07);
-  if (uStars > 0.01 && h > 0.02) {
-    vec3 g = floor(d * 260.0);
-    float n = hash(g);
-    float s = step(0.9965, n) * (0.55 + 0.45 * sin(uTime * 1.7 + n * 90.0));
-    col += vec3(0.75, 0.85, 1.0) * s * uStars * smoothstep(0.02, 0.35, h) * 1.2;
-  }
   gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
 }`
 
 function Sky() {
@@ -59,8 +47,7 @@ function Sky() {
         fog: false,
         toneMapped: false,
         uniforms: {
-          uTop: { value: new Color() }, uHor: { value: new Color() }, uSunDir: { value: env.atm.sunDir.clone() },
-          uSunCol: { value: new Color() }, uStars: { value: 0 }, uTime: { value: 0 },
+          uTop: { value: new Color(SCENE_SKY) }, uHor: { value: new Color(SCENE_BG) },
         },
       }),
     [],
@@ -71,10 +58,6 @@ function Sky() {
     const u = mat.uniforms
     u.uTop.value.copy(a.top)
     u.uHor.value.copy(a.horizon)
-    u.uSunDir.value.copy(a.sunDir)
-    u.uSunCol.value.copy(a.sunColor).multiplyScalar(0.8)
-    u.uStars.value = a.starsAlpha
-    u.uTime.value = env.time
     if (mesh.current) mesh.current.position.copy(camera.position)
   })
   return (
@@ -101,26 +84,25 @@ function Lights() {
   useFrame(() => {
     const a = env.atm
     const s = sun.current
-    const attScale = 1 - 0.28 * env.attentionMix
     if (s) {
       s.position.set(12 + a.sunDir.x * 100, a.sunDir.y * 100, a.sunDir.z * 100)
       s.color.copy(a.sunColor)
-      s.intensity = a.sunIntensity * attScale
+      s.intensity = a.sunIntensity * (1 - 0.18 * env.attentionMix)
     }
     const h = hemi.current
-    if (h) { h.color.copy(a.hemiSky); h.groundColor.copy(a.hemiGround); h.intensity = a.hemiIntensity * attScale }
+    if (h) { h.color.copy(a.hemiSky); h.groundColor.copy(a.hemiGround); h.intensity = a.hemiIntensity }
     if (fog.current) fog.current.color.copy(a.fog)
-    scene.environmentIntensity = a.envIntensity * attScale
+    scene.environmentIntensity = a.envIntensity
     if (env.shadowDirty) { gl.shadowMap.needsUpdate = true; env.shadowDirty = false }
   })
   return (
     <>
-      <fog ref={fog} attach="fog" args={['#0a1430', 110, 380]} />
-      <hemisphereLight ref={hemi} args={['#8fb8e0', '#243040', 0.7]} />
+      <fog ref={fog} attach="fog" args={[SCENE_BG, 110, 380]} />
+      <hemisphereLight ref={hemi} args={['#f5f9ff', '#d7e0ea', 1.15]} />
       <directionalLight
         ref={sun}
         position={[40, 80, 40]}
-        intensity={2}
+        intensity={0.85}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-62}
@@ -133,9 +115,9 @@ function Lights() {
         shadow-normalBias={0.06}
       />
       <Environment resolution={256} frames={1} background={false}>
-        <Lightformer form="rect" intensity={2.4} color="#a8c8ff" position={[0, 10, -14]} scale={[26, 7, 1]} />
-        <Lightformer form="rect" intensity={1.8} color="#ffd9b0" position={[-14, 5, 10]} rotation-y={Math.PI / 2.4} scale={[14, 5, 1]} />
-        <Lightformer form="rect" intensity={1.3} color="#8fb0ff" position={[16, 6, 12]} rotation-y={-Math.PI / 2.4} scale={[14, 5, 1]} />
+        <Lightformer form="rect" intensity={2.4} color="#e4eef9" position={[0, 10, -14]} scale={[26, 7, 1]} />
+        <Lightformer form="rect" intensity={1.8} color="#fff3e5" position={[-14, 5, 10]} rotation-y={Math.PI / 2.4} scale={[14, 5, 1]} />
+        <Lightformer form="rect" intensity={1.3} color="#edf3fb" position={[16, 6, 12]} rotation-y={-Math.PI / 2.4} scale={[14, 5, 1]} />
         <Lightformer form="ring" intensity={2.2} color="#ffffff" position={[0, 16, 0]} rotation-x={Math.PI / 2} scale={10} />
       </Environment>
     </>
@@ -144,61 +126,26 @@ function Lights() {
 
 // ───────────────────────── Suelo ─────────────────────────
 
-function Ground({ quality }: { quality: number }) {
-  const alpha = useMemo(() => radialAlphaTexture(), [])
-  const base = useRef<MeshStandardMaterial>(null)
-  const refl = useRef<Mesh>(null)
-  const reflMat = useRef<MeshStandardMaterial>(null)
-  const poolMat = useRef<MeshBasicMaterial>(null)
-  useFrame(() => {
-    if (base.current) base.current.color.copy(env.atm.groundColor)
-    if (reflMat.current) reflMat.current.color.copy(env.atm.groundColor).multiplyScalar(0.5)
-    if (poolMat.current) {
-      poolMat.current.color.set('#5e8fd8').lerp(POOL_DAY, env.atm.day * 0.6)
-      poolMat.current.opacity = 0.07 + 0.05 * env.night
-    }
-  })
+function Ground() {
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.06, 0]} receiveShadow raycast={noRaycast}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.06, 0]} raycast={noRaycast}>
         <circleGeometry args={[900, 64]} />
-        <meshStandardMaterial ref={base} color="#0d1420" roughness={0.95} metalness={0.05} />
+        <meshBasicMaterial color={SCENE_GROUND} />
       </mesh>
-      {quality < 2 && (
-      <mesh ref={refl} rotation={[-Math.PI / 2, 0, 0]} position={[12, -0.02, 0]} receiveShadow raycast={noRaycast}>
-        <circleGeometry args={[105, 64]} />
-        <MeshReflectorMaterial
-          ref={reflMat as never}
-          resolution={512}
-          mirror={0.8}
-          mixBlur={2}
-          mixStrength={3.2}
-          blur={[180, 40]}
-          depthScale={0.8}
-          minDepthThreshold={0.4}
-          maxDepthThreshold={1.4}
-          roughness={0.6}
-          metalness={0.5}
-          color="#0e1520"
-          transparent
-          alphaMap={alpha}
-        />
-      </mesh>
-      )}
-      {/* charco de luz: concentra la mirada en la tienda */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[10, -0.015, 0]} renderOrder={1} raycast={noRaycast}>
-        <circleGeometry args={[70, 64]} />
-        <meshBasicMaterial ref={poolMat} color="#5e8fd8" transparent opacity={0.22} alphaMap={alpha} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.055, 0]} renderOrder={1} receiveShadow raycast={noRaycast}>
+        <circleGeometry args={[120, 64]} />
+        <shadowMaterial color="#475569" opacity={0.18} depthWrite={false} />
       </mesh>
       <Grid
         position={[12, -0.008, 0]}
         args={[260, 260]}
         cellSize={6}
         cellThickness={0.35}
-        cellColor="#2a3f5f"
+        cellColor="#d0d8df"
         sectionSize={30}
         sectionThickness={0.7}
-        sectionColor="#3d6694"
+        sectionColor="#c7d0d9"
         fadeDistance={150}
         fadeStrength={1.6}
         infiniteGrid={false}
@@ -211,7 +158,6 @@ function Ground({ quality }: { quality: number }) {
 /** Acera alrededor del edificio y calles. */
 function Streets() {
   const dashes = useRef<InstancedMesh>(null)
-  const dashMat = useRef<MeshBasicMaterial>(null)
   const lamps = useRef<InstancedMesh>(null)
   const lampMat = useRef<MeshBasicMaterial>(null)
   const lampPos = useMemo(() => {
@@ -238,35 +184,34 @@ function Streets() {
     }
   }, [lampPos])
   useFrame(() => {
-    if (dashMat.current) dashMat.current.color.setScalar(0.1 + 0.18 * (1 - env.night * 0.4))
-    if (lampMat.current) lampMat.current.color.setRGB(1.0, 0.82, 0.55).multiplyScalar(0.25 + 6 * env.night)
+    if (lampMat.current) lampMat.current.color.setRGB(1.0, 0.82, 0.55).multiplyScalar(0.45 + 0.5 * env.night)
   })
   return (
     <group>
       {/* calzada sur y acera */}
       <mesh position={[0, -0.03, 31]} receiveShadow raycast={noRaycast}>
         <boxGeometry args={[520, 0.06, 13]} />
-        <meshStandardMaterial color="#0a0e15" roughness={0.75} metalness={0.15} />
+        <meshStandardMaterial color="#cbd6e0" roughness={0.85} />
       </mesh>
       <mesh position={[0, -0.01, 22.6]} receiveShadow raycast={noRaycast}>
         <boxGeometry args={[520, 0.08, 3.4]} />
-        <meshStandardMaterial color="#1b2330" roughness={0.9} metalness={0.05} />
+        <meshStandardMaterial color="#e9eef3" roughness={0.9} />
       </mesh>
       <instancedMesh ref={dashes} args={[undefined, undefined, dashN]} frustumCulled={false} raycast={noRaycast}>
         <boxGeometry args={[3, 0.03, 0.16]} />
-        <meshBasicMaterial ref={dashMat} color="#8091a8" toneMapped={false} />
+        <meshBasicMaterial color="#f5f6f9" toneMapped={false} />
       </instancedMesh>
       {/* calle oeste */}
       <mesh position={[-66, -0.03, 0]} receiveShadow raycast={noRaycast}>
         <boxGeometry args={[12, 0.06, 520]} />
-        <meshStandardMaterial color="#0a0e15" roughness={0.75} metalness={0.15} />
+        <meshStandardMaterial color="#cbd6e0" roughness={0.85} />
       </mesh>
       {/* faroles */}
       {lampPos.map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
           <mesh position={[0, 3.8, 0]} castShadow>
             <cylinderGeometry args={[0.07, 0.1, 7.6, 8]} />
-            <meshStandardMaterial color="#2a323e" roughness={0.5} metalness={0.8} />
+            <meshStandardMaterial color="#9fb0bf" roughness={0.65} metalness={0.2} />
           </mesh>
         </group>
       ))}
@@ -331,7 +276,7 @@ function Neighbors() {
       list.forEach((b, i) => {
         dummy.position.set(b.x, b.h / 2, b.z); dummy.scale.set(b.w, b.h, b.d); dummy.rotation.set(0, 0, 0); dummy.updateMatrix()
         m.setMatrixAt(i, dummy.matrix)
-        m.setColorAt(i, c.setHSL(0.6 + ((i * 7) % 5) * 0.01, 0.16, 0.2 + ((i * 13) % 7) * 0.018))
+        m.setColorAt(i, c.setHSL(0.6 + ((i * 7) % 5) * 0.01, 0.12, 0.74 + ((i * 13) % 7) * 0.018))
       })
       m.instanceMatrix.needsUpdate = true
       if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -339,7 +284,7 @@ function Neighbors() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classes])
   useFrame(() => {
-    const k = 0.02 + 0.55 * env.night
+    const k = 0.02 + 0.18 * env.night
     for (const m of mats.current) if (m) m.emissiveIntensity = k
   })
   return (
@@ -386,10 +331,10 @@ function Trees() {
       trunk.current?.setMatrixAt(i, dummy.matrix)
       dummy.position.set(t.x, 3.6 * t.s, t.z); dummy.scale.set(t.s, t.s * 0.9, t.s); dummy.rotation.set(0, t.h * 6, 0); dummy.updateMatrix()
       crownA.current?.setMatrixAt(i, dummy.matrix)
-      crownA.current?.setColorAt(i, c.setHSL(0.42 + t.h * 0.05, 0.3, 0.11 + t.h * 0.05))
+      crownA.current?.setColorAt(i, c.setHSL(0.42 + t.h * 0.05, 0.23, 0.41 + t.h * 0.08))
       dummy.position.set(t.x + 0.2 * t.s, 5.3 * t.s, t.z - 0.1 * t.s); dummy.scale.set(t.s * 0.65, t.s * 0.65, t.s * 0.65); dummy.rotation.set(0.2, t.h * 4, 0); dummy.updateMatrix()
       crownB.current?.setMatrixAt(i, dummy.matrix)
-      crownB.current?.setColorAt(i, c.setHSL(0.4 + t.h * 0.05, 0.32, 0.14 + t.h * 0.05))
+      crownB.current?.setColorAt(i, c.setHSL(0.4 + t.h * 0.05, 0.26, 0.46 + t.h * 0.08))
     })
     for (const m of [trunk.current, crownA.current, crownB.current]) {
       if (!m) continue
@@ -401,7 +346,7 @@ function Trees() {
     <group>
       <instancedMesh ref={trunk} args={[undefined, undefined, list.length]} castShadow frustumCulled={false} raycast={noRaycast}>
         <cylinderGeometry args={[0.14, 0.2, 2.4, 6]} />
-        <meshStandardMaterial color="#2a2018" roughness={0.9} />
+        <meshStandardMaterial color="#a09689" roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={crownA} args={[undefined, undefined, list.length]} castShadow receiveShadow frustumCulled={false} raycast={noRaycast}>
         <icosahedronGeometry args={[1.45, 0]} />
@@ -415,12 +360,12 @@ function Trees() {
   )
 }
 
-export function World({ quality }: { quality: number }) {
+export function World() {
   return (
     <>
       <Sky />
       <Lights />
-      <Ground quality={quality} />
+      <Ground />
       <Streets />
       <Neighbors />
       <Trees />

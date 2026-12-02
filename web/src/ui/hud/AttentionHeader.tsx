@@ -18,7 +18,7 @@ import { useHud } from './layout'
 import { EDGE, PANEL_TOP } from './model'
 
 /** Desplazamiento vertical extra (px) cuando la tienda abierta muestra el aviso de demostración. */
-export const DEMO_BANNER_OFFSET = 38
+export const DEMO_BANNER_OFFSET = 44
 
 export function useDemoBannerOffset(): number {
   const screen = useUI((s) => s.screen)
@@ -32,11 +32,9 @@ export function useDemoBannerOffset(): number {
 export function DemoSiteBanner() {
   const screen = useUI((s) => s.screen)
   const siteId = useUI((s) => s.siteId)
-  const { w } = useViewport()
   if (screen !== 'site') return null
   const site = siteById(siteId)
   if (!site || site.connected) return null
-  const compact = w < 640
 
   return (
     <div
@@ -46,14 +44,12 @@ export function DemoSiteBanner() {
       style={{ top: PANEL_TOP - 2 }}
     >
       <div
-        className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full bg-[#14171f]/90 px-3 py-1 text-[12px] font-medium text-ink shadow-[0_0_0_1px_rgba(255,185,56,0.38)_inset,0_10px_28px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+        className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full border border-[rgb(180_83_9/0.28)] px-4 py-1.5 text-[13.5px] font-medium text-warn shadow-[0_8px_24px_-12px_rgb(31_41_46/0.18)] backdrop-blur-xl"
+        style={{ background: 'linear-gradient(0deg, rgb(180 83 9 / 0.10), rgb(180 83 9 / 0.10)), rgb(255 255 255 / 0.94)' }}
       >
-        <Info size={14} className="shrink-0 text-warn" aria-hidden="true" />
+        <Info size={15} className="shrink-0 text-warn" aria-hidden="true" />
         <span className="min-w-0 truncate">
-          <strong className="font-semibold text-warn">Tienda de demostración</strong>
-          {compact
-            ? ' · maqueta y cifras de ejemplo'
-            : ' · mostramos la maqueta y las cifras de la tienda piloto como ejemplo'}
+          <strong className="font-semibold text-warn">Tienda de demostración</strong> · cifras de ejemplo
         </span>
       </div>
     </div>
@@ -107,17 +103,16 @@ export function AttentionHeader() {
     return (
       <div
         className="pointer-events-none absolute z-[26] flex items-center gap-2"
-        style={{ left: EDGE + 52, top }}
+        style={{ left: EDGE + 56, top }}
       >
         <button
           type="button"
           onClick={() => setAttentionMode(true)}
-          className="hud-pill hud-pressable pointer-events-auto inline-flex h-11 items-center gap-2 px-3.5 text-[12.5px] font-medium text-ink hover:bg-white/[0.08]"
-          title="Resaltar solo los 3 principales focos de pérdida"
+          className="hud-pill hud-pressable pointer-events-auto inline-flex h-11 items-center gap-2 rounded-[14px] border border-line bg-panel px-4 text-[14px] font-medium text-ink shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)] hover:bg-panel-solid"
         >
-          <span className="h-2 w-2 shrink-0 rounded-full bg-[#ff4d4d] shadow-[0_0_10px_#ff4d4d]" aria-hidden="true" />
-          <Target size={14} className="shrink-0 text-[#ff7a7a]" aria-hidden="true" />
-          <span>{w < 460 ? 'Focos rojos' : 'Ver focos de pérdida'}</span>
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-hot" aria-hidden="true" />
+          <Target size={15} className="shrink-0 text-hot" aria-hidden="true" />
+          <span>{w < 460 ? 'Focos' : 'Ver focos de pérdida'}</span>
         </button>
       </div>
     )
@@ -131,17 +126,17 @@ export function AttentionHeader() {
     <section
       aria-label="Resumen de ahorro de la tienda"
       className="pointer-events-none absolute z-[24]"
-      style={{ left: EDGE, right: narrow ? EDGE : undefined, top, maxWidth: narrow ? undefined : 460 }}
+      style={{ left: EDGE, right: narrow ? EDGE : undefined, top, maxWidth: narrow ? undefined : 480 }}
     >
       <div
         className="inline-block max-w-full rounded-2xl px-1 py-0.5"
-        style={{ textShadow: '0 2px 18px rgba(5, 7, 11, 0.92), 0 1px 4px rgba(5, 7, 11, 0.9)' }}
+        style={{ textShadow: '0 1px 12px rgb(255 255 255 / 0.92), 0 0 3px rgb(245 246 249 / 0.95)' }}
       >
         {veryNarrow && site && (
-          <p className="mb-0.5 text-[12px] font-medium text-ink-2">{site.name}</p>
+          <p className="mb-0.5 text-[13.5px] font-medium text-ink-2">{site.name}</p>
         )}
-        <h1 className={cx('font-semibold leading-[1.18] tracking-[-0.025em] text-ink', narrow ? 'text-[19px]' : 'text-[24px]')}>
-          Esta tienda puede ahorrar{' '}
+        <h1 className={cx('font-semibold leading-[1.18] tracking-[-0.025em] text-ink', narrow ? 'text-[20px]' : 'text-[26px]')}>
+          Ahorra{' '}
           {summary ? (
             <span className="whitespace-nowrap text-volt">
               <AnimatedNumber value={savingsBase} format={fmtPEN} className="num font-semibold text-volt" duration={0.7} />{' '}
@@ -150,15 +145,14 @@ export function AttentionHeader() {
           ) : (
             <span className="text-volt">…</span>
           )}
-          .
         </h1>
-        <p className={cx('mt-1 flex items-center gap-2 text-ink-2', narrow ? 'text-[13px]' : 'text-[14px]')}>
-          <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff4d4d] shadow-[0_0_10px_#ff4d4d]" aria-hidden="true" />
-          <span>Toca los puntos rojos para ver qué hacer.</span>
+        <p className={cx('mt-1.5 flex items-center gap-2 text-ink-2', narrow ? 'text-[14px]' : 'text-[15px]')}>
+          <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-hot" aria-hidden="true" />
+          <span>Toca un punto rojo para ver qué hacer.</span>
         </p>
       </div>
 
-      <div className="pointer-events-auto mt-2.5 flex flex-wrap items-center gap-2">
+      <div className="pointer-events-auto mt-3 flex flex-wrap items-center gap-2.5">
         {findingsCount > 0 && (
           <button
             type="button"
@@ -166,23 +160,22 @@ export function AttentionHeader() {
               setTab('findings')
               setLeftOpen(true)
             }}
-            className="hud-pill hud-pressable inline-flex h-10 items-center gap-2 px-3 text-[12.5px] font-medium text-ink hover:bg-white/[0.09]"
+            style={{ background: 'var(--gradient-zeia)' }}
+            className="hud-pressable inline-flex h-11 items-center gap-2 rounded-[13px] px-4 text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.28)] hover:brightness-95"
           >
-            <ListChecks size={15} className="shrink-0 text-volt" aria-hidden="true" />
+            <ListChecks size={16} className="shrink-0" aria-hidden="true" />
             <span>
-              {veryNarrow ? 'Recomendaciones' : 'Todas las recomendaciones'}{' '}
-              <span className="num text-ink-2">({findingsCount})</span>
+              Recomendaciones <span className="num">({findingsCount})</span>
             </span>
           </button>
         )}
         <button
           type="button"
           onClick={() => setAttentionMode(false)}
-          className="hud-pill hud-pressable inline-flex h-10 items-center gap-2 px-3 text-[12.5px] font-medium text-ink-2 hover:bg-white/[0.08] hover:text-ink"
-          title="Ver el consumo de todos los equipos con brillo normal"
+          className="hud-pill hud-pressable inline-flex h-11 items-center gap-2 rounded-[14px] border border-line bg-panel px-4 text-[14px] font-medium text-ink-2 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)] hover:bg-panel-solid hover:text-ink"
         >
-          <Eye size={15} className="shrink-0" aria-hidden="true" />
-          <span>{veryNarrow ? 'Ver edificio' : 'Ver todo el edificio'}</span>
+          <Eye size={16} className="shrink-0" aria-hidden="true" />
+          <span>{veryNarrow ? 'Edificio' : 'Ver edificio completo'}</span>
         </button>
       </div>
     </section>

@@ -4,7 +4,7 @@ import { monthLongLabel, type MonthFacts } from '@shared/months'
 import { useUI } from '../../store'
 import { useDataset, useMonthFacts } from '../../data/useDataset'
 import { hrefToBi } from '../../nav'
-import { GROUP_COLOR, fmtKw, fmtNum, fmtPEN } from '../../theme'
+import { fmtKw, fmtNum, fmtPEN } from '../../theme'
 import { AnimatedNumber, Disclosure, cx } from './kit'
 import { DayStrip } from './charts'
 import { MAIN_GROUPS, fmtPct, hh, useMonthFlashRef, type MainGroup, type Model } from './model'
@@ -15,6 +15,12 @@ const SPLIT_LABEL: Record<MainGroup, string> = {
   hvac: 'Aire acondicionado',
   lighting: 'Luces',
   emergency: 'Otros',
+}
+
+const SPLIT_COLOR: Record<MainGroup, string> = {
+  hvac: '#046bd2',
+  lighting: '#0b8f7c',
+  emergency: '#0891b2',
 }
 
 function EnergySplit({ m }: { m: Model }) {
@@ -38,18 +44,18 @@ function EnergySplit({ m }: { m: Model }) {
   useEffect(() => clearPreview, [])
 
   return (
-    <section className="hud-card px-4 py-3" aria-labelledby="energy-split-title">
-      <h2 id="energy-split-title" className="text-[14px] font-semibold text-ink">¿Dónde se va la energía?</h2>
+    <section className="rounded-[14px] border border-line bg-panel-solid px-4 py-3.5 shadow-[0_2px_10px_-4px_rgb(31_41_46/0.08)]" aria-labelledby="energy-split-title">
+      <h2 id="energy-split-title" className="text-[15px] font-semibold text-ink">Dónde se va la luz</h2>
       <ul className="mt-2 divide-y divide-line">
         {MAIN_GROUPS.map((group) => (
           <li
             key={group}
             onMouseEnter={() => highlightGroup(group)} onMouseLeave={clearPreview}
-            className="flex items-center gap-2.5 py-2 text-[13px] hover:bg-white/[0.045]"
+            className="flex items-center gap-2.5 py-2 text-[14px] hover:bg-ink/[0.04]"
           >
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: GROUP_COLOR[group] }} />
+            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: SPLIT_COLOR[group] }} />
             <span className="flex-1 text-ink-2">{SPLIT_LABEL[group]}</span>
-            <span className="num font-medium text-ink">{fmtPct(m.summary.energy.sharePct[group], 0)}</span>
+            <span className="num text-[15px] font-semibold text-ink">{fmtPct(m.summary.energy.sharePct[group], 0)}</span>
           </li>
         ))}
       </ul>
@@ -60,37 +66,35 @@ function EnergySplit({ m }: { m: Model }) {
 function StoreDetails({ m }: { m: Model }) {
   const advanced = useHud((s) => s.advanced)
   const dataFinding = useDataset((s) => s.findings.find((f) => f.category === 'datos'))
-  const { demand, energy, topEquipment, dataQuality } = m.summary
+  const { money, demand, energy, topEquipment, dataQuality } = m.summary
   const [open, close] = energy.storeOpenHours
   const groups = m.groupSeries('weekday')
   const total = groups.hvac.map((kw, hour) => kw + groups.lighting[hour] + groups.emergency[hour])
+  const taxNote = money.igvIncluded === false ? 'Montos sin impuesto a las ventas.' : money.igvIncluded ? 'Montos con impuesto a las ventas.' : null
 
   return (
-    <Disclosure label="Sobre estos datos">
-      <div className="space-y-3 divide-y divide-line">
+    <Disclosure label="Ver más detalle">
+      <div className="space-y-3.5 divide-y divide-line text-[13.5px]">
         <p>
-          Lo medido explica cerca del <strong className="text-ink">{fmtPct(energy.coverageVsBillPct, 0)}</strong> de la energía que aparece en el recibo.
+          {taxNote && <span className="block text-ink-3">{taxNote} </span>}
+          Los medidores explican cerca del <strong className="text-ink">{fmtPct(energy.coverageVsBillPct, 0)}</strong> del recibo.
           {dataFinding && (
             <button
               type="button" onClick={() => showFinding(dataFinding)}
-              className="mt-1 block rounded text-left font-medium text-cool hover:underline"
+              className="mt-1.5 block rounded text-left text-[14px] font-medium text-volt-dim hover:underline"
             >
-              Ver cómo ampliar la medición
+              Cómo ampliar la medición
             </button>
           )}
         </p>
         <section className="pt-3">
-          <h3 className="font-medium text-ink">El pico de potencia que se cobra cada mes</h3>
-          <p>Llegó a <span className="num">{fmtKw(Math.max(demand.maxHpKw, demand.maxHfpKw))}</span> de los <span className="num">{fmtKw(demand.contractedKw)}</span> contratados.</p>
+          <h3 className="font-semibold text-ink">Consumo con tienda cerrada</h3>
+          <p className="mb-2 mt-0.5">Entre las {hh(close)} y las {hh(open)} se usa el <span className="num font-semibold text-ink">{fmtPct(energy.closedHoursPct, 0)}</span> de la luz medida.</p>
+          <DayStrip values={total} open={open} close={close} height={72} />
         </section>
         <section className="pt-3">
-          <h3 className="font-medium text-ink">Energía con la tienda cerrada</h3>
-          <p className="mb-2">Entre las {hh(close)} y las {hh(open)} se usa el <span className="num">{fmtPct(energy.closedHoursPct, 0)}</span> de la energía medida.</p>
-          <DayStrip values={total} open={open} close={close} />
-        </section>
-        <section className="pt-3">
-          <h3 className="font-medium text-ink">Equipos que más consumen</h3>
-          <ul className="mt-1">
+          <h3 className="font-semibold text-ink">Equipos que más gastan</h3>
+          <ul className="mt-1.5 space-y-0.5">
             {topEquipment.slice(0, 5).map(({ id, pct }) => {
               const equipment = m.byId[id]
               if (!equipment) return null
@@ -105,15 +109,19 @@ function StoreDetails({ m }: { m: Model }) {
                       ui.flyTo(id)
                     }}
                     onMouseEnter={() => useUI.getState().hover(id)} onMouseLeave={() => useUI.getState().hover(null)}
-                    className="flex w-full justify-between gap-2 rounded-lg py-1.5 text-left hover:text-ink"
+                    className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg py-1.5 text-left hover:text-ink"
                   >
                     <span>{equipment.name}</span>
-                    <span className="num shrink-0">{fmtPct(pct)}</span>
+                    <span className="num shrink-0 font-semibold">{fmtPct(pct)}</span>
                   </button>
                 </li>
               )
             })}
           </ul>
+        </section>
+        <section className="pt-3">
+          <h3 className="font-semibold text-ink">Pico mensual</h3>
+          <p className="mt-0.5">Llegó a <span className="num text-ink">{fmtKw(Math.max(demand.maxHpKw, demand.maxHfpKw))}</span> de <span className="num text-ink">{fmtKw(demand.contractedKw)}</span> contratados.</p>
         </section>
         {advanced && dataQuality.length > 0 && (
           <ul className="list-disc space-y-1 pl-4 pt-3">{dataQuality.map((note) => <li key={note}>{note}</li>)}</ul>
@@ -139,12 +147,12 @@ function monthSummarySentence(facts: MonthFacts, all: MonthFacts[]): { text: str
     const firstJump = all.find((f, i) => i > 0 && base && base.billPEN > 0 && f.billPEN > base.billPEN * 1.25)
     if (firstJump) {
       return {
-        text: `Mes de referencia del periodo: el recibo todavía tenía la tarifa baja antes de subir desde ${monthLongLabel(firstJump.month).toLowerCase()}.`,
+        text: `Tarifa base antes del aumento que empezó en ${monthLongLabel(firstJump.month).toLowerCase()}.`,
         priceSpike: false,
       }
     }
     return {
-      text: 'Mes de referencia del periodo para comparar el consumo y el recibo de los meses siguientes.',
+      text: 'Mes base para comparar los recibos siguientes.',
       priceSpike: false,
     }
   }
@@ -155,36 +163,36 @@ function monthSummarySentence(facts: MonthFacts, all: MonthFacts[]): { text: str
 
   if (Math.abs(energyDelta) < 0.12 && billDelta > 0.25) {
     return {
-      text: `Consumió casi lo mismo que en ${baseName}, pero el recibo fue ${fmtNum(billRatio, 1)} veces mayor: lo que cambió fue el precio de la energía.`,
+      text: `Consumo similar a ${baseName}, pero el recibo subió ${fmtNum(billRatio, 1)} veces por el precio de la luz.`,
       priceSpike: true,
     }
   }
   if (billDelta > 0.25) {
     return {
-      text: `El recibo fue ${fmtNum(billRatio, 1)} veces el de ${baseName}, por mayor consumo y variación en el precio de la energía.`,
+      text: `El recibo fue ${fmtNum(billRatio, 1)} veces el de ${baseName} por mayor consumo y precio.`,
       priceSpike: true,
     }
   }
   if (Math.abs(energyDelta) < 0.12 && Math.abs(billDelta) <= 0.15) {
     return {
-      text: `Consumió y pagó casi lo mismo que en ${baseName}, sin saltos importantes en la tarifa.`,
+      text: `Consumo y recibo muy parecidos a ${baseName}.`,
       priceSpike: false,
     }
   }
   if (energyDelta >= 0.12) {
     return {
-      text: `El consumo subió respecto a ${baseName}, lo que explica la mayor parte del cambio en el recibo.`,
+      text: `El consumo subió frente a ${baseName} y elevó el recibo.`,
       priceSpike: false,
     }
   }
   if (energyDelta <= -0.12) {
     return {
-      text: `El consumo bajó respecto a ${baseName}, reduciendo la energía facturada del mes.`,
+      text: `El consumo bajó frente a ${baseName} y redujo el recibo.`,
       priceSpike: false,
     }
   }
   return {
-    text: `El recibo varió moderadamente frente a ${baseName} según el consumo del mes.`,
+    text: `El recibo varió levemente frente a ${baseName}.`,
     priceSpike: false,
   }
 }
@@ -205,7 +213,7 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
   const synthesis = monthSummarySentence(facts, allFacts)
 
   const billComparison = isFirst
-    ? 'Primer mes del periodo'
+    ? 'Primer mes registrado'
     : billRatio >= 1.25
       ? `${fmtNum(billRatio, 1)} veces el de ${baseName}`
       : Math.abs(billRatio - 1) < 0.03
@@ -229,56 +237,43 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
   const billedSplitTotal = facts.hpMWh + facts.hfpMWh
   const hpPct = billedSplitTotal > 0 ? (facts.hpMWh / billedSplitTotal) * 100 : 0
   const hfpPct = billedSplitTotal > 0 ? (facts.hfpMWh / billedSplitTotal) * 100 : 0
-  const { findingsCount } = m.summary.savings
+  const { annualPEN, findingsCount } = m.summary.savings
 
   return (
-    <div className="flex flex-col gap-3 px-4 pb-4 pt-3.5">
-      <div ref={flashRef} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3.5 px-4 pb-4 pt-4">
+      <div ref={flashRef} className="flex flex-col gap-3.5">
         {/* Cifra 1: Recibo del mes */}
-        <section className="px-1 py-0.5" aria-labelledby="month-bill-title">
+        <section className="px-1" aria-labelledby="month-bill-title">
           <h2 id="month-bill-title" className="text-[14px] font-medium text-ink-2">
             Recibo de {monthName}
           </h2>
-          <p className="num mt-1 text-[38px] font-medium leading-tight tracking-[-0.05em] text-ink">
+          <p className="num mt-1 text-[38px] font-semibold leading-tight tracking-[-0.04em] text-ink">
             {fmtPEN(facts.billPEN)}
           </p>
-          <p className="mt-1 text-[12px] text-ink-3">
-            <span className={cx(billRatio >= 1.25 && 'font-medium text-warn')}>{billComparison}</span>
-            {' · sin impuesto a las ventas.'}
+          <p className={cx('mt-1 text-[14px]', billRatio >= 1.25 ? 'font-semibold text-hot' : 'text-ink-3')}>
+            {billComparison}
           </p>
         </section>
 
-        {/* Cifra 2: Precio de la energía */}
-        <section className="hud-card px-3.5 py-2.5" aria-labelledby="month-price-title">
-          <h3 id="month-price-title" className="text-[12px] font-medium text-ink-3">La energía costó</h3>
-          <p className="num mt-0.5 text-[22px] font-medium leading-tight tracking-[-0.03em] text-ink">
-            {facts.energyPriceUSDperMWh > 0
-              ? `US$ ${fmtNum(facts.energyPriceUSDperMWh, facts.energyPriceUSDperMWh < 10 ? 1 : 0)} por MWh`
-              : 'Sin dato en recibo'}
+        {/* Cifra 2: Ahorro anual */}
+        <section
+          className="rounded-[14px] border border-[rgb(11_143_124/0.28)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff] px-4 py-3.5 shadow-[0_2px_12px_-4px_rgb(31_41_46/0.08)]"
+          aria-labelledby="month-savings-title"
+        >
+          <h3 id="month-savings-title" className="text-[14px] font-medium text-ink-2">Puedes ahorrar</h3>
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className="num text-[30px] font-semibold leading-tight tracking-[-0.035em] text-volt">{fmtPEN(annualPEN.base)}</span>
+            <span className="text-[14px] text-ink-2">al año</span>
           </p>
-          {priceComparison && (
-            <p className={cx('mt-0.5 text-[12px]', priceRatio >= 1.25 ? 'font-medium text-warn' : 'text-ink-3')}>
-              {priceComparison}
-            </p>
-          )}
         </section>
 
-        {/* Cifra 3: Pico del mes */}
-        <section className="hud-card px-3.5 py-2.5" aria-labelledby="month-peak-title">
-          <h3 id="month-peak-title" className="text-[12px] font-medium text-ink-3">Pico del mes</h3>
-          <p className="num mt-0.5 text-[22px] font-medium leading-tight tracking-[-0.03em] text-ink">
-            {fmtKw(facts.maxDemandKw)}
-          </p>
-          {peakMoment && <p className="mt-0.5 text-[12px] text-ink-3">Registrado {peakMoment}.</p>}
-        </section>
-
-        {/* Frase de síntesis generada por reglas + enlace contextual al tablero */}
+        {/* Un aviso claro del mes */}
         <div
           className={cx(
-            'rounded-[12px] px-3.5 py-2.5 text-[12.5px] leading-snug text-ink-2',
+            'rounded-[14px] border px-4 py-3 text-[14px] leading-relaxed text-ink-2',
             synthesis.priceSpike
-              ? 'bg-warn/[0.08] shadow-[0_0_0_1px_rgba(255,185,56,0.2)_inset]'
-              : 'bg-white/[0.035] shadow-[0_0_0_1px_rgba(255,255,255,0.06)_inset]',
+              ? 'border-[rgb(220_38_38/0.35)] bg-[rgb(220_38_38/0.08)]'
+              : 'border-line bg-panel-solid shadow-[0_2px_10px_-4px_rgb(31_41_46/0.06)]',
           )}
         >
           <p>{synthesis.text}</p>
@@ -290,54 +285,69 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
               const ui = useUI.getState()
               window.location.assign(hrefToBi({ siteId: ui.siteId, month: facts.month, dayType: ui.dayType }))
             }}
-            className="hud-pressable group mt-2 inline-flex items-center gap-1.5 rounded-md text-[12px] font-medium text-cool hover:text-ink"
+            className="hud-pressable group mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-md text-[14px] font-medium text-volt-dim hover:text-ink"
           >
-            <span>Comparar mes a mes en el tablero</span>
-            <ArrowRight size={13} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5" />
+            <span>Comparar en el tablero</span>
+            <ArrowRight size={15} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5" />
           </a>
         </div>
       </div>
 
-      {/* Un solo botón principal por panel */}
+      {/* Un solo botón principal */}
       {findingsCount > 0 && (
         <button
           type="button"
           onClick={() => { closeFinding(); setTab('findings') }}
-          className="hud-pressable group flex items-center justify-between gap-2 rounded-xl bg-volt px-3.5 py-2.5 text-left text-[13px] font-semibold text-bg hover:brightness-105"
+          style={{ background: 'var(--gradient-zeia)' }}
+          className="hud-pressable group flex h-11 items-center justify-between gap-2 rounded-[12px] px-4 text-left text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.26)] hover:brightness-95"
         >
-          {findingsCount === 1 ? 'Ver la recomendación' : `Ver las ${findingsCount} recomendaciones`}
-          <ArrowRight size={15} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+          {findingsCount === 1 ? 'Ver recomendación' : `Ver ${findingsCount} recomendaciones`}
+          <ArrowRight size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
         </button>
       )}
 
-      {/* Plegable «Ver más»: energía facturada, reparto sin jerga y cobertura global */}
-      <Disclosure label="Ver más">
-        <div className="space-y-3 divide-y divide-line">
-          <section>
-            <h3 className="font-medium text-ink">Energía facturada en {monthName}</h3>
-            <p className="num mt-0.5 text-[14px] font-medium text-ink">{fmtNum(facts.energyMWh, 1)} MWh</p>
+      {/* Plegable «Ver más detalle» */}
+      <Disclosure label="Ver más detalle">
+        <div className="space-y-3.5 divide-y divide-line text-[13.5px]">
+          {facts.energyPriceUSDperMWh > 0 && (
+            <section>
+              <h3 className="font-semibold text-ink">Precio de la electricidad</h3>
+              <p className="num mt-0.5 text-[15px] font-semibold text-ink">
+                US$ {fmtNum(facts.energyPriceUSDperMWh, facts.energyPriceUSDperMWh < 10 ? 1 : 0)} por MWh
+              </p>
+              {priceComparison && <p className="mt-0.5 text-ink-3">{priceComparison}</p>}
+            </section>
+          )}
+          <section className="pt-3">
+            <h3 className="font-semibold text-ink">Pico del mes</h3>
+            <p className="num mt-0.5 text-[15px] font-semibold text-ink">{fmtKw(facts.maxDemandKw)}</p>
+            {peakMoment && <p className="mt-0.5 text-ink-3">Registrado {peakMoment}.</p>}
+          </section>
+          <section className="pt-3">
+            <h3 className="font-semibold text-ink">Energía facturada</h3>
+            <p className="num mt-0.5 text-[15px] font-semibold text-ink">{fmtNum(facts.energyMWh, 1)} MWh</p>
             {billedSplitTotal > 0 && (
-              <dl className="mt-2 space-y-1.5 text-[12px]">
+              <dl className="mt-2 space-y-1.5">
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-ink-2">Cuando la luz es más cara (18 a 23 h)</dt>
-                  <dd className="num shrink-0 font-medium text-ink">{fmtNum(facts.hpMWh, 1)} MWh ({fmtPct(hpPct, 0)})</dd>
+                  <dt className="text-ink-2">Horario caro (18 a 23 h)</dt>
+                  <dd className="num shrink-0 font-semibold text-ink">{fmtPct(hpPct, 0)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-ink-2">Resto del día</dt>
-                  <dd className="num shrink-0 font-medium text-ink">{fmtNum(facts.hfpMWh, 1)} MWh ({fmtPct(hfpPct, 0)})</dd>
+                  <dd className="num shrink-0 font-semibold text-ink">{fmtPct(hfpPct, 0)}</dd>
                 </div>
               </dl>
             )}
           </section>
           <p className="pt-3">
-            En todo el periodo medido, los medidores explican cerca del <strong className="num text-ink">{fmtPct(m.summary.energy.coverageVsBillPct, 0)}</strong> de lo facturado en los recibos.
+            Los medidores cubren cerca del <strong className="num text-ink">{fmtPct(m.summary.energy.coverageVsBillPct, 0)}</strong> del recibo.
             {dataFinding && (
               <button
                 type="button"
                 onClick={() => showFinding(dataFinding)}
-                className="mt-1 block rounded text-left font-medium text-cool hover:underline"
+                className="mt-1.5 block rounded text-left text-[14px] font-medium text-volt-dim hover:underline"
               >
-                Ver cómo ampliar la medición
+                Cómo ampliar la medición
               </button>
             )}
           </p>
@@ -355,32 +365,33 @@ export function Overview({ m }: { m: Model }) {
 
   const { money, savings } = m.summary
   const { annualPEN, findingsCount } = savings
-  const taxNote = money.igvIncluded === false ? ', sin impuesto a las ventas' : money.igvIncluded ? ', con impuesto a las ventas' : ''
 
   return (
-    <div className="flex flex-col gap-3.5 px-4 pb-4 pt-3.5">
-      <section className="px-1 py-1" aria-labelledby="monthly-bill-title">
-        <h2 id="monthly-bill-title" className="text-[14px] font-medium text-ink-2">Gasto mensual en luz</h2>
-        <AnimatedNumber value={money.avgMonthlyBillPEN} format={fmtPEN} className="num mt-1 block text-[40px] font-medium leading-tight tracking-[-0.05em] text-ink" />
-        <p className="mt-1 text-[12px] text-ink-3">Promedio de los recibos{taxNote}.</p>
+    <div className="flex flex-col gap-3.5 px-4 pb-4 pt-4">
+      <section className="px-1" aria-labelledby="monthly-bill-title">
+        <h2 id="monthly-bill-title" className="text-[14px] font-medium text-ink-2">Recibo mensual</h2>
+        <AnimatedNumber value={money.avgMonthlyBillPEN} format={fmtPEN} className="num mt-1 block text-[38px] font-semibold leading-tight tracking-[-0.04em] text-ink" />
       </section>
-      <section className="hud-volt-card px-4 py-3" aria-labelledby="annual-savings-title">
-        <h2 id="annual-savings-title" className="text-[14px] font-medium text-ink-2">Podríamos ahorrar</h2>
+      <section
+        className="rounded-[14px] border border-[rgb(11_143_124/0.28)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff] px-4 py-3.5 shadow-[0_2px_12px_-4px_rgb(31_41_46/0.08)]"
+        aria-labelledby="annual-savings-title"
+      >
+        <h2 id="annual-savings-title" className="text-[14px] font-medium text-ink-2">Puedes ahorrar</h2>
         <p className="mt-1 flex items-baseline gap-2">
-          <AnimatedNumber value={annualPEN.base} format={fmtPEN} className="num text-[32px] font-medium leading-tight tracking-[-0.045em] text-volt" />
-          <span className="text-[13px] text-ink-2">al año</span>
+          <AnimatedNumber value={annualPEN.base} format={fmtPEN} className="num text-[32px] font-semibold leading-tight tracking-[-0.035em] text-volt" />
+          <span className="text-[14px] text-ink-2">al año</span>
         </p>
-        <p className="mt-1 text-[12px] text-ink-3">Entre <span className="num">{fmtPEN(annualPEN.low)}</span> y <span className="num">{fmtPEN(annualPEN.high)}</span></p>
       </section>
       <EnergySplit m={m} />
       {findingsCount > 0 && (
         <button
           type="button"
           onClick={() => { closeFinding(); setTab('findings') }}
-          className="hud-pressable group flex items-center justify-between gap-2 rounded-xl bg-volt px-3.5 py-2.5 text-left text-[13px] font-semibold text-bg hover:brightness-105"
+          style={{ background: 'var(--gradient-zeia)' }}
+          className="hud-pressable group flex h-11 items-center justify-between gap-2 rounded-[12px] px-4 text-left text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.26)] hover:brightness-95"
         >
-          {findingsCount === 1 ? 'Ver la recomendación' : `Ver las ${findingsCount} recomendaciones`}
-          <ArrowRight size={15} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+          {findingsCount === 1 ? 'Ver recomendación' : `Ver ${findingsCount} recomendaciones`}
+          <ArrowRight size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
         </button>
       )}
       <StoreDetails m={m} />

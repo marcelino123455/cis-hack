@@ -1,11 +1,10 @@
 /** Paleta compartida UI + 3D. Rampa de calor: bajo consumo (frío) → alto (rojo). */
 export const HEAT_STOPS: [number, string][] = [
-  [0.0, '#1d3a8a'],
-  [0.22, '#1f8fb8'],
-  [0.45, '#35d6a0'],
-  [0.65, '#c8f33c'],
-  [0.82, '#ffb938'],
-  [1.0, '#ff4d5e'],
+  [0.0, '#046bd2'],
+  [0.22, '#00b7d7'],
+  [0.6, '#38e5c4'],
+  [0.82, '#ffbc7d'],
+  [1.0, '#ff5d6c'],
 ]
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number]
@@ -32,10 +31,10 @@ export function heatHex(t: number): string {
 }
 
 export const GROUP_COLOR: Record<string, string> = {
-  hvac: '#5eb6ff',
-  lighting: '#ffd166',
-  emergency: '#c084fc',
-  supply: '#9aa6b8',
+  hvac: '#046bd2',
+  lighting: '#9a610c',
+  emergency: '#7c3aed',
+  supply: '#475569',
 }
 
 /** Formato de la guía (docs/07 §3): 'S/ 12 345', decimales con coma, miles con espacio fino, '44 mil' / '1,3 M' en compacto.
@@ -43,7 +42,7 @@ export const GROUP_COLOR: Record<string, string> = {
 const grouped = (n: number, min: number, max: number) => {
   const s = new Intl.NumberFormat('en-US', { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: false }).format(Math.abs(n))
   const [int, dec] = s.split('.')
-  const out = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (dec ? ',' + dec : '')
+  const out = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (dec ? ',' + dec : '')
   return (n < 0 && Number(s) !== 0 ? '−' : '') + out
 }
 export const fmtPEN = (n: number, compact = false) =>

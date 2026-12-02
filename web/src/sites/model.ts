@@ -52,8 +52,8 @@ export interface LabelPlacement {
   compact: boolean
 }
 
-export const LABEL_WIDTH = 156
-export const LABEL_HEIGHT = 56
+export const LABEL_WIDTH = 168
+export const LABEL_HEIGHT = 50
 export const TARGET_SIZE = 44
 const SEPARATION = 6
 

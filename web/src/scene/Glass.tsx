@@ -4,8 +4,8 @@ import { Color, FrontSide, ShaderMaterial } from 'three'
 import { env } from './live'
 import { noRaycast } from './Part'
 
-const TINT_DAY = new Color('#5d93bf')
-const TINT_NIGHT = new Color('#1a2f55')
+const TINT_DAY = new Color('#abc8dd')
+const TINT_NIGHT = new Color('#9cafc9')
 
 const vert = /* glsl */ `
 varying vec3 vN; varying vec3 vV; varying vec3 vW;
@@ -29,9 +29,10 @@ void main(){
   vec3 sky = mix(uHor, uTop, h);
   // veta de brillo suave que recorre la fachada (reflejo falso)
   float band = smoothstep(0.0, 1.0, 1.0 - abs(fract((vW.x + vW.z) * 0.035 + 0.15) - 0.5) * 3.2);
-  vec3 col = mix(uTint, sky, 0.18 + 0.62 * f) + sky * band * 0.07;
-  float a = uOpacity + f * 0.5 + band * 0.035;
+  vec3 col = mix(uTint, sky, 0.18 + 0.62 * f) + sky * band * 0.02;
+  float a = uOpacity + f * 0.36 + band * 0.025;
   gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
 }`
 
 /** Vidrio de fachada: tinte + reflejo falso del cielo con fresnel (sin transmisión → barato). */
@@ -45,7 +46,7 @@ export function useGlassMaterial(opacity = 0.14) {
         depthWrite: false,
         side: FrontSide,
         uniforms: {
-          uTop: { value: new Color() }, uHor: { value: new Color() }, uTint: { value: new Color('#7fb2d8') },
+          uTop: { value: new Color() }, uHor: { value: new Color() }, uTint: { value: TINT_DAY.clone() },
           uOpacity: { value: opacity }, uTime: { value: 0 },
         },
       }),
@@ -55,9 +56,10 @@ export function useGlassMaterial(opacity = 0.14) {
     const a = env.atm
     mat.uniforms.uTop.value.copy(a.top).lerp(a.horizon, 0.35)
     mat.uniforms.uHor.value.copy(a.horizon)
-    mat.uniforms.uTint.value.copy(TINT_DAY).lerp(TINT_NIGHT, a.night * 0.75)
+    mat.uniforms.uTint.value.copy(TINT_DAY).lerp(TINT_NIGHT, a.night * 0.75).lerp(a.horizon, env.attentionMix * 0.5)
     mat.uniforms.uTime.value = env.time
-    mat.uniforms.uOpacity.value = opacity * (env.intro < 1 ? Math.max(0, (env.intro - 0.55) / 0.45) : 1)
+    const reveal = env.intro < 1 ? Math.max(0, (env.intro - 0.55) / 0.45) : 1
+    mat.uniforms.uOpacity.value = opacity * reveal * (1 - 0.15 * env.attentionMix)
   })
   return mat
 }

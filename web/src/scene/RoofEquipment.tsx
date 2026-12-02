@@ -7,7 +7,7 @@ import { FLOORS, MACHINE_ROOM, PARTS, ROOF_Y } from './layout'
 import { Part, glow, noRaycast } from './Part'
 import { finsTexture } from './textures'
 
-const STEEL = '#8f9bab'
+const STEEL = '#c1ccd6'
 const dummy = new Object3D()
 
 function at(id: string): [number, number, number] {
@@ -31,7 +31,7 @@ function Chiller({ id }: { id: 'chiller-1' | 'chiller-2' }) {
         {/* patín */}
         <mesh position={[0, 0.14, 0]} castShadow receiveShadow>
           <boxGeometry args={[L + 0.3, 0.28, Wd + 0.2]} />
-          <meshStandardMaterial color="#1a212b" roughness={0.6} metalness={0.5} />
+          <meshStandardMaterial color="#c2ced9" roughness={0.6} metalness={0.5} />
         </mesh>
         {/* gabinete */}
         <mesh position={[0, 0.28 + Hb / 2, 0]} castShadow receiveShadow>
@@ -49,19 +49,19 @@ function Chiller({ id }: { id: 'chiller-1' | 'chiller-2' }) {
         {[1, -1].map((s) => (
           <mesh key={`g${s}`} position={[0, 0.5, s * (Wd / 2 + 0.05)]}>
             <boxGeometry args={[L - 0.5, 0.14, 0.05]} />
-            <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.7)} toneMapped={false} />
+            <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.7)} toneMapped={false} />
           </mesh>
         ))}
         {[1, -1].map((s) => (
           <mesh key={`h${s}`} position={[s * (L / 2 + 0.03), 0.28 + Hb / 2, 0]}>
             <boxGeometry args={[0.06, 0.14, Wd - 0.3]} />
-            <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.4)} toneMapped={false} />
+            <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.4)} toneMapped={false} />
           </mesh>
         ))}
         {/* tablero de control */}
         <mesh position={[L / 2 + 0.12, 1.4, 0.0]} castShadow>
           <boxGeometry args={[0.24, 1.3, 1.1]} />
-          <meshStandardMaterial color="#2b3441" roughness={0.5} metalness={0.6} />
+          <meshStandardMaterial color="#b1c0ce" roughness={0.5} metalness={0.6} />
         </mesh>
         {/* tuberías de agua helada */}
         {[-0.5, 0.5].map((z) => (
@@ -100,7 +100,7 @@ function Ahu({ id }: { id: 'ahu-1' | 'ahu-2' }) {
       <group position={at(id)}>
         <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[Lx + 0.3, 0.4, Wd + 0.2]} />
-          <meshStandardMaterial color="#1a212b" roughness={0.6} metalness={0.5} />
+          <meshStandardMaterial color="#c2ced9" roughness={0.6} metalness={0.5} />
         </mesh>
         <mesh position={[0, 0.4 + Hb / 2, 0]} castShadow receiveShadow>
           <boxGeometry args={[Lx, Hb, Wd]} />
@@ -116,15 +116,15 @@ function Ahu({ id }: { id: 'ahu-1' | 'ahu-2' }) {
         {/* franja luminosa superior */}
         <mesh position={[0, 0.4 + Hb + 0.03, Wd / 2 - 0.05]}>
           <boxGeometry args={[Lx - 0.2, 0.06, 0.1]} />
-          <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
+          <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
         </mesh>
         <mesh position={[0, 0.4 + Hb + 0.03, -Wd / 2 + 0.05]}>
           <boxGeometry args={[Lx - 0.2, 0.06, 0.1]} />
-          <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
+          <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
         </mesh>
         <mesh position={[0, 0.58, Wd / 2 + 0.08]}>
           <boxGeometry args={[Lx - 0.4, 0.1, 0.05]} />
-          <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.3)} toneMapped={false} />
+          <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.3)} toneMapped={false} />
         </mesh>
         {/* ventilador visible por la ventana circular */}
         <group position={[2.2, 0.4 + Hb / 2 + 0.1, Wd / 2 + 0.06]} rotation={[Math.PI / 2, 0, 0]}>
@@ -133,7 +133,7 @@ function Ahu({ id }: { id: 'ahu-1' | 'ahu-2' }) {
         {/* persianas de toma de aire (extremo oeste) */}
         <instancedMesh ref={louvers} args={[undefined, undefined, 14]} frustumCulled={false}>
           <boxGeometry args={[0.05, 0.06, Wd - 0.5]} />
-          <meshStandardMaterial color="#10151c" roughness={0.4} metalness={0.8} />
+          <meshStandardMaterial color="#aab9c6" roughness={0.4} metalness={0.8} />
         </instancedMesh>
         {/* ducto de impulsión */}
         <mesh position={[Lx / 2 + 0.55, 0.4 + 0.6, 0]} castShadow>
@@ -153,7 +153,7 @@ function Ventilation() {
       <group position={at(id)}>
         <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.9, 0.5, 1.9]} />
-          <meshStandardMaterial color="#232b37" roughness={0.6} metalness={0.5} />
+          <meshStandardMaterial color="#c6d0d9" roughness={0.6} metalness={0.5} />
         </mesh>
         <mesh position={[0, 0.5 + 0.35, 0]} castShadow>
           <cylinderGeometry args={[0.85, 0.95, 0.7, 28, 1, true]} />
@@ -164,7 +164,7 @@ function Ventilation() {
         </group>
         <mesh position={[0, 0.5 + 0.35, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.9, 0.04, 8, 32]} />
-          <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
+          <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.6)} toneMapped={false} />
         </mesh>
       </group>
     </Part>
@@ -179,7 +179,7 @@ function PumpSet({ id }: { id: 'pump-primary' | 'pump-secondary' }) {
       <group position={[x, ROOF_Y, z]}>
         <mesh position={[0, 0.07, 0]} receiveShadow>
           <boxGeometry args={[3.6, 0.14, 1.5]} />
-          <meshStandardMaterial color="#1a212b" roughness={0.6} metalness={0.5} />
+          <meshStandardMaterial color="#c2ced9" roughness={0.6} metalness={0.5} />
         </mesh>
         {[-0.9, 0.9].map((dx) => (
           <group key={dx} position={[dx, 0.14, 0]}>
@@ -191,7 +191,7 @@ function PumpSet({ id }: { id: 'pump-primary' | 'pump-secondary' }) {
             {/* aro luminoso */}
             <mesh position={[0.25, 0.5, 0]} rotation={[0, 0, Math.PI / 2]}>
               <torusGeometry args={[0.345, 0.05, 8, 24]} />
-              <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.8)} toneMapped={false} />
+              <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.8)} toneMapped={false} />
             </mesh>
             {/* voluta */}
             <mesh position={[-0.6, 0.5, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
@@ -221,19 +221,19 @@ function HvacSub() {
       <group position={at(id)}>
         <mesh position={[0, 0.95, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.6, 1.9, 1.4]} />
-          <meshStandardMaterial color="#2a3340" roughness={0.5} metalness={0.6} />
+          <meshStandardMaterial color="#c5d0db" roughness={0.5} metalness={0.6} />
         </mesh>
         <mesh position={[0.32, 1.0, 0]}>
           <boxGeometry args={[0.05, 1.45, 0.1]} />
-          <meshStandardMaterial color="#05080c" emissive="#ffffff" userData={glow(1.7)} toneMapped={false} />
+          <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.7)} toneMapped={false} />
         </mesh>
         <mesh position={[0.31, 1.0, 0.35]}>
           <boxGeometry args={[0.03, 1.6, 0.5]} />
-          <meshStandardMaterial color="#3a4452" roughness={0.45} metalness={0.6} />
+          <meshStandardMaterial color="#bcc9d5" roughness={0.45} metalness={0.6} />
         </mesh>
         <mesh position={[0.31, 1.0, -0.35]}>
           <boxGeometry args={[0.03, 1.6, 0.5]} />
-          <meshStandardMaterial color="#3a4452" roughness={0.45} metalness={0.6} />
+          <meshStandardMaterial color="#bcc9d5" roughness={0.45} metalness={0.6} />
         </mesh>
       </group>
     </Part>
@@ -243,7 +243,7 @@ function HvacSub() {
 /** Sala de máquinas: volumen con persianas, cara sur de vidrio y tubería de agua helada. */
 function MachineRoom() {
   const glass = useGlassMaterial(0.2)
-  const strip = useTintMaterial('tg-tr2', 0.8, '#05080c')
+  const strip = useTintMaterial('tg-tr2', 0.8)
   const { x0, x1, z0, z1, h } = MACHINE_ROOM
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0
   const louv = useRef<InstancedMesh>(null)
@@ -265,11 +265,11 @@ function MachineRoom() {
       {/* base y cubierta */}
       <mesh position={[cx, 0.06, cz]} receiveShadow>
         <boxGeometry args={[w + 0.4, 0.12, d + 0.4]} />
-        <meshStandardMaterial color="#1b222d" roughness={0.7} metalness={0.3} />
+        <meshStandardMaterial color="#cfd8e1" roughness={0.7} metalness={0.3} />
       </mesh>
       <mesh position={[cx, h + 0.1, cz]} castShadow receiveShadow>
         <boxGeometry args={[w + 0.5, 0.22, d + 0.5]} />
-        <meshStandardMaterial color="#10151d" roughness={0.45} metalness={0.7} />
+        <meshStandardMaterial color="#cfd8e1" roughness={0.45} metalness={0.7} />
       </mesh>
       <mesh position={[cx, h - 0.05, z1 + 0.1]} material={strip}>
         <boxGeometry args={[w, 0.06, 0.06]} />
@@ -277,12 +277,12 @@ function MachineRoom() {
       {/* paredes opacas: norte, este, oeste */}
       <mesh position={[cx, h / 2, z0 - 0.06]} castShadow receiveShadow>
         <boxGeometry args={[w + 0.2, h, 0.14]} />
-        <meshStandardMaterial color="#222a36" roughness={0.55} metalness={0.5} />
+        <meshStandardMaterial color="#e9eef3" roughness={0.55} metalness={0.5} />
       </mesh>
       {[x0 - 0.06, x1 + 0.06].map((x) => (
         <mesh key={x} position={[x, h / 2, cz]} castShadow receiveShadow>
           <boxGeometry args={[0.14, h, d]} />
-          <meshStandardMaterial color="#222a36" roughness={0.55} metalness={0.5} />
+          <meshStandardMaterial color="#e9eef3" roughness={0.55} metalness={0.5} />
         </mesh>
       ))}
       <instancedMesh ref={louv} args={[undefined, undefined, slots.length]} frustumCulled={false}>

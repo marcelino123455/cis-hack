@@ -1,25 +1,12 @@
-/**
- * Tarjetas flotantes y líneas guía de los 3 focos rojos del «modo atención».
- *
- * Arquitectura de rendimiento (`animation-performance`):
- *  - `AttentionTracker` corre dentro del `<Canvas>` en `useFrame` y actualiza posiciones
- *    mediante `ref.style.transform` y atributos SVG directamente, sin `setState` por frame.
- *  - Solo se animan `transform` y `opacity` (`cubic-bezier(0.23, 1, 0.32, 1)` < 250 ms).
- *
- * Principios HCI:
- *  - Atributos preatentivos + no depender solo del color: insignia numerada roja (1, 2, 3) + texto + cifra.
- *  - Gestalt (proximidad): línea guía directa del borde de la tarjeta al equipo 3D + resolución anti-solape.
- *  - Ley de Fitts: toda la tarjeta es botón (≥ 44 px de alto) con feedback táctil `scale(0.97)`.
- *  - Divulgación progresiva: 1 frase + 1 cifra + «Ver qué hacer →»; el detalle aparece al hacer clic.
- */
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Vector3 } from 'three'
 import { siteById } from '@shared/sites'
 import { useDataset } from '../data/useDataset'
 import { useUI } from '../store'
 import { fmtPEN } from '../theme'
+import { DEMO_BANNER_OFFSET } from '../ui/hud/AttentionHeader'
 import { showFinding } from '../ui/hud/Findings'
 import { useHud } from '../ui/hud/layout'
 import { CHAT_W, EDGE, PANEL_TOP } from '../ui/hud/model'
@@ -33,12 +20,14 @@ interface BoundCard {
   card: HTMLButtonElement | null
   pin: HTMLButtonElement | null
   line: SVGPathElement | null
-  dot: SVGCircleElement | null
-  ring: SVGCircleElement | null
+  beacon: SVGGElement | null
 }
 
 const boundCards = new Map<string, BoundCard>()
-const MOBILE_BP = 700
+const MOBILE_WIDTH = 700
+const needsCardStrip = (w: number, h: number, chatOpen: boolean) =>
+  w < MOBILE_WIDTH || h < 660 || (chatOpen && w < 1100 && h < 920)
+let stripTop = Infinity
 
 /** Resuelve solapes verticales en una columna de tarjetas manteniendo separación mínima y límites. */
 function spreadVertical(
@@ -88,9 +77,9 @@ export function AttentionTracker() {
     const W = size.width
     const H = size.height
     const ui = useUI.getState()
-    const isMobile = W < MOBILE_BP
+    const isCompact = needsCardStrip(W, H, ui.chatOpen)
     const isDemoSite = !siteById(ui.siteId)?.connected
-    const demoOffset = isDemoSite ? 38 : 0
+    const demoOffset = isDemoSite ? DEMO_BANNER_OFFSET : 0
 
     // 1. Proyectar cada foco a coordenadas de pantalla
     const rawProjected: {
@@ -103,7 +92,7 @@ export function AttentionTracker() {
     }[] = []
 
     const maxRight = ui.chatOpen ? W - CHAT_W - EDGE * 2 : W - EDGE
-    const cardW = W < 960 ? 232 : 258
+    const cardW = W < 960 ? 244 : 270
     const centerX = (EDGE + maxRight) / 2
 
     for (const [key, b] of boundCards) {
@@ -114,24 +103,27 @@ export function AttentionTracker() {
       const behind = proj.z > 1 || proj.z < -1
       const ax = (proj.x * 0.5 + 0.5) * W
       const ay = (-proj.y * 0.5 + 0.5) * H
-      const cardH = b.card?.offsetHeight || 96
+      const cardH = b.card?.offsetHeight || 140
       rawProjected.push({ key, b, ax, ay, behind, cardH })
     }
 
-    // 2. Móvil (< 700 px): solo actualiza pines numerados sobre el 3D (acotados al viewport para nunca cortarse).
-    if (isMobile) {
+    // En pantallas compactas, las tarjetas se leen en una tira debajo del edificio.
+    if (isCompact) {
+      const pyMax = Math.max(24, Math.min(H - 24, stripTop - 24))
+      const pyMin = Math.min(pyMax, PANEL_TOP + demoOffset + (W < MOBILE_WIDTH ? 154 : 24))
       for (const p of rawProjected) {
         if (p.b.pin) {
-          const px = Math.max(22, Math.min(W - 22, p.ax))
-          const py = Math.max(PANEL_TOP + demoOffset + 128, Math.min(H - 280, p.ay))
+          const right = ui.chatOpen && W >= 768 ? maxRight : W
+          const px = Math.max(24, Math.min(right - 24, p.ax))
+          const py = Math.max(pyMin, Math.min(pyMax, p.ay))
           p.b.pin.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`
-          p.b.pin.style.opacity = p.behind ? '0' : '1'
+          p.b.pin.style.visibility = p.behind ? 'hidden' : 'visible'
         }
       }
       return
     }
 
-    // 3. Escritorio (≥ 700 px): reparte a izquierda/derecha evitando líneas que crucen el edificio.
+    // Reparte las tarjetas alrededor del edificio y deja sitio al encabezado.
     const canUseRight = maxRight - cardW > centerX + 12
     const avgAx = rawProjected.reduce((sum, p) => sum + p.ax, 0) / Math.max(1, rawProjected.length)
     const splitX = Math.min(centerX - 100, avgAx - 24)
@@ -140,15 +132,26 @@ export function AttentionTracker() {
       side: (!canUseRight || p.ax < splitX ? 'left' : 'right') as 'left' | 'right',
     }))
 
-    const leftItems = projected.filter((p) => p.side === 'left').map((p) => ({ key: p.key, targetY: p.ay, h: p.cardH }))
-    const rightItems = projected.filter((p) => p.side === 'right').map((p) => ({ key: p.key, targetY: p.ay, h: p.cardH }))
-
     const leftHeaderOffset = W < 1100 ? demoOffset : 0
     const topMinLeft = PANEL_TOP + leftHeaderOffset + 154
     const topMinRight = PANEL_TOP + demoOffset + 28
     const bottomMax = H - 88
-    const leftY = spreadVertical(leftItems, topMinLeft, bottomMax, 14)
-    const rightY = spreadVertical(rightItems, topMinRight, bottomMax, 14)
+    const gap = 14
+    const onlySide = projected[0]?.side
+    if (canUseRight && projected.length > 1 && projected.every((p) => p.side === onlySide)) {
+      const room = bottomMax - (onlySide === 'left' ? topMinLeft : topMinRight)
+      const height = projected.reduce((sum, p) => sum + p.cardH, gap * (projected.length - 1))
+      if (height > room) {
+        const farthest = projected.reduce((a, b) =>
+          (onlySide === 'left' ? a.ax > b.ax : a.ax < b.ax) ? a : b)
+        farthest.side = onlySide === 'left' ? 'right' : 'left'
+      }
+    }
+
+    const leftItems = projected.filter((p) => p.side === 'left').map((p) => ({ key: p.key, targetY: p.ay, h: p.cardH }))
+    const rightItems = projected.filter((p) => p.side === 'right').map((p) => ({ key: p.key, targetY: p.ay, h: p.cardH }))
+    const leftY = spreadVertical(leftItems, topMinLeft, bottomMax, gap)
+    const rightY = spreadVertical(rightItems, topMinRight, bottomMax, gap)
 
     for (const p of projected) {
       const { b, ax, ay, behind, side, cardH } = p
@@ -159,27 +162,21 @@ export function AttentionTracker() {
 
       if (b.card) {
         b.card.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+        b.card.style.visibility = behind ? 'hidden' : 'visible'
         b.card.style.opacity = behind ? '0' : '1'
         b.card.style.pointerEvents = behind ? 'none' : 'auto'
       }
 
-      if (b.line && b.dot && b.ring) {
-        if (behind) {
-          b.line.style.opacity = '0'
-          b.dot.style.opacity = '0'
-          b.ring.style.opacity = '0'
-        } else {
+      if (b.line && b.beacon) {
+        const visibility = behind ? 'hidden' : 'visible'
+        b.line.style.visibility = visibility
+        b.beacon.style.visibility = visibility
+        if (!behind) {
           const edgeX = side === 'left' ? x + cardW : x
           const edgeY = y + cardH * 0.48
           const elbowX = side === 'left' ? edgeX + 18 : edgeX - 18
           b.line.setAttribute('d', `M ${edgeX.toFixed(1)} ${edgeY.toFixed(1)} L ${elbowX.toFixed(1)} ${edgeY.toFixed(1)} L ${ax.toFixed(1)} ${ay.toFixed(1)}`)
-          b.dot.setAttribute('cx', ax.toFixed(1))
-          b.dot.setAttribute('cy', ay.toFixed(1))
-          b.ring.setAttribute('cx', ax.toFixed(1))
-          b.ring.setAttribute('cy', ay.toFixed(1))
-          b.line.style.opacity = '1'
-          b.dot.style.opacity = '1'
-          b.ring.style.opacity = '1'
+          b.beacon.setAttribute('transform', `translate(${ax.toFixed(1)} ${ay.toFixed(1)})`)
         }
       }
     }
@@ -190,27 +187,21 @@ export function AttentionTracker() {
 
 function FocusCardBody({ focus }: { focus: AttentionFocus }) {
   return (
-    <div className="vatio-att-inner">
-      <span className="vatio-att-badge" aria-hidden="true">{focus.rank}</span>
-      <div className="vatio-att-body">
-        <div className="vatio-att-title">{focus.title}</div>
-        {focus.action && <div className="vatio-att-action"><ArrowRight size={12} aria-hidden="true" />{focus.action}</div>}
-        <div className="vatio-att-meta">
-          <span className="vatio-att-money num">Ahorra {fmtPEN(focus.annualPEN)} al año</span>
-          <span className="vatio-att-cta">
-            Ver qué hacer <ArrowRight size={13} aria-hidden="true" className="vatio-att-arrow" />
-          </span>
-        </div>
-      </div>
-    </div>
+    <>
+      <span className="vatio-att-title">{focus.title}</span>
+      <span className="vatio-att-money num">Ahorra {fmtPEN(focus.annualPEN)} al año</span>
+      {focus.action && <span className="vatio-att-action">{focus.action}</span>}
+      <span className="vatio-att-cta">
+        Ver qué hacer <ArrowRight size={16} aria-hidden="true" className="vatio-att-arrow" />
+      </span>
+    </>
   )
 }
 
 function DesktopFocusItem({ focus, active, delayMs }: { focus: AttentionFocus; active: boolean; delayMs: number }) {
   const cardRef = useRef<HTMLButtonElement>(null)
   const lineRef = useRef<SVGPathElement>(null)
-  const dotRef = useRef<SVGCircleElement>(null)
-  const ringRef = useRef<SVGCircleElement>(null)
+  const beaconRef = useRef<SVGGElement>(null)
 
   useEffect(() => {
     const key = focus.finding.id
@@ -219,8 +210,7 @@ function DesktopFocusItem({ focus, active, delayMs }: { focus: AttentionFocus; a
       card: cardRef.current,
       pin: null,
       line: lineRef.current,
-      dot: dotRef.current,
-      ring: ringRef.current,
+      beacon: beaconRef.current,
     })
     return () => { boundCards.delete(key) }
   }, [focus])
@@ -240,8 +230,11 @@ function DesktopFocusItem({ focus, active, delayMs }: { focus: AttentionFocus; a
     <>
       <svg className="vatio-att-svg" aria-hidden="true">
         <path ref={lineRef} className={active ? 'vatio-att-line is-active' : 'vatio-att-line'} />
-        <circle ref={ringRef} r="10" className={active ? 'vatio-att-ring is-active' : 'vatio-att-ring'} />
-        <circle ref={dotRef} r="4.5" className={active ? 'vatio-att-dot is-active' : 'vatio-att-dot'} />
+        <g ref={beaconRef}>
+          <circle r="19" className="vatio-att-ring" />
+          <circle r="13" className="vatio-att-dot" />
+          <text className="vatio-att-number" textAnchor="middle" dominantBaseline="central">{focus.rank}</text>
+        </g>
       </svg>
       <button
         ref={cardRef}
@@ -254,7 +247,7 @@ function DesktopFocusItem({ focus, active, delayMs }: { focus: AttentionFocus; a
         onBlur={leaveHover}
         aria-label={`Foco ${focus.rank}: ${focus.title}. ${focus.action ? `${focus.action}. ` : ''}Ahorra ${fmtPEN(focus.annualPEN)} al año. Ver qué hacer.`}
         className="vatio-att-card"
-        style={{ opacity: 0, ['--stagger' as string]: `${delayMs}ms` }}
+        style={{ opacity: 0, visibility: 'hidden', ['--stagger' as string]: `${delayMs}ms` }}
       >
         <FocusCardBody focus={focus} />
       </button>
@@ -266,7 +259,7 @@ function MobileBeaconPin({ focus, active }: { focus: AttentionFocus; active: boo
   const pinRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const key = focus.finding.id
-    boundCards.set(key, { focus, card: null, pin: pinRef.current, line: null, dot: null, ring: null })
+    boundCards.set(key, { focus, card: null, pin: pinRef.current, line: null, beacon: null })
     return () => { boundCards.delete(key) }
   }, [focus])
 
@@ -278,9 +271,9 @@ function MobileBeaconPin({ focus, active }: { focus: AttentionFocus; active: boo
       onClick={() => showFinding(focus.finding, { fromAttention: true })}
       aria-label={`Foco ${focus.rank}: ${focus.title}`}
       className="vatio-att-pin"
-      style={{ opacity: 0 }}
+      style={{ visibility: 'hidden' }}
     >
-      {focus.rank}
+      <span>{focus.rank}</span>
     </button>
   )
 }
@@ -298,16 +291,39 @@ export function AttentionLayer() {
   const leftOpen = useHud((s) => s.leftOpen)
   const voiceActive = useVoice((s) => s.active)
   const findings = useDataset((s) => s.findings)
-  const { w } = useViewport()
+  const chatOpen = useUI((s) => s.chatOpen)
+  const { w, h } = useViewport()
 
   const active = isAttentionActive({ screen, view, attentionMode, selectedId, activeFindingId, highlightIds })
   const foci = useMemo(() => selectAttentionFoci(findings), [findings])
 
-  // Si el panel izquierdo está abierto o el escenario de voz ocupa el centro, ocultamos las tarjetas flotantes
-  // para que nada compita ni se solape (los puntos rojos en el 3D siguen encendidos).
-  if (!active || foci.length === 0 || leftOpen || voiceActive) return null
+  const showCards = active && foci.length > 0 && !leftOpen && !voiceActive
+  const isCompact = needsCardStrip(w, h, chatOpen)
+  const isNarrow = w < MOBILE_WIDTH
+  const stripRef = useRef<HTMLDivElement>(null)
 
-  const isMobile = w < MOBILE_BP
+  useLayoutEffect(() => {
+    const strip = stripRef.current
+    if (!strip) return
+    // El contenedor del reloj conserva su posición cuando se expande.
+    const dock = isNarrow ? null : document.querySelector('[aria-label="Reloj del día y mes"]')?.parentElement
+    const update = () => {
+      strip.style.bottom = `${12 + (dock?.offsetHeight ?? 0) + (dock ? EDGE : 0)}px`
+      stripTop = strip.offsetTop
+    }
+
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(strip)
+    if (dock) observer.observe(dock)
+    return () => {
+      observer.disconnect()
+      stripTop = Infinity
+    }
+  }, [showCards, isCompact, isNarrow, h])
+
+  if (!showCards) return null
+
   const delays = [0, 45, 80]
 
   return (
@@ -316,7 +332,7 @@ export function AttentionLayer() {
       role="region"
       aria-label="Principales focos de pérdida en la tienda"
     >
-      {isMobile ? (
+      {isCompact ? (
         <>
           {foci.map((f) => (
             <MobileBeaconPin
@@ -325,7 +341,7 @@ export function AttentionLayer() {
               active={hoveredFindingId === f.finding.id || hoveredId === f.anchorId}
             />
           ))}
-          <div className="vatio-att-mobile-stack">
+          <div ref={stripRef} className="vatio-att-strip" data-chat={chatOpen || undefined}>
             {foci.map((f) => {
               const isAct = hoveredFindingId === f.finding.id || hoveredId === f.anchorId
               return (
@@ -342,8 +358,8 @@ export function AttentionLayer() {
                     useUI.getState().setHoveredFinding(null)
                     useUI.getState().hover(null)
                   }}
-                  aria-label={`Foco ${f.rank}: ${f.title}. Ahorra ${fmtPEN(f.annualPEN)} al año. Ver qué hacer.`}
-                  className="vatio-att-card vatio-att-card-mobile"
+                  aria-label={`Foco ${f.rank}: ${f.title}. ${f.action ? `${f.action}. ` : ''}Ahorra ${fmtPEN(f.annualPEN)} al año. Ver qué hacer.`}
+                  className="vatio-att-card vatio-att-card-compact"
                 >
                   <FocusCardBody focus={f} />
                 </button>
@@ -381,217 +397,147 @@ export const ATTENTION_CSS = /* css */ `
   width: 100%;
   height: 100%;
   pointer-events: none;
-  overflow: visible;
 }
+.vatio-att-svg :is(path, g) { visibility: hidden; }
 .vatio-att-line {
   fill: none;
-  stroke: rgb(255 92 92 / 0.72);
-  stroke-width: 1.4;
+  stroke: color-mix(in srgb, var(--color-hot) 65%, transparent);
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: stroke 160ms ease, stroke-width 160ms ease, opacity 180ms ease;
 }
-.vatio-att-line.is-active {
-  stroke: #ff6b6b;
-  stroke-width: 2.2;
-}
-.vatio-att-dot {
-  fill: #ff4d4d;
-  stroke: #ffffff;
-  stroke-width: 1.5;
-  transition: opacity 180ms ease;
+.vatio-att-line.is-active { stroke: var(--color-hot); stroke-width: 2; }
+.vatio-att-dot { fill: var(--color-hot); stroke: var(--color-panel-solid); stroke-width: 1.5; }
+.vatio-att-number {
+  fill: var(--color-panel-solid);
+  font-size: 14px;
+  font-weight: 700;
 }
 .vatio-att-ring {
-  fill: rgb(255 77 77 / 0.16);
-  stroke: rgb(255 77 77 / 0.65);
-  stroke-width: 1.2;
+  fill: rgb(220 38 38 / 0.12);
   transform-box: fill-box;
   transform-origin: center;
-  animation: vatio-att-ping 2.2s var(--ease-out) infinite;
 }
-.vatio-att-ring.is-active {
-  fill: rgb(255 77 77 / 0.3);
-  stroke: #ff7a7a;
-}
-@keyframes vatio-att-ping {
-  0%, 100% { opacity: 0.75; }
-  50% { opacity: 0.25; }
+.vatio-att-ring, .vatio-att-pin::before { animation: vatio-att-pulse 2.8s ease-in-out infinite; }
+@keyframes vatio-att-pulse {
+  0%, 100% { opacity: 0.8; transform: scale(1); }
+  50% { opacity: 0.42; transform: scale(1.12); }
 }
 .vatio-att-card {
   position: absolute;
   left: 0;
   top: 0;
-  width: 258px;
-  min-height: 44px;
-  padding: 12px 14px;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 3px;
+  width: 270px;
+  padding: 12px;
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
   border-radius: 16px;
-  background: rgb(10 14 22 / 0.88);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid rgb(255 77 77 / 0.42);
-  box-shadow:
-    0 0 0 1px rgb(255 77 77 / 0.1) inset,
-    0 16px 36px -14px rgb(0 0 0 / 0.85),
-    0 0 28px -10px rgb(255 77 77 / 0.35);
+  background: var(--color-panel-solid);
+  border: 1px solid rgb(220 38 38 / 0.35);
+  border-left: 3px solid var(--color-hot);
+  box-shadow: 0 8px 24px rgb(31 41 46 / 0.18);
   color: var(--color-ink);
-  transition:
-    opacity 220ms var(--ease-out) var(--stagger, 0ms),
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease;
+  transition: opacity 180ms var(--ease-out) var(--stagger, 0ms), border-color 160ms ease;
 }
 @media (max-width: 959px) {
-  .vatio-att-card { width: 232px; padding: 11px 12px; }
+  .vatio-att-card { width: 244px; }
 }
-.vatio-att-card:focus-visible {
+.vatio-att-root button:focus-visible {
   outline: 2px solid var(--color-volt);
   outline-offset: 2px;
 }
-.vatio-att-card[data-active="true"] {
-  background: rgb(16 18 28 / 0.94);
-  border-color: rgb(255 107 107 / 0.88);
-  box-shadow:
-    0 0 0 1px rgb(255 107 107 / 0.24) inset,
-    0 20px 44px -14px rgb(0 0 0 / 0.9),
-    0 0 34px -6px rgb(255 77 77 / 0.52);
-}
-@media (hover: hover) and (pointer: fine) {
-  .vatio-att-card:hover {
-    background: rgb(16 18 28 / 0.94);
-    border-color: rgb(255 107 107 / 0.88);
-  }
-  .vatio-att-card:hover .vatio-att-arrow {
-    transform: translateX(2px);
-  }
-}
-.vatio-att-inner {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  transition: transform 150ms var(--ease-out);
-}
-.vatio-att-card:active .vatio-att-inner {
-  transform: scale(0.97);
-}
-.vatio-att-badge {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  margin-top: 1px;
-  border-radius: 999px;
-  background: #d92d20;
-  color: #ffffff;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 700;
-  box-shadow: 0 0 0 2px rgb(255 77 77 / 0.28), 0 0 14px rgb(255 77 77 / 0.55);
-}
-.vatio-att-body {
-  min-width: 0;
-  flex: 1;
-}
+.vatio-att-card:is(:hover, [data-active="true"]) { border-color: var(--color-hot); }
+.vatio-att-card:hover .vatio-att-arrow { transform: translateX(3px); }
 .vatio-att-title {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.28;
-  letter-spacing: -0.015em;
-  color: var(--color-ink);
-  overflow-wrap: break-word;
+  line-height: 1.25;
 }
 .vatio-att-action {
-  margin-top: 4px;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  font-size: 12.5px;
-  line-height: 1.3;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 1.35;
   color: var(--color-ink-2);
 }
-.vatio-att-action svg { flex: none; margin-top: 2px; color: var(--color-volt); }
-.vatio-att-meta {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 .vatio-att-money {
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: #ff9494;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-save);
 }
 .vatio-att-cta {
   display: inline-flex;
+  min-height: 40px;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--gradient-zeia);
+  color: #0f171b;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--color-volt);
 }
-.vatio-att-arrow {
-  flex: none;
-  transition: transform 160ms var(--ease-out);
-}
-
-/* Móvil (< 700 px): pines numerados sobre el 3D + 3 tarjetas apiladas abajo */
+.vatio-att-arrow { flex: none; transition: transform 160ms var(--ease-out); }
 .vatio-att-pin {
   position: absolute;
   left: 0;
   top: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  background: #d92d20;
-  color: #ffffff;
-  border: 2px solid #ffffff;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 700;
   display: grid;
   place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--color-panel-solid);
+  font-size: 14px;
+  font-weight: 700;
   pointer-events: auto;
   cursor: pointer;
-  box-shadow: 0 0 0 4px rgb(255 77 77 / 0.28), 0 6px 18px rgb(0 0 0 / 0.7);
-  transition: opacity 180ms ease;
 }
-.vatio-att-pin:focus-visible {
-  outline: 2px solid var(--color-volt);
-  outline-offset: 2px;
-}
-.vatio-att-mobile-stack {
+.vatio-att-pin::before {
+  content: '';
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: auto;
+  inset: 2px;
+  border-radius: inherit;
+  background: rgb(220 38 38 / 0.12);
 }
-.vatio-att-card-mobile {
+.vatio-att-pin span {
   position: relative;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-hot);
 }
-.vatio-att-card-mobile .vatio-att-meta {
-  margin-top: 3px;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
+.vatio-att-strip {
+  position: absolute;
+  inset: auto 12px 12px;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 5px;
+  pointer-events: auto;
+  scroll-snap-type: x mandatory;
 }
-
+@media (min-width: 768px) {
+  .vatio-att-strip[data-chat] { right: ${CHAT_W + EDGE * 2}px; }
+}
+.vatio-att-card-compact {
+  position: relative;
+  flex: 0 0 min(270px, calc(100% - 14px));
+  scroll-snap-align: start;
+}
 @media (prefers-reduced-motion: reduce) {
-  .vatio-att-ring { animation: none; }
-  .vatio-att-card, .vatio-att-inner, .vatio-att-arrow, .vatio-att-line { transition-duration: 0.001ms !important; }
+  .vatio-att-ring, .vatio-att-pin::before { animation: none; }
+  .vatio-att-card, .vatio-att-arrow { transition: none; }
 }
 `

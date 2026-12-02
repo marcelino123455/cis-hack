@@ -4,14 +4,14 @@ import { Color, type Group, type Material, type Mesh, type MeshStandardMaterial,
 import { useUI } from '../store'
 import { showFinding } from '../ui/hud/Findings'
 import { env, getAttentionFocusForPart, getLive } from './live'
-import { ALERT, VOLT, WHITE } from './palette'
+import { ALERT, MUTED_MATERIAL, VOLT, WHITE } from './palette'
 
 /** Objetos 3D por id de equipo (para el contorno y la cámara). */
 export const registry = new Map<string, Object3D>()
 /** Mallas (hojas) de cada equipo: el contorno de postproceso necesita los meshes, no el grupo. */
 export const meshRegistry = new Map<string, Object3D[]>()
 
-interface Bound { mat: MeshStandardMaterial; color: Color; emissive: Color; ei: number; glow: number | null }
+interface Bound { mat: MeshStandardMaterial; color: Color; emissive: Color; ei: number; opacity: number; glow: number | null }
 
 const tmp = new Color()
 
@@ -40,7 +40,7 @@ export function Part({ id, children }: { id: string; children: ReactNode }) {
         seen.add(mat)
         const sm = mat as MeshStandardMaterial
         list.push({
-          mat: sm, color: sm.color.clone(), emissive: sm.emissive.clone(), ei: sm.emissiveIntensity,
+          mat: sm, color: sm.color.clone(), emissive: sm.emissive.clone(), ei: sm.emissiveIntensity, opacity: sm.opacity,
           glow: typeof sm.userData.glow === 'number' ? (sm.userData.glow as number) : null,
         })
       }
@@ -56,13 +56,14 @@ export function Part({ id, children }: { id: string; children: ReactNode }) {
     const alertK = L.alert * (0.62 + 0.38 * env.pulse)
     for (const b of bound.current) {
       const m = b.mat
+      m.color.copy(b.color).lerp(MUTED_MATERIAL, L.dim)
+      if (m.transparent) m.opacity = b.opacity * (1 - 0.15 * L.dim)
       if (b.glow === null) {
         if (L.alert > 0.01) {
-          m.color.copy(b.color).lerp(ALERT, 0.48 * L.alert)
+          m.color.lerp(ALERT, (0.38 + 0.25 * alertK + 0.12 * L.hov) * L.alert)
           m.emissive.copy(ALERT)
-          m.emissiveIntensity = (0.42 + 0.55 * alertK + 0.55 * L.hov) * L.alert
+          m.emissiveIntensity = 0.10 * L.alert
         } else {
-          m.color.copy(b.color).multiplyScalar(1 - 0.62 * L.dim)
           m.emissive.copy(b.emissive)
           m.emissiveIntensity = b.ei > 0 ? b.ei * (1 - 0.85 * L.dim) : 0
         }
@@ -71,14 +72,16 @@ export function Part({ id, children }: { id: string; children: ReactNode }) {
         if (L.alert > 0.01) {
           tmp.lerp(ALERT, Math.min(1, L.alert))
           if (L.hov > 0.01) tmp.lerp(WHITE, L.hov * 0.25)
+          m.color.lerp(tmp, 0.8 * L.alert)
           m.emissive.copy(tmp)
-          m.emissiveIntensity = b.glow * (1.45 + 1.35 * alertK + 0.9 * L.hov)
+          m.emissiveIntensity = b.glow * (0.15 + 0.13 * alertK + 0.07 * L.hov)
         } else {
           if (hlK > 0.001) tmp.lerp(VOLT, Math.min(1, hlK * 0.9))
           if (L.hov > 0.01) tmp.lerp(WHITE, L.hov * 0.22)
           m.emissive.copy(tmp)
-          const base = 0.1 + 2.0 * Math.pow(L.t, 0.85)
-          m.emissiveIntensity = b.glow * base * (1 - 0.94 * L.dim) * (1 + 0.8 * L.hov + 1.5 * hlK + 0.45 * L.sel)
+          const intensity = Math.pow(L.t, 0.85)
+          if (!m.emissiveMap) m.color.lerp(tmp, (0.46 + 0.34 * intensity) * (1 - L.dim))
+          m.emissiveIntensity = b.glow * (0.06 + 0.46 * intensity) * (1 - L.dim) * (1 + 0.25 * L.hov + 0.35 * hlK + 0.2 * L.sel)
         }
       }
     }

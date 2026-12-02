@@ -9,10 +9,6 @@ export interface VoiceButtonProps {
   compact?: boolean
 }
 
-/**
- * Botón secundario de vidrio en la barra superior para abrir o cerrar el modo voz.
- * No compite con el botón principal «Pregúntale a Vatio».
- */
 export function VoiceButton({ compact = false }: VoiceButtonProps) {
   const active = useVoice((s) => s.active)
   const status = useVoice((s) => s.status)
@@ -43,13 +39,13 @@ export function VoiceButton({ compact = false }: VoiceButtonProps) {
       aria-label={unavailable && reason ? reason : active ? 'Terminar conversación por voz con Vatio' : 'Habla con Vatio'}
       title={unavailable && reason ? reason : 'Habla con Vatio'}
       className={cx(
-        'hud-pill group relative inline-flex h-full shrink-0 items-center justify-center gap-2 whitespace-nowrap text-[13px] font-medium tracking-[-0.01em] transition-[transform,background-color,color,box-shadow,opacity] duration-150',
+        'hud-pill group relative inline-flex h-full min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-[14px] font-semibold tracking-[-0.01em] transition-[transform,background-color,color,box-shadow,opacity] duration-150',
         compact ? 'w-[44px] px-0' : 'px-3',
         unavailable
           ? 'cursor-not-allowed opacity-50 text-ink-3'
           : active
-            ? '!bg-volt/12 text-volt !shadow-[0_0_0_1.5px_rgba(200,243,60,0.65)_inset,0_12px_28px_-10px_rgba(200,243,60,0.45)] active:scale-[0.97]'
-            : 'text-ink hover:bg-white/[0.08] active:scale-[0.97]',
+            ? 'bg-volt-fill/15 text-[#0f171b] ring-1 ring-volt/40 active:scale-[0.97]'
+            : '[background:var(--gradient-zeia)] text-[#0f171b] hover:brightness-105 active:scale-[0.97]',
       )}
     >
       <span className="relative inline-flex shrink-0 items-center justify-center">
@@ -60,7 +56,7 @@ export function VoiceButton({ compact = false }: VoiceButtonProps) {
           </span>
         )}
       </span>
-      {!compact ? <span>Hablar</span> : <span className="sr-only">Hablar con Vatio</span>}
+      {!compact ? <span>{active ? 'Salir de voz' : 'Hablar'}</span> : <span className="sr-only">Hablar con Vatio</span>}
     </button>
   )
 }

@@ -30,7 +30,7 @@ function readGeometry(map: L.Map, root: HTMLElement | null): MapGeometry {
     const point = map.latLngToContainerPoint([site.lat, site.lng])
     if (pointInMap(point, map)) points.set(site.id, point)
   }
-  const controls = root?.querySelectorAll('.portfolio-map-label, .portfolio-all, .portfolio-map-zoom, .portfolio-map-offline, .portfolio-detail, .portfolio-map-progress')
+  const controls = root?.querySelectorAll('.portfolio-all, .portfolio-map-zoom, .portfolio-map-offline, .portfolio-detail, .portfolio-map-progress')
   const obstacles = Array.from(controls ?? []).flatMap((element) => measureObstacle(element, map))
   return { zoom: map.getZoom(), area: labelArea(map), points, obstacles }
 }
@@ -363,7 +363,6 @@ export default function PortfolioMap() {
         <div className="portfolio-stage">
           <div ref={setElement} className="portfolio-leaflet" tabIndex={0} role="region" aria-label="Mapa interactivo de tiendas. Usa las flechas para moverlo y más o menos para cambiar el zoom." />
           <div className="portfolio-map-top">
-            {overview && !detail && <p className="portfolio-map-label hud-pill">Pérdida evitable por tienda</p>}
             <button
               className="portfolio-all hud-pill"
               type="button"
@@ -393,7 +392,7 @@ export default function PortfolioMap() {
             ><Minus size={20} aria-hidden="true" /></button>
           </div>
 
-          {offline && <p className="portfolio-map-offline hud-pill" role="status">Mapa sin conexión. Se muestran las tiendas igualmente.</p>}
+          {offline && <p className="portfolio-map-offline hud-pill" role="status">Mapa sin conexión</p>}
           {visible && viewport && geometry && (
             <MapMarkers
               anchors={viewport.anchors} geometry={geometry} markerSites={markerSites} limaSites={limaSites}

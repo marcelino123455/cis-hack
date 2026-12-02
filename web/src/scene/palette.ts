@@ -3,10 +3,17 @@ import { heatHex } from '../theme'
 
 /** Utilidades de color y matemáticas compartidas por la escena 3D. */
 
-export const VOLT = new Color('#c8f33c')
-export const ALERT = new Color('#ff4d4d')
+export const SCENE_BG = '#f5f6f9'
+export const SCENE_SKY = '#e4edf5'
+export const SCENE_GROUND = '#dfe7ee'
+export const WALL = '#e9eef3'
+export const SLAB_SIDE = '#cfd8e1'
+export const TRIM = '#9fb0bf'
+export const MUTED_MATERIAL = new Color('#e3e9ef')
+export const VOLT = new Color('#0b8f7c')
+export const ALERT = new Color('#dc2626')
 export const WHITE = new Color('#ffffff')
-export const EMERG = new Color('#c084fc')
+export const EMERG = new Color('#7c3aed')
 
 const LUT_N = 256
 const LUT: Color[] = Array.from({ length: LUT_N }, (_, i) => new Color(heatHex(i / (LUT_N - 1))))

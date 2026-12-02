@@ -1,11 +1,12 @@
-import { Bloom, EffectComposer, N8AO, Outline, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { BlendFunction, ToneMappingMode } from 'postprocessing'
+import { EffectComposer, N8AO, Outline, SMAA } from '@react-three/postprocessing'
+import { BlendFunction } from 'postprocessing'
 import { useEffect, useMemo, useState } from 'react'
 import type { Object3D } from 'three'
 import { useDataset } from '../data/useDataset'
 import { useUI } from '../store'
 import { isAttentionActive, selectAttentionFoci } from './attention'
 import { meshRegistry } from './Part'
+import { ALERT, VOLT } from './palette'
 
 /** Objetos 3D del equipo al que apunta el puntero / seleccionado / focos rojos (para el contorno). */
 function useOutlineTargets() {
@@ -44,32 +45,27 @@ export function Effects({ quality }: { quality: number }) {
   const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   return (
     <EffectComposer multisampling={0} enableNormalPass={false} depthBuffer autoClear={false}>
-      {quality === 0 && <N8AO aoRadius={2.6} distanceFalloff={1.2} intensity={2.6} quality="medium" halfRes color="#02050a" />}
-      <Bloom mipmapBlur intensity={1.0} luminanceThreshold={0.95} luminanceSmoothing={0.35} radius={0.72} levels={quality >= 2 ? 5 : 7} />
+      {quality === 0 && <N8AO aoRadius={1.8} distanceFalloff={1.2} intensity={0.7} quality="medium" halfRes color="#475569" />}
       <Outline
         selection={hover}
-        blendFunction={BlendFunction.SCREEN}
-        edgeStrength={2.6}
+        blendFunction={BlendFunction.ALPHA}
+        edgeStrength={1.1}
         pulseSpeed={0}
-        visibleEdgeColor={alertMode ? 0xffb3b3 : 0xe9f0ff}
-        hiddenEdgeColor={alertMode ? 0x993333 : 0x6f86a8}
-        blur
+        visibleEdgeColor={alertMode ? ALERT.getHex() : 0x475569}
+        hiddenEdgeColor={alertMode ? 0xb45353 : 0x64748b}
         xRay
         width={900}
       />
       <Outline
         selection={sel}
-        blendFunction={BlendFunction.SCREEN}
-        edgeStrength={alertMode ? 4.2 : 3.4}
-        pulseSpeed={reduced ? 0 : alertMode ? 0.38 : 0.5}
-        visibleEdgeColor={alertMode ? 0xff4d4d : 0xc8f33c}
-        hiddenEdgeColor={alertMode ? 0x8a1c1c : 0x7a9420}
-        blur
+        blendFunction={BlendFunction.ALPHA}
+        edgeStrength={1.45}
+        pulseSpeed={reduced ? 0 : alertMode ? 0.28 : 0.5}
+        visibleEdgeColor={alertMode ? ALERT.getHex() : VOLT.getHex()}
+        hiddenEdgeColor={alertMode ? 0xb45353 : 0x0e7490}
         xRay
         width={900}
       />
-      <Vignette eskil={false} offset={0.25} darkness={0.55} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <SMAA />
     </EffectComposer>
   )

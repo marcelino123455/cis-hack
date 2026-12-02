@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { type RefObject, useMemo } from 'react'
 import { Color, type Group, MeshStandardMaterial } from 'three'
 import { env, getLive } from './live'
-import { clamp01, easeOutCubic } from './palette'
+import { MUTED_MATERIAL, TRIM, clamp01, easeOutCubic } from './palette'
 
 /**
  * Cae desde arriba durante la intro: el grupo `index` (de `count`) aparece escalonado.
@@ -24,14 +24,15 @@ export function useIntroDrop(ref: RefObject<Group | null>, index: number, count:
 }
 
 /** Material emisivo para piezas de la maqueta que NO son equipos pero heredan el color de consumo de un nodo. */
-export function useTintMaterial(node: string, gain = 1, base = '#0c1118') {
-  const mat = useMemo(() => new MeshStandardMaterial({ color: new Color(base), roughness: 0.5, metalness: 0.2 }), [base])
-  const tmp = useMemo(() => new Color(), [])
+export function useTintMaterial(node: string, gain = 1) {
+  const base = useMemo(() => new Color(TRIM), [])
+  const mat = useMemo(() => new MeshStandardMaterial({ color: base.clone(), roughness: 0.5, metalness: 0.2 }), [base])
   useFrame(() => {
     const L = getLive(node)
-    tmp.copy(L.color)
-    mat.emissive.copy(tmp)
-    mat.emissiveIntensity = gain * (0.1 + 1.9 * Math.pow(L.t, 0.85)) * (1 - 0.96 * env.attentionMix)
+    const tint = Math.pow(L.t, 0.85)
+    mat.color.copy(base).lerp(L.color, (0.35 + 0.3 * tint) * gain).lerp(MUTED_MATERIAL, env.attentionMix * 0.85)
+    mat.emissive.copy(L.color)
+    mat.emissiveIntensity = gain * (0.03 + 0.18 * tint) * (1 - env.attentionMix)
   })
   return mat
 }

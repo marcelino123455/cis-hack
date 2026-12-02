@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { monthFacts, monthRangeDates } from '../../shared/months.js'
 import { test } from 'node:test'
 import { Hono } from 'hono'
 import type { BiChartResponse } from '../../shared/bi.js'
@@ -35,6 +36,44 @@ test('buildChart agrupa por mes, día, perfil y equipo con unidades coherentes',
   assert.equal(ranking.series.length, 1)
   assert.equal(ranking.labels.length, 3)
   assert.equal(ranking.unit, 'S/')
+})
+
+test('el costo usa el precio del recibo de cada mes y suma esos costos para todo el periodo', () => {
+  const spec = { title: 'Costo mensual del aire', equipmentIds: ['chiller-1'], groupBy: 'month' as const }
+  const costs = buildChart(data, { ...spec, metric: 'pen' })
+  const facts = monthFacts(data.bills, data.summary.money.fxPENperUSD)
+  const expected = facts.map(({ month, marginalPENperKwh }, i) => {
+    const filter = { ...spec, ...monthRangeDates(month) }
+    const energy = buildChart(data, { ...filter, metric: 'kwh' })
+    const cost = buildChart(data, { ...filter, metric: 'pen' })
+    const kwh = energy.totals[0].value
+    assert.ok(Math.abs(cost.series[0].values[0]! - kwh * marginalPENperKwh) < 0.06)
+    assert.equal(cost.series[0].values[0], costs.series[0].values[i])
+    assert.equal(cost.totals[0].value, Math.round(kwh * marginalPENperKwh))
+    return kwh * marginalPENperKwh
+  })
+  assert.equal(costs.totals[0].value, Math.round(expected.reduce((total, cost) => total + cost, 0)))
+  assert.match(costs.note, /a precio de cada mes, sin IGV/)
+})
+
+test('un mes sin lecturas responde con un estado legible', () => {
+  assert.throws(() => buildChart(data, {
+    title: 'Aire en octubre', equipmentIds: ['chiller-1'], metric: 'kwh', groupBy: 'equipment', ...monthRangeDates('2026-10'),
+  }), /No hay lecturas para el periodo elegido/)
+})
+
+test('el analizador usa el mes visible para un día típico y mantiene la tendencia mensual', async () => {
+  const app = appWith(null)
+  const month = '2026-07'
+  const base = { title: 'Consumo por mes', equipmentIds: ['chiller-1'], groupBy: 'month', metric: 'kwh' }
+  const trend = await app.request('/api/bi/chart', post({ prompt: 'Ahora en soles', base, month }))
+  const profile = await app.request('/api/bi/chart', post({ prompt: 'Muéstralo como día típico', base, month }))
+  assert.equal(trend.status, 200)
+  assert.equal(profile.status, 200)
+  assert.equal((await trend.json()).chart.labels.length, 6)
+  const { spec } = (await profile.json()).chart
+  assert.equal(spec.groupBy, 'hourOfDay')
+  assert.deepEqual({ startDate: spec.startDate, endDate: spec.endDate }, monthRangeDates(month))
 })
 
 test('buildChart pasa a días si se piden demasiadas horas y rechaza equipos inválidos', () => {

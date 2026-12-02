@@ -1,7 +1,8 @@
 import type { Tool } from '@anthropic-ai/sdk/resources/messages/messages'
 import { z } from 'zod'
 import type { ChatEvent, UiAction } from '../../../shared/types.js'
-import type { Dataset } from '../dataset.js'
+import { isMonthKey, MONTH_RE, monthLongLabel } from '../../../shared/months.js'
+import { datasetMonths, profilesForMonth, type Dataset } from '../dataset.js'
 import { HOUR_MS, clock, limaStart, sum } from '../series.js'
 import { actionLabels, simulate, simRequestSchema } from '../simulate.js'
 
@@ -26,6 +27,7 @@ const equipmentId = z.string().min(1).describe('ID del equipo en el catálogo.')
 const oneEquipment = z.strictObject({ equipmentId })
 const equipmentIds = z.array(equipmentId).min(1).max(8)
 const dayType = z.enum(['weekday', 'weekend']).describe('Día laborable o fin de semana.')
+const monthKey = z.string().regex(MONTH_RE).describe('Mes en formato AAAA-MM.')
 const hour = z.number().min(0).max(24)
 const findingId = z.string().min(1).describe('ID del hallazgo.')
 const zoneId = z.enum(['building', 'roof', 'yard', 'tech-room', 'floor-1', 'floor-2', 'floor-3', 'floor-4'])
@@ -93,17 +95,18 @@ export const definitions = {
     'Consulta el consumo del periodo, porcentaje de la energía medida, costo variable estimado, perfil típico y equipos conectados al punto. Los tableros incluyen sus circuitos.',
     labelEquipment('Revisando el consumo de'),
     ({ data }, { equipmentId }) => equipmentStats(data, equipmentId)),
-  get_profile: tool(z.strictObject({ equipmentId, dayType }),
-    'Lee los 24 valores horarios de potencia (kW) para un día típico laborable o de fin de semana. Devuelve null si el equipo carece de perfil.',
+  get_profile: tool(z.strictObject({ equipmentId, dayType, month: monthKey.optional() }),
+    'Lee los 24 valores horarios de potencia (kW) para un día típico laborable o de fin de semana. Omite el mes para usar todo el periodo. Devuelve null si no hay perfil.',
     labelEquipment('Consultando el perfil horario de'),
-    ({ data }, { equipmentId, dayType }) => ({
-      equipment: lookup(data, equipmentId).name, dayType, kw: data.profiles[equipmentId]?.[dayType] ?? null,
+    ({ data }, { equipmentId, dayType, month }) => ({
+      equipment: lookup(data, equipmentId).name, dayType, month: month ?? null,
+      kw: profilesForMonth(data, month)[equipmentId]?.[dayType] ?? null,
     })),
   compare_equipment: tool(z.strictObject({ equipmentIds: equipmentIds.min(2) }),
     'Compara dos o más equipos por consumo del periodo y costo variable estimado. Evita sumar tableros y sus hijos.',
     () => 'Comparando el consumo de los equipos',
     ({ data }, { equipmentIds }) => equipmentIds.map((id) => equipmentStats(data, id))),
-  get_bill: tool(z.strictObject({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
+  get_bill: tool(z.strictObject({ month: monthKey.optional()
     .describe('Mes AAAA-MM. Omite el campo para ver todos los recibos.') }),
     'Consulta los recibos, sus cargos, demanda, exceso de energía reactiva y observaciones. Incluye sus monedas.',
     (_data, input) => value(input, 'month') ? 'Revisando el recibo del mes' : 'Revisando los recibos de luz',
@@ -112,6 +115,25 @@ export const definitions = {
       if (!bills.length) throw new Error('No hay recibos para ese periodo.')
       return bills.map(({ file: _file, ...bill }) => bill)
     }),
+  get_month_facts: tool(z.strictObject({ month: monthKey.optional() }),
+    'Lee lo que dice el recibo del mes indicado, o todos si omites el mes: total sin IGV (soles), energía facturada (MWh), precio de la energía (dólares por MWh), costo estimado por kWh evitado (soles), mayor pico de potencia (kW) y cuándo ocurrió, si está disponible. El recibo no explica por qué cambió el precio.',
+    (_data, input) => {
+      const month = value(input, 'month')
+      return isMonthKey(month) ? `Leyendo el recibo de ${monthLongLabel(month).toLowerCase()}` : 'Comparando los recibos por mes'
+    },
+    ({ data }, { month }) => datasetMonths(data).facts.filter((fact) => !month || fact.month === month).map((fact) => {
+      const bill = data.bills.find((entry) => entry.month === fact.month)!
+      return {
+        month: fact.month,
+        monthName: monthLongLabel(fact.month),
+        billPEN: fact.billPEN,
+        energyMWh: fact.energyMWh,
+        energyPriceUSDperMWh: bill.energyPriceUSDperMWh ?? null,
+        marginalPENperKwh: fact.marginalPENperKwh,
+        maxDemandKw: fact.maxDemandKw,
+        maxDemandAt: (bill.maxDemandHpKw >= bill.maxDemandHfpKw ? bill.maxDemandHpAt : bill.maxDemandHfpAt) ?? null,
+      }
+    })),
   list_findings: tool(z.strictObject({ limit: z.number().int().min(1).max(20).optional() }),
     'Enumera los hallazgos por prioridad con su rango de ahorro, esfuerzo y nivel de confianza.',
     () => 'Ordenando las oportunidades de ahorro',
@@ -196,6 +218,18 @@ export const definitions = {
         ? `Moviendo el reloj a las ${clock(requested)}` : 'Ajustando el reloj de la maqueta'
     },
     ({ ui }, { hour }) => ui({ type: 'set_hour', hour })),
+  set_month: tool(z.strictObject({ month: monthKey.nullable().describe('Mes AAAA-MM, o null para mostrar todo el periodo.') }),
+    'Cambia el mes que se está viendo en la maqueta. Úsala si la persona pide ver ese mes o para mostrar la evidencia de una comparación.',
+    (_data, input) => {
+      const month = value(input, 'month')
+      return isMonthKey(month) ? `Mostrando ${monthLongLabel(month).toLowerCase()}` : 'Mostrando todo el periodo'
+    },
+    async ({ data, ui }, { month }) => {
+      if (month && !datasetMonths(data).facts.some((fact) => fact.month === month)) {
+        throw new Error('Ese mes no está disponible en la maqueta.')
+      }
+      await ui({ type: 'set_month', month })
+    }),
   go_to_zone: tool(z.strictObject({ zone: zoneId }),
     'Mueve la cámara a una zona del edificio sin seleccionar ningún equipo. Úsalo para mostrar un piso, la azotea, el patio o el cuarto de tableros, o para alejarte a todo el edificio.',
     () => 'Moviendo la cámara por el edificio',

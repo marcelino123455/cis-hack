@@ -5,7 +5,7 @@ import { X } from 'lucide-react'
 import type { Equipment, EquipmentGroup, Profiles, Topology } from '@shared/types'
 import { useUI } from '../../store'
 import type { DayType } from '../../store'
-import { useDataset } from '../../data/useDataset'
+import { useDataset, useMonthFacts } from '../../data/useDataset'
 import { GROUP_COLOR, HEAT_STOPS, fmtKw, fmtNum, heat } from '../../theme'
 import { EquipmentIcon } from './icons'
 import { useHud } from '../hud/layout'
@@ -45,16 +45,23 @@ function sampleProfileKw(
   return Math.max(0, v0 + (v1 - v0) * frac)
 }
 
-function computeGlobalKwMax(profiles: Profiles | undefined): number {
-  if (!profiles) return 100
+/**
+ * Máximo global para normalizar la rampa de calor del diagrama.
+ * Usa `profilesAll` (todo el periodo) y toma el máximo con el mes activo para que la escala
+ * de colores sea comparable entre meses (un mes tranquilo no se «infla» al rojo) sin pasar de 1.
+ */
+function computeGlobalKwMax(profilesAll: Profiles | undefined, profiles: Profiles | undefined): number {
   let maxVal = 0
-  for (const key of Object.keys(profiles)) {
-    const p = profiles[key]
-    for (const v of p.weekday) {
-      if (v > maxVal) maxVal = v
-    }
-    for (const v of p.weekend) {
-      if (v > maxVal) maxVal = v
+  for (const src of profilesAll && profilesAll !== profiles ? [profilesAll, profiles] : [profiles]) {
+    if (!src) continue
+    for (const key of Object.keys(src)) {
+      const p = src[key]
+      for (const v of p.weekday) {
+        if (v > maxVal) maxVal = v
+      }
+      for (const v of p.weekend) {
+        if (v > maxVal) maxVal = v
+      }
     }
   }
   return maxVal > 0 ? maxVal : 100
@@ -183,8 +190,10 @@ export function UnifilarView(): JSX.Element {
 
   const topology = useDataset((s) => s.topology)
   const profiles = useDataset((s) => s.profiles)
+  const profilesAll = useDataset((s) => s.profilesAll)
   const byId = useDataset((s) => s.byId)
   const summary = useDataset((s) => s.summary)
+  const monthFacts = useMonthFacts()
 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [tooltip, setTooltip] = useState<TooltipAnchor | null>(null)
@@ -194,7 +203,7 @@ export function UnifilarView(): JSX.Element {
     [topology],
   )
 
-  const kwMax = useMemo(() => computeGlobalKwMax(profiles), [profiles])
+  const kwMax = useMemo(() => computeGlobalKwMax(profilesAll, profiles), [profilesAll, profiles])
 
   const measuredKwByNode = useMemo(() => {
     const map: Record<string, number | null> = {}
@@ -216,7 +225,7 @@ export function UnifilarView(): JSX.Element {
 
   const highlightSet = useMemo(() => new Set(highlightIds), [highlightIds])
   const hasHighlight = highlightIds.length > 0
-  const marginalPrice = summary?.money.marginalPricePerKwhPEN
+  const marginalPrice = monthFacts?.marginalPENperKwh ?? summary?.money.marginalPricePerKwhPEN
 
   const updateTooltipFromPointer = useCallback(
     (equipmentId: string, e: MouseEvent<SVGGElement>) => {
@@ -299,7 +308,7 @@ export function UnifilarView(): JSX.Element {
           style={{
             left: leftOpen ? EDGE + LEFT_W + EDGE : EDGE + 44 + EDGE,
             right: chatOpen ? CHAT_W + EDGE * 2 : selectedId ? EQUIP_PANEL_W + EDGE * 2 : EDGE,
-            bottom: advanced ? 120 : 86,
+            bottom: advanced ? 156 : 122,
           }}
         >
           {/* Línea sutil superior */}

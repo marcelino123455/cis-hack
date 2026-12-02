@@ -59,11 +59,10 @@ export const env = {
 interface Series { wd: number[]; we: number[]; peak: number; measured: boolean; ref: number }
 let chainKeyPrev = ''
 let seriesKey: Profiles | undefined
+let seriesRefKey: Profiles | undefined
 let seriesById: Record<string, Series> = {}
 
-function buildSeries(profiles: Profiles, byId: Record<string, Equipment>) {
-  const kids: Record<string, string[]> = {}
-  for (const e of Object.values(byId)) if (e.parentId) (kids[e.parentId] ??= []).push(e.id)
+function buildRawSeries(profiles: Profiles, byId: Record<string, Equipment>, kids: Record<string, string[]>) {
   const out: Record<string, Series> = {}
   const get = (id: string): Series => {
     if (out[id]) return out[id]
@@ -79,21 +78,35 @@ function buildSeries(profiles: Profiles, byId: Record<string, Equipment>) {
     return (out[id] = { wd, we, peak: Math.max(...wd, ...we, 0), measured: false, ref: 1 })
   }
   for (const id of Object.keys(byId)) get(id)
+  return out
+}
+
+function buildSeries(profiles: Profiles, byId: Record<string, Equipment>, profilesAll?: Profiles) {
+  const kids: Record<string, string[]> = {}
+  for (const e of Object.values(byId)) if (e.parentId) (kids[e.parentId] ??= []).push(e.id)
+  const out = buildRawSeries(profiles, byId, kids)
+  const base = profilesAll && profilesAll !== profiles ? buildRawSeries(profilesAll, byId, kids) : out
 
   // Referencias de escala para la rampa de calor:
+  //  - Se calculan desde `profilesAll` (todo el periodo) y se toma el máximo con el mes activo.
+  //    Motivo: si se normalizara cada mes por separado, un mes tranquilo se vería igual de «caliente»
+  //    que uno cargado y no se podrían comparar meses a simple vista.
   //  - hojas (cargas finales): pico mayor entre todas → permite comparar "quién gasta qué"
   //  - tableros agregados: pico mayor entre agregados medidos
   //  - transformadores: carga respecto de su potencia nominal (fp ≈ 0,9)
   let leafRef = 1, aggRef = 1
-  for (const [id, s] of Object.entries(out)) {
-    if (!s.measured) continue
-    if ((kids[id] ?? []).length === 0) leafRef = Math.max(leafRef, s.peak)
-    else aggRef = Math.max(aggRef, s.peak)
+  for (const src of base === out ? [out] : [base, out]) {
+    for (const [id, s] of Object.entries(src)) {
+      if (!s.measured) continue
+      if ((kids[id] ?? []).length === 0) leafRef = Math.max(leafRef, s.peak)
+      else aggRef = Math.max(aggRef, s.peak)
+    }
   }
   for (const [id, s] of Object.entries(out)) {
     const e = byId[id]
+    const basePeak = base[id]?.peak ?? 0
     if (e.kind === 'transformer' && e.ratedKva) s.ref = e.ratedKva * 0.9
-    else if (!s.measured) s.ref = Math.max(s.peak, 1)
+    else if (!s.measured) s.ref = Math.max(basePeak, s.peak, 1)
     else s.ref = (kids[id] ?? []).length === 0 ? leafRef : aggRef
   }
   return out
@@ -127,15 +140,17 @@ export function Sim() {
     env.hour = ui.hour
     env.metric = ui.metric
     env.pulse = 0.5 + 0.5 * Math.sin(env.time * 4.2)
-    env.price = ds.summary?.money.marginalPricePerKwhPEN ?? 0.22
+    const activeFacts = ui.month ? ds.monthFacts.find((f) => f.month === ui.month) : undefined
+    env.price = activeFacts?.marginalPENperKwh ?? ds.summary?.money.marginalPricePerKwhPEN ?? 0.22
 
     updateAtmosphere(env.atm, ui.hour)
     env.night = env.atm.night
     if (Math.abs(ui.hour - env.lastShadowHour) > 0.2) { env.shadowDirty = true; env.lastShadowHour = ui.hour }
 
-    if (ds.profiles && ds.profiles !== seriesKey) {
+    if (ds.profiles && (ds.profiles !== seriesKey || ds.profilesAll !== seriesRefKey)) {
       seriesKey = ds.profiles
-      seriesById = buildSeries(ds.profiles, ds.byId)
+      seriesRefKey = ds.profilesAll
+      seriesById = buildSeries(ds.profiles, ds.byId, ds.profilesAll)
     }
 
     const focusIds = ui.highlightIds.length ? ui.highlightIds : ui.selectedId ? [ui.selectedId] : []

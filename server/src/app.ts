@@ -9,6 +9,7 @@ import { cors } from 'hono/cors'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import type { ChatEvent } from '../../shared/types.js'
+import { MONTH_RE } from '../../shared/months.js'
 import { streamLive, type LiveClient } from './agent/live.js'
 import { streamOffline } from './agent/offline.js'
 import { createDatasetLoader, dataNames } from './dataset.js'
@@ -26,6 +27,7 @@ const chatSchema = z.strictObject({
     activeFindingId: z.string().max(120).nullish(),
     hour: z.number().min(0).max(24).optional(),
     view: z.enum(['building', 'unifilar']).optional(),
+    month: z.string().regex(MONTH_RE).nullish(),
   }).optional(),
   voice: z.boolean().optional(),
   // El nombre va dentro del prompt: solo letras, espacios y signos de nombre propio.

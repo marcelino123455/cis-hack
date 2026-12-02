@@ -2,13 +2,14 @@
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { BiChartResponse, BiChartSpec } from '../../../shared/bi.js'
+import { MONTH_RE } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
 import { biSpecSchema, buildChart } from './charts.js'
 import { biClientFromEnv, planWithLlm, type BiClient } from './planner.js'
 import { planWithRules } from './rules.js'
 
 const bodySchema = z.union([
-  z.strictObject({ prompt: z.string().trim().min(2).max(500), base: z.record(z.string(), z.unknown()).optional() }),
+  z.strictObject({ prompt: z.string().trim().min(2).max(500), base: z.record(z.string(), z.unknown()).optional(), month: z.string().regex(MONTH_RE).nullish() }),
   z.strictObject({ spec: z.record(z.string(), z.unknown()) }),
 ])
 
@@ -29,7 +30,7 @@ export function registerBi(app: Hono, loadDataset: () => { data: Dataset }, opti
       if ('spec' in body.data) {
         return c.json({ chart: buildChart(data, body.data.spec as unknown as BiChartSpec), source: 'reglas' } satisfies BiChartResponse)
       }
-      const prompt = body.data.prompt
+      const { prompt, month } = body.data
       // Gráfico actual a modificar (si es válido); si no, se crea uno nuevo.
       const parsedBase = body.data.base ? biSpecSchema.safeParse(body.data.base) : null
       const base = parsedBase?.success ? (parsedBase.data as BiChartSpec) : undefined
@@ -37,13 +38,13 @@ export function registerBi(app: Hono, loadDataset: () => { data: Dataset }, opti
       if (client && !options.spend?.exceeded()) {
         try {
           const { spec, explanation } = await planWithLlm(client, model, data, prompt, c.req.raw.signal,
-            (usage) => options.spend?.record(model, usage as never), base)
+            (usage) => options.spend?.record(model, usage as never), base, month)
           return c.json({ chart: buildChart(data, spec), source: 'ia', explanation } satisfies BiChartResponse)
         } catch {
           // La IA falló o eligió algo inválido: se cae a las reglas para que siempre haya gráfico.
         }
       }
-      return c.json({ chart: buildChart(data, planWithRules(data, prompt, base)), source: 'reglas' } satisfies BiChartResponse)
+      return c.json({ chart: buildChart(data, planWithRules(data, prompt, base, month)), source: 'reglas' } satisfies BiChartResponse)
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : 'No se pudo armar el gráfico.' }, 422)
     }

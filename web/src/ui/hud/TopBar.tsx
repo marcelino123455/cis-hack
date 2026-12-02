@@ -1,7 +1,9 @@
 import { motion } from 'framer-motion'
 import { BarChart3, Box, Building2, Network, Sparkles, Zap } from 'lucide-react'
+import { monthLongLabel } from '@shared/months'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
+import { hrefToBi } from '../../nav'
 import { CHAT_W, EDGE, TOP_H } from './model'
 import { Segmented, Skeleton, cx, useViewport } from './kit'
 import { useHud } from './layout'
@@ -27,6 +29,7 @@ export function TopBar() {
   const setChatOpen = useUI((s) => s.setChatOpen)
   const view = useUI((s) => s.view)
   const setView = useUI((s) => s.setView)
+  const month = useUI((s) => s.month)
   const metric = useUI((s) => s.metric)
   const setMetric = useUI((s) => s.setMetric)
   const advanced = useHud((s) => s.advanced)
@@ -39,6 +42,15 @@ export function TopBar() {
   const tier: Tier = avail >= lgMin ? 'lg' : avail >= mdMin ? 'md' : 'sm'
   const iconOnly = tier === 'sm'
 
+  const onViewChange = (next: 'building' | 'unifilar' | 'bi') => {
+    if (next === 'bi') {
+      const ui = useUI.getState()
+      window.location.assign(hrefToBi({ month: ui.month, equipmentId: ui.selectedId, dayType: ui.dayType }))
+      return
+    }
+    setView(next)
+  }
+
   return (
     <motion.header
       initial={{ opacity: 0, y: -12 }}
@@ -47,18 +59,27 @@ export function TopBar() {
       className="pointer-events-none absolute z-20 flex items-center justify-between gap-3 transition-[right] duration-300 ease-out"
       style={{ top: EDGE, left: EDGE, right: chatOpen ? CHAT_W + EDGE * 2 : EDGE, height: TOP_H }}
     >
-      {/* 1. Marca + sede (con punto discreto si son datos de muestra) */}
-      <div className="hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2.5 pl-2.5 pr-3.5">
-        <div className="flex items-center gap-2">
+      {/* 1. Marca + sede + mes activo (con punto discreto si son datos de muestra) */}
+      <div className={cx('hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2.5 pl-2.5 pr-3.5', tier !== 'sm' && 'max-w-[calc(50%-165px)]')}>
+        <div className="flex shrink-0 items-center gap-2">
           <BrandMark />
           {tier !== 'sm' && <span className="text-[15px] font-semibold tracking-[-0.025em] text-ink">Vatio</span>}
         </div>
-        {tier !== 'sm' && <span aria-hidden="true" className="h-4 w-px bg-line-strong" />}
+        {tier !== 'sm' && <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line-strong" />}
         {summary ? (
           tier !== 'sm' && (
             <div className="flex min-w-0 items-center gap-2 text-[13px]">
               <Building2 size={14} className="shrink-0 text-ink-3" aria-hidden="true" />
-              <span className="truncate font-medium text-ink">{summary.site.name}</span>
+              <span className="min-w-0 truncate font-medium text-ink" title={summary.site.name}>{summary.site.name}</span>
+              {month && (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-ink-2"
+                  title={`Viendo ${monthLongLabel(month).toLowerCase()}`}
+                >
+                  <span aria-hidden="true" className="text-ink-3">·</span>
+                  <span>{monthLongLabel(month)}</span>
+                </span>
+              )}
               {dataset === 'sample' && (
                 <span
                   role="status"
@@ -76,14 +97,14 @@ export function TopBar() {
         )}
       </div>
 
-      {/* 2. Selector de vista (+ métrica solo en modo avanzado) */}
+      {/* 2. Selector de vista: Edificio 3D · Diagrama · Tablero (+ métrica solo en modo avanzado) */}
       <div className="pointer-events-none absolute left-1/2 top-0 h-full -translate-x-1/2">
         <div className="hud-pill pointer-events-auto flex h-full items-center gap-2 px-1.5">
-          <Segmented
+          <Segmented<'building' | 'unifilar' | 'bi'>
             id="view"
             ariaLabel="Vista"
             value={view}
-            onChange={setView}
+            onChange={onViewChange}
             options={[
               {
                 value: 'building',
@@ -98,22 +119,28 @@ export function TopBar() {
               },
               {
                 value: 'unifilar',
-                ariaLabel: 'Diagrama unifilar',
-                title: 'Diagrama unifilar (2)',
+                ariaLabel: 'Diagrama',
+                title: 'Diagrama eléctrico (2)',
                 label: (
                   <>
                     <Network size={14} />
-                    {!iconOnly && (tier === 'md' ? 'Unifilar' : 'Diagrama unifilar')}
+                    {!iconOnly && 'Diagrama'}
+                  </>
+                ),
+              },
+              {
+                value: 'bi',
+                ariaLabel: 'Tablero',
+                title: 'Tablero de energía',
+                label: (
+                  <>
+                    <BarChart3 size={14} />
+                    {!iconOnly && 'Tablero'}
                   </>
                 ),
               },
             ]}
           />
-          {/* Enlace al tablero de BI (ruta /bi) */}
-          <a href="/bi" title="Tablero de energía (BI)" aria-label="Abrir el tablero de energía"
-            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 text-[12.5px] font-medium tracking-[-0.005em] text-ink-3 transition-colors duration-150 hover:bg-white/[0.06] hover:text-ink-2">
-            <BarChart3 size={14} />{!iconOnly && 'Tablero'}
-          </a>
           {advanced && (
             <>
               <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
@@ -141,7 +168,7 @@ export function TopBar() {
           aria-pressed={chatOpen}
           title="Pregúntale a Vatio ( / )"
           className={cx(
-            'group relative inline-flex h-full items-center gap-2 overflow-hidden rounded-[14px] px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-all duration-200 active:scale-[0.97]',
+            'group relative inline-flex h-full items-center gap-2 overflow-hidden rounded-[14px] px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-[transform,background-color,box-shadow,filter] duration-150 active:scale-[0.97]',
             chatOpen
               ? 'bg-volt/12 text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.4)_inset]'
               : 'bg-volt text-[#0b1104] shadow-[0_0_0_1px_rgba(255,255,255,0.35)_inset,0_10px_28px_-10px_rgba(200,243,60,0.75)] hover:brightness-105',

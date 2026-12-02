@@ -49,7 +49,10 @@
 }
 
 /* ───────── Tipografía ───────── */
-.hud-root { --color-ink-3: #8393a7; }   /* un punto más claro que el token base: contraste AA en texto pequeño */
+.hud-root {
+  --color-ink-3: #8393a7;   /* un punto más claro que el token base: contraste AA en texto pequeño */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
 .tn { font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
 .eyebrow {
   font-size: 10.5px;
@@ -76,11 +79,36 @@
 /* ───────── Foco accesible ───────── */
 .hud-focus:focus-visible,
 .hud-root button:focus-visible,
+.hud-root a:focus-visible,
+.hud-root select:focus-visible,
 .hud-root [role='tab']:focus-visible,
+.hud-root [role='radio']:focus-visible,
 .hud-root [role='slider']:focus-visible,
 .hud-root input:focus-visible {
   outline: 2px solid var(--color-volt);
   outline-offset: 2px;
+}
+
+/* ───────── Microinteracciones (solo transform/opacity, ease-out fuerte) ───────── */
+.hud-pressable {
+  transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+.hud-pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hud-month-chip:not(:disabled):not([aria-checked='true']):hover {
+    color: var(--color-ink-2);
+    background-color: rgb(255 255 255 / 0.045);
+  }
+}
+
+.hud-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hud-scroll-x::-webkit-scrollbar {
+  display: none;
 }
 
 /* ───────── Scroll interno de los paneles ───────── */

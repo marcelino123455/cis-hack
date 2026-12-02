@@ -57,7 +57,7 @@ Después de llamar a la herramienta, escribe una sola frase en español explican
 }
 
 export async function planWithLlm(client: BiClient, model: string, data: Dataset, prompt: string, signal?: AbortSignal,
-  onUsage?: (usage: unknown) => void, base?: BiChartSpec): Promise<{ spec: BiChartSpec; explanation?: string }> {
+  onUsage?: (usage: unknown) => void, base?: BiChartSpec, month?: string | null): Promise<{ spec: BiChartSpec; explanation?: string }> {
   const content = base
     ? `Gráfico actual (JSON): ${JSON.stringify(base)}\nPedido: ${prompt}\nSi el pedido es un ajuste, modifica SOLO lo que menciona y conserva el resto. Si pide algo distinto, crea un gráfico nuevo.`
     : prompt
@@ -67,7 +67,7 @@ export async function planWithLlm(client: BiClient, model: string, data: Dataset
     system: systemPrompt(data),
     tools: [tool],
     tool_choice: { type: 'auto' },
-    messages: [{ role: 'user', content }],
+    messages: [{ role: 'user', content: month ? `${content}\nMes seleccionado: ${month}. Usa ese mes si el pedido no indica otro periodo y el gráfico no agrupa por mes. Para tendencias mensuales conserva el periodo completo, salvo que el pedido indique otro.` : content }],
   }, { signal })
   onUsage?.(msg.usage)   // se cuenta el gasto aunque la respuesta luego no sirva
   const call =msg.content.find((b) => b.type === 'tool_use' && b.name === tool.name)

@@ -2,6 +2,7 @@
  *  Con `base`, MODIFICA ese gráfico: solo cambia lo que el pedido menciona («ahora en soles», «solo el piso 2»).
  *  Se usa cuando no hay modelo configurado, se alcanzó el tope de gasto o la IA falla. */
 import type { BiChartSpec, BiGroupBy, BiMetric } from '../../../shared/bi.js'
+import { monthRangeDates } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
 import { dataRange } from './charts.js'
 
@@ -9,7 +10,6 @@ const MONTHS: Record<string, string> = {
   enero: '01', febrero: '02', marzo: '03', abril: '04', mayo: '05', junio: '06', julio: '07',
   agosto: '08', setiembre: '09', septiembre: '09', octubre: '10', noviembre: '11', diciembre: '12',
 }
-const lastDay = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10)
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 const METRIC_WORD: Record<BiMetric, string> = { kw: 'Potencia', kwh: 'Consumo', pen: 'Costo estimado' }
@@ -18,7 +18,7 @@ const GROUP_WORD: Record<BiGroupBy, string> = { hour: 'por hora', day: 'por día
 /** Título legible a partir del spec. */
 export function titleFor(spec: Omit<BiChartSpec, 'title'>): string {
   const parts = [`${METRIC_WORD[spec.metric]} ${GROUP_WORD[spec.groupBy]}`]
-  if (spec.fromHour === 18 && spec.toHour === 23) parts.push('en hora punta')
+  if (spec.fromHour === 18 && spec.toHour === 23) parts.push('en las horas de mayor tarifa')
   else if (spec.fromHour === 0 && spec.toHour === 7) parts.push('de madrugada')
   else if (spec.fromHour === 10 && spec.toHour === 22) parts.push('con la tienda abierta')
   if (spec.days === 'weekend') parts.push('(fines de semana)')
@@ -26,7 +26,7 @@ export function titleFor(spec: Omit<BiChartSpec, 'title'>): string {
   return parts.join(' ')
 }
 
-export function planWithRules(data: Dataset, prompt: string, base?: BiChartSpec): BiChartSpec {
+export function planWithRules(data: Dataset, prompt: string, base?: BiChartSpec, activeMonth?: string | null): BiChartSpec {
   const q = norm(prompt)
   const has = (...w: string[]) => w.some((x) => q.includes(x))
 
@@ -51,7 +51,7 @@ export function planWithRules(data: Dataset, prompt: string, base?: BiChartSpec)
   }
 
   // Métrica
-  const metric: BiMetric | undefined = has('sol', 's/', 'costo', 'cuesta', 'plata', 'dinero', 'gasto', 'pago') ? 'pen'
+  const metric: BiMetric | undefined = /\bsol(?:es)?\b/.test(q) || has('s/', 'costo', 'cuesta', 'plata', 'dinero', 'gasto', 'pago') ? 'pen'
     : has('potencia', ' kw', 'demanda', 'pico') && !has('kwh') ? 'kw'
     : has('energia', 'consumo', 'kwh') ? 'kwh' : undefined
 
@@ -76,12 +76,16 @@ export function planWithRules(data: Dataset, prompt: string, base?: BiChartSpec)
     : has('por mes', 'mensual', 'cada mes') ? 'month' : undefined
 
   const prev = base ?? { title: '', equipmentIds: ['tg-tr2', 'tg-tr1', 'tge'], metric: 'kwh' as BiMetric, groupBy: 'month' as BiGroupBy }
+  const grouping = groupBy ?? (base ? base.groupBy : months.length === 1 || night ? 'day' : 'month')
+  const period = months.length ? { startDate: monthRangeDates(months[0]).startDate, endDate: monthRangeDates(months.at(-1)!).endDate }
+    : allPeriod || (groupBy === 'month' && base?.groupBy !== 'month') ? {}
+    : activeMonth && grouping !== 'month' && (!base || base.groupBy === 'month') ? monthRangeDates(activeMonth)
+    : { startDate: prev.startDate, endDate: prev.endDate }
   const spec: Omit<BiChartSpec, 'title'> = {
     equipmentIds: equipmentIds.length ? equipmentIds : prev.equipmentIds,
     metric: metric ?? prev.metric,
-    groupBy: groupBy ?? (base ? base.groupBy : months.length === 1 || night ? 'day' : 'month'),
-    startDate: months.length ? `${months[0]}-01` : allPeriod ? undefined : prev.startDate,
-    endDate: months.length ? lastDay(months.at(-1)!) : allPeriod ? undefined : prev.endDate,
+    groupBy: grouping,
+    ...period,
     fromHour: hours ? (hours[0] === 0 && hours[1] === 24 ? undefined : hours[0]) : prev.fromHour,
     toHour: hours ? (hours[0] === 0 && hours[1] === 24 ? undefined : hours[1]) : prev.toHour,
     days: days ?? prev.days,

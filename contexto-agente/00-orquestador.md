@@ -60,7 +60,7 @@ cis-hack/
 │   ├─ src/app.ts             rutas /api/* y selección de proveedor de IA
 │   ├─ src/dataset.ts         carga los 8 JSON, aplica plainFinding, cachea por mtime
 │   ├─ src/simulate.ts        6 simulaciones what-if
-│   ├─ src/agent/             tools.ts (19 herramientas) · live.ts (Claude) · offline.ts (sin modelo) · prompt.ts
+│   ├─ src/agent/             tools.ts (21 herramientas) · live.ts (Claude) · offline.ts (sin modelo) · prompt.ts
 │   ├─ src/bi/                charts.ts · planner.ts (IA) · rules.ts (respaldo) · routes.ts
 │   ├─ src/voice/             sol.ts · routes.ts · limits.ts
 │   ├─ src/spend.ts           tope de gasto de IA
@@ -240,6 +240,8 @@ Puertos: web `5173`, servidor `8787`. Vite hace proxy de `/api` al servidor (`VA
 - Ensayar el **chat escrito y el BI** con el modelo real (los tests usan clientes simulados). El modo voz sí se probó con Haiku 4.5 real (`docs/11 §5`).
 - Probar la voz con **micrófono físico** y en otros navegadores (solo verificado en Chrome con micrófono simulado).
 - Grabar el video con Chrome normal y revisarlo (el recorrido se comprobó con capturas, no en tiempo real con GPU: `docs/10 §6`).
+
+**Mes como eje común (2026-12-02, sin commitear):** `selectMonth()` cambia el mes de todo el producto (3D, unifilar, reloj, chat, voz y tablero `/bi`) y lo enlaza con el recibo de ese mes; ver `01` §2.5b y `02` §3b, `docs/10` §7. Archivos nuevos: `shared/months.ts`, `web/src/nav.ts`, `web/src/bi/{MonthStrip,MonthStory,buildingLink}.tsx`, `web/src/bi/bi.css`, `server/test/months.test.ts`. Láminas: la 4 muestra el mes (`docs/entrega/img/mes.jpg`).
 
 **Limitaciones de producto declaradas:** sin interrupción por voz mientras Vatio habla; cifras anuales sin verano; cobertura del 82 %; FX supuesto; rótulos del unifilar interpretados (p. ej. BAHP/BAHS = bombas de agua helada).
 

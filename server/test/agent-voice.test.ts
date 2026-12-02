@@ -52,7 +52,7 @@ test('los dos modos anuncian esquemas de objeto y caché al final, y solo voz an
   for (const voice of [true, false]) {
     const tools = toolsForMode(voice)
     const names = tools.map(({ name }) => name)
-    for (const name of ['go_to_zone', 'show_overview', 'set_view', 'play_clock']) assert.ok(names.includes(name), name)
+    for (const name of ['go_to_zone', 'show_overview', 'set_view', 'play_clock', 'set_month', 'get_month_facts', 'get_profile']) assert.ok(names.includes(name), name)
     assert.equal(names.includes('show_figures'), voice)
     for (const tool of tools) assert.equal(tool.input_schema.type, 'object', tool.name)
     assert.deepEqual(tools.at(-1)?.cache_control, { type: 'ephemeral' })
@@ -78,7 +78,7 @@ for (const mode of ['voz', 'texto'] as const) {
   test(`POST /api/chat configura el modelo para el modo ${mode}`, async () => {
     const { client, calls } = fakeModel()
     const voice = mode === 'voz'
-    const request = { ...chatRequest('Muéstrame la tienda'), userName: 'Diego', ...(voice ? { voice: true } : {}) }
+    const request = { ...chatRequest('Muéstrame la tienda', { month: '2026-07' }), userName: 'Diego', ...(voice ? { voice: true } : {}) }
     const response = await chatApp(client).request('/api/chat', post(request))
     const events = decodeEvents(await response.text())
     assert.equal(response.status, 200)
@@ -97,6 +97,7 @@ for (const mode of ['voz', 'texto'] as const) {
     const text = last.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('\n')
     assert.equal(text.includes('te habla por voz'), voice)
     assert.equal(text.includes('Diego'), voice)
+    assert.match(text, /La persona está viendo Julio \(2026-07\)/)
   })
 }
 
@@ -131,6 +132,9 @@ const toolCases: ToolCase[] = [
   { title: 'rechaza una zona inválida', name: 'go_to_zone', input: { zone: 'floor-99' } },
   { title: 'vuelve a la vista general', name: 'show_overview', input: {}, action: { type: 'overview' } },
   { title: 'abre el unifilar', name: 'set_view', input: { view: 'unifilar' }, action: { type: 'set_view', view: 'unifilar' } },
+  { title: 'selecciona julio', name: 'set_month', input: { month: '2026-07' }, action: { type: 'set_month', month: '2026-07' } },
+  { title: 'muestra todo el periodo', name: 'set_month', input: { month: null }, action: { type: 'set_month', month: null } },
+  { title: 'rechaza campos adicionales', name: 'set_month', input: { month: '2026-07', year: 2026 } },
   {
     title: 'inicia el reloj a las 07:30', name: 'play_clock', input: { playing: true, fromHour: 7.5 },
     action: { type: 'play', playing: true, fromHour: 7.5 },

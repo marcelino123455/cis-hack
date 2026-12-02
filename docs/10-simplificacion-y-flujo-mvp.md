@@ -24,12 +24,14 @@ La historia es la de una gerente que abre Vatio por primera vez. Cada paso tiene
 | 3 | **Un equipo en lenguaje simple** (14–22) | Clic en el Chiller 1 | Panel derecho: nombre + 1 frase de qué hace, **cuánto consume ahora** (kW y S/ por hora), el día típico en un gráfico, y un enlace a «su recomendación». Estadísticas largas plegadas. |
 | 4 | **La recomendación #1** (22–34) | Clic en «Ver recomendaciones» → #1 | Lista corta (título + S/ al año). Al abrir #1: cámara vuela al equipo, se resalta, y el panel muestra **qué pasa / cuánto ahorra / qué hacer (≤ 3 pasos) / confianza**, con el gráfico «hoy vs. propuesto». Evidencias, supuestos y fórmula plegados. |
 | 5 | **Pregúntale a Vatio** (34–48) | Escribir (o tocar la pregunta sugerida) «¿Y si arranco los chillers 1 hora más tarde?» | Cajón de chat: respuesta corta (≤ 60 palabras) con **una cifra en soles**, la cámara se mueve y resalta los chillers. 3 preguntas sugeridas máximo. |
-| 6 | **Prueba de que leyó el plano** (48–55) | Botón de vista «Diagrama unifilar» | El diagrama eléctrico animado, **solo nombres en lenguaje simple + kW**; el resto (ratings, códigos) al pasar el mouse. |
+| 6 | **Prueba de que se extrajo el plano** (48–55) | Botón de vista «Diagrama unifilar» | El diagrama eléctrico animado, **solo nombres en lenguaje simple + kW**; el resto (ratings, códigos) al pasar el mouse. |
 | 7 | **Cierre** (55–60) | Volver a «Edificio 3D» | Edificio completo + «7 recomendaciones · S/ 43 900 al año». |
 
 **Lo que NO es parte del flujo y se oculta por defecto** (queda accesible con `?advanced=1` para el equipo y para el jurado curioso): selector Potencia/Costo, velocidad 0,5×–4×, toggle Lun–Vie/Sáb–Dom, simulador con sliders, panel «Mes a mes», avisos de calidad de datos, fórmulas.
 
 **Qué honestidad se conserva** (1 frase, no una sección): «Lo medido explica ≈ 82 % de lo que factura la concesionaria» — vive en el plegable «Sobre estos datos» del Resumen, con link al hallazgo «ampliar la medición».
+
+**Paso opcional del flujo (desde 2026-12-02): «Mismo consumo, recibo distinto».** Entre el paso 3 y el 4, la persona elige **abril** y luego **setiembre** en el selector de meses del reloj: el edificio, el Resumen y el recibo cambian juntos (abril S/ 75 946 → setiembre S/ 144 261, 1,9 veces; la energía pasó de US$ 39 a 128 por MWh). Detalle en §7.
 
 ## 3. Qué se queda, qué se pliega y qué se quita (por componente)
 
@@ -81,6 +83,20 @@ Si un dueño necesita un cambio en un archivo ajeno, lo **pide en su reporte** (
 - `useHud` (en `hud/layout.ts`) añade `advanced: boolean` (se activa con `?advanced=1`; lo lee el coordinador en `Hud.tsx`). Componentes de Agy/Codex lo leen con `useHud((s) => s.advanced)` para mostrar los controles extra.
 - `kit.tsx` ya tiene `Disclosure` (plegable): úsenlo para todo «Ver más detalle». No inventen otro.
 - Etiquetas de confianza/esfuerzo: usar las exportadas por `model.ts` (`CONFIDENCE_LABEL`, `EFFORT_LABEL`, que Codex añade) en toda la interfaz.
+
+## 7. El mes como eje común (2026-12-02)
+
+**Por qué.** El «día típico» de los 6 meses mezclaba dos regímenes (el aire a las 21:00 pasó de 10 kW en abril a 74 kW en setiembre; las luces nocturnas bajaron de ~30 a ~12 kW desde julio) y escondía lo principal: el consumo casi no cambió pero el recibo se duplicó porque el precio de la energía se triplicó. Elegir un mes enlaza el edificio con **su** recibo.
+
+**Reglas.**
+1. **Un solo selector de mes, en el reloj** (`Todo · abr … set`, con una mini barra del recibo de cada mes). «Todo» deja la interfaz **idéntica** a la anterior. El mes elegido se ve siempre junto al nombre de la sede («· Julio») y en la URL (`?month=2026-07`).
+2. **El Resumen cuenta el mes con 3 cifras** (recibo sin IGV y cuántas veces el de abril · precio de la energía en US$/MWh y cuántas veces el de abril · pico de potencia con su fecha y hora) más **una frase por reglas**: si el consumo varió < ±12 % y el recibo subió > 25 %, dice que lo que cambió fue el precio de la energía. Sin IA y sin inventar causas: los recibos no explican *por qué* subió el precio y la interfaz lo dice.
+3. **El tablero (`/bi`) es otra lente de la misma app**, no otra página: mismo selector de tres lentes en la barra superior (`Edificio 3D · Diagrama · Tablero`), mismo mes, mismo equipo. Los enlaces aparecen **donde la persona ya está mirando algo**: en el panel de un equipo «Ver su consumo mes a mes en el tablero →»; en cada tarjeta del tablero «Ver en el edificio →»; en el Resumen «Comparar mes a mes en el tablero →». Llevan el contexto por la URL (`web/src/nav.ts`) y al volver no hay intro ni bienvenida.
+4. **Color comparable entre meses:** la rampa de calor usa de referencia los perfiles de todo el periodo (un mes tranquilo no se «normaliza» para verse igual de caliente que uno cargado).
+5. **El agente conoce el mes:** el contexto del chat y de la voz incluye el mes visible; puede cambiarlo (`set_month`), pedir lo que dice el recibo (`get_month_facts`) y comparar días típicos (`get_profile` con `month`).
+6. **Honestidad:** lo medido explica ≈ 82 % de lo facturado (aviso en «Ver más»); el día típico de un fin de semana sale de 8–10 días por mes (más ruidoso que el de laborables).
+
+**Verificado (2026-12-02, Chrome real con GPU, datos de muestra):** `?month=` desde la URL, cambio de mes con clic, Resumen de abril/julio/setiembre, panel de equipo («Un día típico de abril»), enlace edificio → tablero → edificio conservando mes y equipo, Analizador abierto desde `/bi?equipment=chiller-1&month=2026-07`, unifilar en setiembre a las 21:00, recorrido `?demo=1` con el paso abril/setiembre, y chat en vivo («¿Por qué subió el recibo en julio?» → responde y mueve toda la interfaz a julio). Pruebas del servidor: 131 pasan.
 
 ## 6. Estado (2026-12-02)
 

@@ -11,7 +11,7 @@ export type BiDays = 'all' | 'weekday' | 'weekend'
 export interface BiChartSpec {
   title: string
   equipmentIds: string[]          // 1–6 IDs del catálogo
-  metric: BiMetric                // kW promedio · kWh sumados · S/ estimados (kWh × precio marginal)
+  metric: BiMetric                // kW promedio · kWh sumados · S/ estimados al precio de cada mes
   groupBy: BiGroupBy
   startDate?: string              // AAAA-MM-DD (incluida). Por defecto, inicio de los datos
   endDate?: string                // AAAA-MM-DD (incluida). Por defecto, fin de los datos

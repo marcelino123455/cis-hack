@@ -1,10 +1,12 @@
-import { useId, useMemo, useRef, useState, type PointerEvent as RPE } from 'react'
+import { useId, useMemo, useRef, useState, type KeyboardEvent as RKE, type PointerEvent as RPE } from 'react'
 import { motion } from 'framer-motion'
 import { Pause, Play } from 'lucide-react'
+import { monthLongLabel, monthShortLabel, type MonthFacts } from '@shared/months'
 import { useUI } from '../../store'
-import { GROUP_COLOR, fmtHour, fmtKw } from '../../theme'
-import { CHAT_W, EDGE, LEFT_W, lerp24, useModel, type Model } from './model'
-import { Dot, Segmented, Skeleton, cx, niceMax, smoothPath, useElementWidth } from './kit'
+import { selectMonth, useDataset } from '../../data/useDataset'
+import { GROUP_COLOR, fmtHour, fmtKw, fmtPEN } from '../../theme'
+import { CHAT_W, EDGE, LEFT_W, lerp24, markMonthChangeViaKeyboard, spikeMonths, useModel, type Model } from './model'
+import { Dot, Segmented, Skeleton, cx, niceMax, smoothPath, useElementWidth, useViewport } from './kit'
 import { useHud } from './layout'
 import { EQUIP_PANEL_W } from './EquipmentPanel'
 
@@ -28,7 +30,7 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
 
   const H = 28, T = 4, B = 11
   const ph = H - T
-  const W = Math.max(width, 120)
+  const W = Math.max(width, 64)
   const { cum, yMax } = useMemo(() => {
     const g = m.groupSeries(dayType)
     const c1 = wrap(g.hvac)
@@ -67,7 +69,7 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
     if (was.current) useUI.getState().setPlaying(true)
   }
   const colors = [GROUP_COLOR.hvac, GROUP_COLOR.lighting, GROUP_COLOR.emergency]
-  const ticks = W < 220 ? [0, 6, 12, 18, 24] : [0, 6, 12, 18, 24]
+  const ticks = W < 150 ? [0, 12, 24] : [0, 6, 12, 18, 24]
 
   return (
     <div
@@ -143,9 +145,137 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
   )
 }
 
+/* ═════════ Selector de mes con mini barras de recibo ═════════ */
+function MonthStrip({ compact }: { compact: boolean }) {
+  const month = useUI((s) => s.month)
+  const facts = useDataset((s) => s.monthFacts)
+  const hourlyReady = useDataset((s) => s.hourly !== undefined)
+  const btnRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  const maxBill = useMemo(() => Math.max(1, ...facts.map((f) => f.billPEN)), [facts])
+  const spikes = useMemo(() => new Set(spikeMonths(facts.map((f) => f.billPEN))), [facts])
+
+  if (!facts.length) return null
+
+  const items: { value: string | null; label: string; facts?: MonthFacts; spike: boolean }[] = [
+    { value: null, label: 'Todo', spike: false },
+    ...facts.map((f, i) => ({ value: f.month, label: monthShortLabel(f.month), facts: f, spike: spikes.has(i) })),
+  ]
+
+  if (compact) {
+    return (
+      <div className="mt-1.5 flex items-center gap-2 border-t border-white/[0.06] pt-1.5">
+        <label htmlFor="vatio-month-select" className="shrink-0 text-[11px] font-medium text-ink-3">Mes</label>
+        <select
+          id="vatio-month-select"
+          aria-label="Mes"
+          value={month ?? ''}
+          onChange={(e) => {
+            markMonthChangeViaKeyboard(false)
+            selectMonth(e.target.value || null)
+          }}
+          className="num h-7 min-w-0 flex-1 rounded-[8px] bg-white/[0.06] px-2 text-[12px] font-medium text-ink shadow-[0_0_0_1px_rgba(255,255,255,0.08)_inset]"
+        >
+          <option value="" className="bg-panel-solid text-ink">Todo el periodo</option>
+          {facts.map((f) => (
+            <option key={f.month} value={f.month} disabled={!hourlyReady} className="bg-panel-solid text-ink">
+              {monthLongLabel(f.month)} · {fmtPEN(f.billPEN)}
+            </option>
+          ))}
+        </select>
+      </div>
+    )
+  }
+
+  const pickByKeyboard = (nextIdx: number) => {
+    const target = items[nextIdx]
+    if (!target) return
+    markMonthChangeViaKeyboard(true)
+    selectMonth(target.value)
+    btnRefs.current[nextIdx]?.focus()
+  }
+
+  const onKeyDown = (idx: number, e: RKE<HTMLButtonElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
+    e.preventDefault()
+    e.stopPropagation() // evita que el atajo global de ←/→ mueva la hora del reloj
+    if (!hourlyReady) {
+      pickByKeyboard(0)
+      return
+    }
+    const len = items.length
+    if (e.key === 'Home') { pickByKeyboard(0); return }
+    if (e.key === 'End') { pickByKeyboard(len - 1); return }
+    const delta = e.key === 'ArrowRight' ? 1 : -1
+    pickByKeyboard((idx + delta + len) % len)
+  }
+
+  return (
+    <div className="mt-1.5 border-t border-white/[0.06] pt-1.5">
+      <div
+        role="radiogroup"
+        aria-label="Mes"
+        className="hud-scroll-x flex w-full items-center gap-0.5 rounded-[10px] bg-white/[0.04] p-[3px] shadow-[0_0_0_1px_rgba(255,255,255,0.06)_inset]"
+      >
+        {items.map((item, idx) => {
+          const active = item.value === month
+          const disabled = item.value !== null && !hourlyReady
+          const barH = item.facts ? Math.max(3, Math.min(14, Math.round((item.facts.billPEN / maxBill) * 14))) : 0
+          const tooltip = item.facts
+            ? disabled
+              ? 'Cargando el detalle…'
+              : `${monthLongLabel(item.facts.month)} · recibo ${fmtPEN(item.facts.billPEN)}`
+            : 'Todo el periodo (promedio)'
+
+          return (
+            <button
+              key={item.value ?? 'all'}
+              ref={(el) => { btnRefs.current[idx] = el }}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              tabIndex={active ? 0 : -1}
+              disabled={disabled}
+              title={tooltip}
+              onKeyDown={(e) => onKeyDown(idx, e)}
+              onClick={() => {
+                markMonthChangeViaKeyboard(false)
+                selectMonth(item.value)
+              }}
+              className={cx(
+                'hud-pressable hud-month-chip relative inline-flex h-[26px] min-w-[44px] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2 text-[11.5px] font-medium tracking-[-0.005em]',
+                active
+                  ? 'bg-white/[0.105] text-ink shadow-[0_0_0_1px_rgba(255,255,255,0.09)_inset,0_2px_6px_-1px_rgba(0,0,0,0.5)]'
+                  : 'text-ink-3',
+                disabled && 'cursor-not-allowed opacity-45',
+              )}
+            >
+              {item.facts && (
+                <span aria-hidden="true" className="flex h-[14px] w-[3.5px] shrink-0 items-end">
+                  <span
+                    className="w-full rounded-[1.5px]"
+                    style={{
+                      height: barH,
+                      background: item.spike
+                        ? active ? 'var(--color-warn)' : 'rgb(255 185 56 / 0.72)'
+                        : active ? 'var(--color-ink)' : 'rgb(255 255 255 / 0.36)',
+                    }}
+                  />
+                </span>
+              )}
+              <span>{item.label}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /* ═════════ Dock compacto ═════════ */
 export function Dock() {
   const m = useModel()
+  const { w } = useViewport()
   const forced = useHud((s) => s.forced)
   const leftOpen = useHud((s) => s.leftOpen)
   const advanced = useHud((s) => s.advanced)
@@ -160,8 +290,12 @@ export function Dock() {
   const setDayType = useUI((s) => s.setDayType)
   const [scrubRef, scrubWidth] = useElementWidth<HTMLDivElement>()
 
-  const left = leftOpen ? EDGE + LEFT_W + EDGE : EDGE + 44 + EDGE
-  const right = chatOpen ? CHAT_W + EDGE * 2 : selectedId ? EQUIP_PANEL_W + EDGE * 2 : EDGE
+  const narrow = w < 600
+  const left = narrow ? EDGE : leftOpen ? EDGE + LEFT_W + EDGE : EDGE + 44 + EDGE
+  const right = narrow ? EDGE : chatOpen ? CHAT_W + EDGE * 2 : selectedId ? EQUIP_PANEL_W + EDGE * 2 : EDGE
+  const dockMaxW = Math.min(advanced ? 600 : 540, Math.max(240, w - left - right))
+  const scrubMaxW = Math.max(64, dockMaxW - (narrow ? 164 : 210))
+  const effectiveScrubW = scrubWidth > 0 ? Math.min(scrubWidth, scrubMaxW) : scrubMaxW
 
   const mult = SPEEDS.reduce((best, s) => (Math.abs(s * BASE_SPEED - speed) < Math.abs(best * BASE_SPEED - speed) ? s : best), SPEEDS[1])
   const loading = !m || forced === 'loading'
@@ -178,11 +312,11 @@ export function Dock() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-        aria-label="Reloj del día"
-        className={cx('hud-panel pointer-events-auto w-full px-3.5 pb-2.5 pt-2', advanced ? 'max-w-[600px]' : 'max-w-[540px]')}
+        aria-label="Reloj del día y mes"
+        className={cx('hud-panel pointer-events-auto w-full pb-2 pt-2', narrow ? 'px-3' : 'px-3.5', advanced ? 'max-w-[600px]' : 'max-w-[540px]')}
         style={{ borderRadius: 18 }}
       >
-        <div className="flex items-center gap-3">
+        <div className={cx('flex items-center', narrow ? 'gap-2' : 'gap-3')}>
           {/* 1. Play / pausa */}
           <button
             type="button"
@@ -190,7 +324,7 @@ export function Dock() {
             aria-label={playing ? 'Pausar el día' : 'Reproducir el día'}
             title={`${playing ? 'Pausar' : 'Reproducir'} (Espacio)`}
             className={cx(
-              'grid h-[32px] w-[32px] shrink-0 place-items-center rounded-full transition-all duration-200 active:scale-95',
+              'grid h-[32px] w-[32px] shrink-0 place-items-center rounded-full transition-[transform,background-color,box-shadow,filter] duration-150 active:scale-[0.97]',
               playing
                 ? 'bg-volt/15 text-volt shadow-[0_0_0_1px_rgba(200,243,60,0.45)_inset,0_0_20px_-4px_rgba(200,243,60,0.5)]'
                 : 'bg-volt text-[#0b1104] shadow-[0_0_0_1px_rgba(255,255,255,0.35)_inset,0_8px_20px_-8px_rgba(200,243,60,0.8)] hover:brightness-105',
@@ -200,27 +334,32 @@ export function Dock() {
           </button>
 
           {/* 2. Hora grande */}
-          <div data-role="clock-hour" className="num shrink-0 text-[22px] font-medium leading-none tracking-[-0.04em] text-ink" aria-live="off">
+          <div data-role="clock-hour" className={cx('num shrink-0 font-medium leading-none tracking-[-0.04em] text-ink', narrow ? 'text-[18px]' : 'text-[22px]')} aria-live="off">
             {fmtHour(hour)}
           </div>
 
           {/* 3. Scrubber 0–24 h */}
           <div ref={scrubRef} className="min-w-0 flex-1">
-            {loading ? <Skeleton className="h-[39px] w-full" /> : <Scrubber m={m} width={scrubWidth} />}
+            {loading ? <Skeleton className="h-[39px] w-full" /> : <Scrubber m={m} width={effectiveScrubW} />}
           </div>
 
           {/* 4. Píldora Abierta / Cerrada */}
           <span
-            title={`La tienda abre a las ${String(open).padStart(2, '0')}:00 y cierra a las ${String(close).padStart(2, '0')}:00`}
+            aria-label={isOpen ? 'Tienda abierta' : 'Tienda cerrada'}
+            title={`${isOpen ? 'Abierta' : 'Cerrada'} · La tienda abre a las ${String(open).padStart(2, '0')}:00 y cierra a las ${String(close).padStart(2, '0')}:00`}
             className={cx(
-              'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-colors duration-300',
+              'inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full text-[11.5px] font-medium transition-colors duration-200',
+              narrow ? 'w-7 px-0' : 'px-2.5',
               isOpen ? 'bg-save/12 text-save shadow-[0_0_0_1px_rgba(62,224,143,0.28)_inset]' : 'bg-white/[0.06] text-ink-2 shadow-[0_0_0_1px_rgba(255,255,255,0.08)_inset]',
             )}
           >
             <Dot color={isOpen ? 'var(--color-save)' : 'var(--color-ink-3)'} live={isOpen} size={6} />
-            {isOpen ? 'Abierta' : 'Cerrada'}
+            {!narrow && (isOpen ? 'Abierta' : 'Cerrada')}
           </span>
         </div>
+
+        {/* Selector de mes (eje común del producto) */}
+        {!loading && <MonthStrip compact={narrow} />}
 
         {/* Controles extra solo con ?advanced=1 */}
         {advanced && (

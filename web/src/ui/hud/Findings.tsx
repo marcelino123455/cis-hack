@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, MessageCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Eye, MessageCircle } from 'lucide-react'
 import type { Confidence, Effort, Finding, FindingChart } from '@shared/types'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
+import { hrefToBi } from '../../nav'
 import { fmtKw, fmtKwh, fmtNum, fmtPEN } from '../../theme'
 import { AnimatedNumber, Chip, Disclosure, IconButton, cx } from './kit'
 import { HourlyChart } from './charts'
@@ -219,6 +220,21 @@ export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
             <h3 className="text-[14px] font-semibold text-ink">Qué pasa</h3>
             <p className="mt-1 text-[13px] leading-snug text-ink-2">{copy.explanation}</p>
             {finding.chart && <FindingComparison id={finding.id} category={finding.category} chart={finding.chart} />}
+            {finding.equipmentIds.length > 0 && (
+              <a
+                href="/bi"
+                onClick={(ev) => {
+                  if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return
+                  ev.preventDefault()
+                  const ui = useUI.getState()
+                  window.location.assign(hrefToBi({ equipmentIds: finding.equipmentIds, month: ui.month, dayType: ui.dayType }))
+                }}
+                className="hud-pressable group mt-2 inline-flex items-center gap-1.5 rounded-md text-[12px] font-medium text-cool hover:text-ink"
+              >
+                <span>Ver el detalle en el tablero</span>
+                <ArrowRight size={13} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5" />
+              </a>
+            )}
           </section>
           {copy.actions.length > 0 && (
             <section>
@@ -244,13 +260,13 @@ export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
             showFinding(finding)
             if (!finding.equipmentIds.length) ui.flyTo('building')
           }}
-          className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-volt px-2 text-[12px] font-semibold text-bg hover:brightness-105"
+          className="hud-pressable inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-volt px-2 text-[12px] font-semibold text-bg hover:brightness-105"
         >
           <Eye size={14} aria-hidden="true" /> Ver en el edificio
         </button>
         <button
           type="button" onClick={() => askAbout(finding)}
-          className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-white/[0.07] px-2 text-[12px] font-medium text-ink hover:bg-white/[0.12]"
+          className="hud-pressable inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-white/[0.07] px-2 text-[12px] font-medium text-ink hover:bg-white/[0.12]"
         >
           <MessageCircle size={14} aria-hidden="true" /> Preguntar a Vatio
         </button>

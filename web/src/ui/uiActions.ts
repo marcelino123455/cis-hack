@@ -1,4 +1,5 @@
 import type { UiAction } from '@shared/types'
+import { selectMonth } from '../data/useDataset'
 import { useUI } from '../store'
 import { useVoice } from '../voice/voiceStore'
 
@@ -24,6 +25,9 @@ export function applyUiAction(action: UiAction): void {
       return
     case 'set_view':
       ui.setView(action.view)
+      return
+    case 'set_month':
+      selectMonth(action.month)
       return
     case 'zone':
       ui.setView('building')

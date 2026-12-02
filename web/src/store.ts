@@ -17,6 +17,8 @@ interface UIState {
   playing: boolean
   speed: number                      // horas simuladas por segundo real
   dayType: DayType
+  /** Mes que muestra toda la interfaz ('2026-07'); null = todo el periodo (promedio). Cámbialo con `selectMonth` (data/useDataset). */
+  month: string | null
   metric: Metric
   chatOpen: boolean
   /** Borrador de pregunta que el HUD deja para el chat (el cajón lo consume y vuelve a poner null). */
@@ -35,6 +37,8 @@ interface UIState {
   setPlaying: (p: boolean) => void
   setSpeed: (s: number) => void
   setDayType: (d: DayType) => void
+  /** Solo escribe el campo; para que los perfiles sigan al mes usa `selectMonth` de data/useDataset. */
+  setMonth: (m: string | null) => void
   setMetric: (m: Metric) => void
   setChatOpen: (o: boolean) => void
   setChatDraft: (d: string | null) => void
@@ -53,6 +57,7 @@ export const useUI = create<UIState>((set) => ({
   playing: false,
   speed: 1.5,
   dayType: 'weekday',
+  month: null,
   metric: 'power',
   chatOpen: false,
   chatDraft: null,
@@ -68,6 +73,7 @@ export const useUI = create<UIState>((set) => ({
   setPlaying: (playing) => set({ playing }),
   setSpeed: (speed) => set({ speed }),
   setDayType: (dayType) => set({ dayType }),
+  setMonth: (month) => set({ month }),
   setMetric: (metric) => set({ metric }),
   setChatOpen: (chatOpen) => set({ chatOpen }),
   setChatDraft: (chatDraft) => set({ chatDraft }),

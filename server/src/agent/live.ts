@@ -2,6 +2,7 @@ import type {
   Message, MessageParam, MessageStreamParams, RawMessageStreamEvent, ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages/messages'
 import type { ChatRequest } from '../../../shared/types.js'
+import { monthLongLabel } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
 import { defaultSuggestions } from './offline.js'
 import { FOLLOWUP_MARKER, systemBlocks } from './prompt.js'
@@ -22,9 +23,11 @@ function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): Mes
   const firstUser = recent.findIndex(({ role }) => role === 'user')
   const messages: MessageParam[] = recent.slice(firstUser).map(({ role, content }) => ({ role, content }))
   const last = messages.at(-1)!
+  const month = request.context?.month
+  const period = month ? `${monthLongLabel(month)} (${month})` : 'todo el periodo'
   last.content = [
     { type: 'text', text: String(last.content) },
-    { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}.${
+    { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. La persona está viendo ${period}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}.${
       request.voice ? ` La persona te habla por voz.${request.userName ? ` Se llama ${request.userName}.` : ''}` : ''}` },
   ]
   return messages

@@ -109,6 +109,10 @@ export interface Bill {
   totalAllInExIgvPEN?: number    // igual pero SIN IGV (base de las cifras de ahorro)
   energyPriceUSDperMWh?: number  // precio de la energía facturado ese mes (sube de 39 a 128 entre abril y setiembre)
   priceUnit?: string
+  /** Cuándo ocurrió la demanda máxima en HP / HFP y la coincidente ('2026-04-16T19:15:00', hora de Lima). */
+  maxDemandHpAt?: string
+  maxDemandHfpAt?: string
+  coincidentDemandAt?: string
   lines: BillLine[]
   notes?: string[]               // anomalías detectadas (ej. setiembre)
 }
@@ -239,6 +243,8 @@ export type UiAction =
   | { type: 'open_finding'; findingId: string }
   | { type: 'set_hour'; hour: number }
   | { type: 'set_view'; view: 'building' | 'unifilar' }
+  /** Cambia el mes que muestra TODA la interfaz ('2026-07'); null = todo el periodo (promedio). */
+  | { type: 'set_month'; month: string | null }
   /** Vuela a una zona del edificio (sin seleccionar un equipo): 'building' | 'roof' | 'yard' | 'tech-room' | 'floor-1'… */
   | { type: 'zone'; zone: string }
   /** Vuelve a la vista general: deselecciona, quita resaltados y la tarjeta, y aleja la cámara. */
@@ -268,7 +274,7 @@ export type ChatEvent =
 export interface ChatRequest {
   messages: { role: 'user' | 'assistant'; content: string }[]
   /** Contexto de la UI (qué está viendo la persona). */
-  context?: { selectedId?: string | null; activeFindingId?: string | null; hour?: number; view?: 'building' | 'unifilar' }
+  context?: { selectedId?: string | null; activeFindingId?: string | null; hour?: number; view?: 'building' | 'unifilar'; month?: string | null }
   /** Modo conversación por voz: el agente habla en frases cortas, sin formato, y acompaña con acciones en pantalla. */
   voice?: boolean
   /** Cómo llamar a la persona (opcional, solo en modo voz; lo escribe ella misma). */

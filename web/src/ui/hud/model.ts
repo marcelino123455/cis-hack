@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Equipment, EquipmentGroup, EquipmentKind, Finding, FindingCategory, Monthly, Profiles, SimActionId, Summary, Zone } from '@shared/types'
-import type { DayType } from '../../store'
+import type { MonthFacts } from '@shared/months'
+import { useUI, type DayType } from '../../store'
 import { useDataset } from '../../data/useDataset'
 
 /* ───────── Medidas de layout (px) ───────── */
@@ -101,12 +102,16 @@ export interface Model {
   monthly?: Monthly
   summary: Summary
   childrenOf: Record<string, string[]>
+  /** Mes activo ('2026-07') o null (todo el periodo). */
+  month: string | null
+  /** Precio marginal por kWh del mes activo (o del periodo si month = null), sin IGV. */
+  marginalPricePEN: number
   /** Perfil de 24 h del equipo; si no tiene medidor propio, la suma de lo que alimenta. null si no hay datos. */
   series: (id: string, day: DayType) => number[] | null
   kwAt: (id: string, day: DayType, hour: number) => number | null
   /** Valor máximo del perfil (ambos tipos de día), para saber qué tan cargado está. */
   peakOf: (id: string) => number
-  /** kWh del periodo (suma mensual); si no tiene medidor, suma de sus hijos. null si no hay dato. */
+  /** kWh del mes elegido (o del periodo si month = null); si no tiene medidor, suma de sus hijos. null si no hay dato. */
   energyKwh: (id: string) => number | null
   costPEN: (id: string) => number | null
   pctOfTotal: (id: string) => number | null
@@ -116,10 +121,30 @@ export interface Model {
   groupSeries: (day: DayType) => Record<MainGroup, number[]>
 }
 
-export function buildModel(d: { byId: Record<string, Equipment>; profiles: Profiles; monthly?: Monthly; summary: Summary }): Model {
-  const { byId, profiles, monthly, summary } = d
+export function buildModel(d: {
+  byId: Record<string, Equipment>
+  profiles: Profiles
+  monthly?: Monthly
+  summary: Summary
+  month?: string | null
+  monthFacts?: MonthFacts[]
+}): Model {
+  const { byId, profiles, monthly, summary, month = null, monthFacts = [] } = d
+  const monthIdx = month && monthly ? monthly.months.indexOf(month) : -1
+  const activeFacts = month ? monthFacts.find((f) => f.month === month) : undefined
+  const marginalPricePEN = activeFacts?.marginalPENperKwh ?? summary.money.marginalPricePerKwhPEN
+
   const childrenOf: Record<string, string[]> = {}
   for (const e of Object.values(byId)) if (e.parentId) (childrenOf[e.parentId] ??= []).push(e.id)
+
+  // Cabeceras de cada grupo: equipos medidos cuyo padre no es del mismo grupo medido (evita sumar dos veces).
+  const headers: Record<MainGroup, string[]> = { hvac: [], lighting: [], emergency: [] }
+  for (const e of Object.values(byId)) {
+    if (!e.measured || !(MAIN_GROUPS as string[]).includes(e.group)) continue
+    const parent = e.parentId ? byId[e.parentId] : undefined
+    if (parent && parent.measured && parent.group === e.group) continue
+    headers[e.group as MainGroup].push(e.id)
+  }
 
   const cache = new Map<string, number[] | null>()
   const series = (id: string, day: DayType): number[] | null => {
@@ -151,32 +176,32 @@ export function buildModel(d: { byId: Record<string, Equipment>; profiles: Profi
     if (!kids.length) return null
     return kids[0].map((_, i) => kids.reduce((a, s) => a + (s[i] ?? 0), 0))
   }
+  const monthTotalMeasuredKwh = monthIdx >= 0
+    ? MAIN_GROUPS.reduce((sum, g) => sum + headers[g].reduce((a, hid) => a + (monthly?.points[hid]?.kwh[monthIdx] ?? 0), 0), 0)
+    : summary.energy.totalMeasuredKwh
   const energyKwh = (id: string) => {
     const m = monthlyKwh(id)
-    return m ? m.reduce((a, b) => a + b, 0) : null
+    if (!m) return null
+    return monthIdx >= 0 ? (m[monthIdx] ?? null) : m.reduce((a, b) => a + b, 0)
   }
   const costPEN = (id: string) => {
-    const top = summary.topEquipment.find((t) => t.id === id)
-    if (top) return top.costPEN
+    if (monthIdx < 0) {
+      const top = summary.topEquipment.find((t) => t.id === id)
+      if (top) return top.costPEN
+    }
     const e = energyKwh(id)
-    return e === null ? null : e * summary.money.marginalPricePerKwhPEN
+    return e === null ? null : e * marginalPricePEN
   }
   const pctOfTotal = (id: string) => {
-    const top = summary.topEquipment.find((t) => t.id === id)
-    if (top) return top.pct
+    if (monthIdx < 0) {
+      const top = summary.topEquipment.find((t) => t.id === id)
+      if (top) return top.pct
+    }
     const e = energyKwh(id)
-    return e === null || !summary.energy.totalMeasuredKwh ? null : (e / summary.energy.totalMeasuredKwh) * 100
+    return e === null || !monthTotalMeasuredKwh ? null : (e / monthTotalMeasuredKwh) * 100
   }
   const isDerived = (id: string) => !profiles[id] && series(id, 'weekday') !== null
 
-  // Cabeceras de cada grupo: equipos medidos cuyo padre no es del mismo grupo medido (evita sumar dos veces).
-  const headers: Record<MainGroup, string[]> = { hvac: [], lighting: [], emergency: [] }
-  for (const e of Object.values(byId)) {
-    if (!e.measured || !(MAIN_GROUPS as string[]).includes(e.group)) continue
-    const parent = e.parentId ? byId[e.parentId] : undefined
-    if (parent && parent.measured && parent.group === e.group) continue
-    headers[e.group as MainGroup].push(e.id)
-  }
   const groupCache = new Map<DayType, Record<MainGroup, number[]>>()
   const groupSeries = (day: DayType) => {
     const hit = groupCache.get(day)
@@ -190,7 +215,7 @@ export function buildModel(d: { byId: Record<string, Equipment>; profiles: Profi
   }
 
   return {
-    byId, profiles, monthly, summary, childrenOf,
+    byId, profiles, monthly, summary, childrenOf, month, marginalPricePEN,
     series,
     kwAt: (id, day, hour) => {
       const s = series(id, day)
@@ -200,23 +225,69 @@ export function buildModel(d: { byId: Record<string, Equipment>; profiles: Profi
   }
 }
 
-/** Un solo modelo por dataset (lo comparten el panel izquierdo, el de equipo y el dock). */
-let shared: { byId: unknown; profiles: unknown; monthly: unknown; summary: unknown; model: Model } | null = null
+/** Un solo modelo por dataset y mes activo (lo comparten el panel izquierdo, el de equipo y el dock). */
+let shared: {
+  byId: unknown
+  profiles: unknown
+  monthly: unknown
+  summary: unknown
+  month: string | null
+  monthFacts: unknown
+  model: Model
+} | null = null
 
-/** Modelo memoizado a partir del dataset cargado (null mientras no esté listo). */
+/** Modelo memoizado a partir del dataset cargado y el mes elegido (null mientras no esté listo). */
 export function useModel(): Model | null {
   const status = useDataset((s) => s.status)
   const byId = useDataset((s) => s.byId)
   const profiles = useDataset((s) => s.profiles)
   const monthly = useDataset((s) => s.monthly)
   const summary = useDataset((s) => s.summary)
+  const monthFacts = useDataset((s) => s.monthFacts)
+  const month = useUI((s) => s.month)
   return useMemo(() => {
     if (status !== 'ready' || !profiles || !summary) return null
-    if (shared && shared.byId === byId && shared.profiles === profiles && shared.monthly === monthly && shared.summary === summary) return shared.model
-    const model = buildModel({ byId, profiles, monthly, summary })
-    shared = { byId, profiles, monthly, summary, model }
+    if (
+      shared &&
+      shared.byId === byId &&
+      shared.profiles === profiles &&
+      shared.monthly === monthly &&
+      shared.summary === summary &&
+      shared.month === month &&
+      shared.monthFacts === monthFacts
+    ) return shared.model
+    const model = buildModel({ byId, profiles, monthly, summary, month, monthFacts })
+    shared = { byId, profiles, monthly, summary, month, monthFacts, model }
     return model
-  }, [status, byId, profiles, monthly, summary])
+  }, [status, byId, profiles, monthly, summary, month, monthFacts])
+}
+
+/**
+ * Registra si el último cambio de mes vino del teclado (←/→): las acciones de teclado no se animan.
+ * Un destello sutil (opacity/transform ≤ 200 ms, WAAPI en compositor) corre solo en cambios por clic.
+ */
+let monthChangeViaKeyboard = false
+export function markMonthChangeViaKeyboard(viaKeyboard: boolean) {
+  monthChangeViaKeyboard = viaKeyboard
+}
+
+export function useMonthFlashRef<T extends HTMLElement>(month: string | null) {
+  const ref = useRef<T | null>(null)
+  const prev = useRef(month)
+  useEffect(() => {
+    if (prev.current === month) return
+    prev.current = month
+    if (monthChangeViaKeyboard) return
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    ref.current?.animate(
+      [
+        { opacity: 0.58, transform: 'translateY(2px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+    )
+  }, [month])
+  return ref
 }
 
 /** Estado de operación a partir de kW vs. el máximo del equipo. */

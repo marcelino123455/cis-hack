@@ -307,29 +307,70 @@ export function DaySpark({
 
 /* ═════════ Barras mensuales ═════════ */
 export function MonthBars({
-  values, labels, color, flag, format, height = 56, highlight,
-}: { values: number[]; labels: string[]; color: string; flag?: (i: number) => boolean; format: (v: number) => string; height?: number; highlight?: number }) {
+  values, labels, color, flag, format, height = 56, highlight, onSelect, disabled, disabledTitle,
+}: {
+  values: number[]
+  labels: string[]
+  color: string
+  flag?: (i: number) => boolean
+  format: (v: number) => string
+  height?: number
+  highlight?: number
+  onSelect?: (index: number) => void
+  disabled?: boolean
+  disabledTitle?: string
+}) {
   const max = Math.max(1, ...values)
   return (
     <div className="flex items-end gap-1.5" style={{ height: height + 18 }}>
       {values.map((v, i) => {
         const flagged = flag?.(i)
+        const selected = highlight === i
         const c = flagged ? 'var(--color-warn)' : color
-        return (
-          <div key={labels[i]} className="group relative flex h-full flex-1 flex-col justify-end" title={`${labels[i]}: ${format(v)}`}>
+        const barStyle = {
+          height: Math.max(3, (v / max) * height),
+          background: `linear-gradient(180deg, ${c}, color-mix(in srgb, ${c} 38%, transparent))`,
+          opacity: highlight === undefined || selected ? 1 : 0.45,
+          boxShadow: selected
+            ? `0 0 0 1px rgba(255,255,255,0.45) inset, 0 0 12px -2px ${c}`
+            : flagged
+              ? '0 0 14px -2px rgb(255 185 56 / 0.5)'
+              : undefined,
+        }
+        const tip = disabled ? (disabledTitle ?? 'Cargando el detalle…') : `${labels[i]}: ${format(v)}`
+        const content = (
+          <>
             <span className="num pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0b1018]/95 px-1.5 py-0.5 text-[10.5px] text-ink opacity-0 shadow-[0_0_0_1px_rgba(255,255,255,0.1)_inset] transition-opacity group-hover:opacity-100" style={{ bottom: 20 + Math.max(4, (v / max) * height) }}>
               {format(v)}
             </span>
             <div
               className="w-full rounded-t-[5px] rounded-b-[2px] transition-[filter,opacity] duration-150 group-hover:brightness-125"
-              style={{
-                height: Math.max(3, (v / max) * height),
-                background: `linear-gradient(180deg, ${c}, color-mix(in srgb, ${c} 38%, transparent))`,
-                opacity: highlight === undefined || highlight === i ? 1 : 0.55,
-                boxShadow: flagged ? '0 0 14px -2px rgb(255 185 56 / 0.5)' : undefined,
-              }}
+              style={barStyle}
             />
-            <span className={cx('mt-1.5 text-center text-[10.5px] capitalize', flagged ? 'font-medium text-warn' : 'text-ink-3')}>{labels[i]}</span>
+            <span className={cx('mt-1.5 text-center text-[10.5px] capitalize', selected ? 'font-semibold text-ink' : flagged ? 'font-medium text-warn' : 'text-ink-3')}>{labels[i]}</span>
+          </>
+        )
+        if (onSelect) {
+          return (
+            <button
+              key={labels[i]}
+              type="button"
+              disabled={disabled}
+              aria-pressed={selected}
+              onClick={() => onSelect(i)}
+              title={tip}
+              className={cx(
+                'hud-pressable group relative flex h-full flex-1 flex-col justify-end rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt',
+                disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+              )}
+            >
+              {content}
+            </button>
+          )
+        }
+        return (
+          <div key={labels[i]} className="group relative flex h-full flex-1 flex-col justify-end" title={tip}>
+            {content}
           </div>
         )
       })}

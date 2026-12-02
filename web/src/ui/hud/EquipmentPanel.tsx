@@ -1,15 +1,17 @@
 import { useMemo, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Cable, ChevronRight, Droplets, Fan, Fuel, GitBranch, LayoutGrid, Lightbulb, MessageCircle, Minimize2, Maximize2, Snowflake, ToggleRight, Wind, X, Zap,
+  ArrowRight, Cable, ChevronRight, Droplets, Fan, Fuel, GitBranch, LayoutGrid, Lightbulb, MessageCircle, Minimize2, Maximize2, Snowflake, ToggleRight, Wind, X, Zap,
 } from 'lucide-react'
 import type { EquipmentKind } from '@shared/types'
+import { monthLongLabel } from '@shared/months'
 import { useUI } from '../../store'
-import { useDataset } from '../../data/useDataset'
+import { selectMonth, useDataset } from '../../data/useDataset'
+import { hrefToBi } from '../../nav'
 import { GROUP_COLOR, fmtKw, fmtKwh, fmtNum, fmtPEN, fmtHour, heat } from '../../theme'
 import { Chip, Disclosure, Dot, Eyebrow, IconButton, cx } from './kit'
 import { DaySpark, MonthBars } from './charts'
-import { EDGE, OP_LABEL, PANEL_TOP, ZONE_LABEL, fmtPct, monthShort, opState, sortFindings, useModel, type Model, type OpState } from './model'
+import { EDGE, OP_LABEL, PANEL_TOP, ZONE_LABEL, fmtPct, markMonthChangeViaKeyboard, monthShort, opState, sortFindings, useModel, useMonthFlashRef, type Model, type OpState } from './model'
 import { useHud } from './layout'
 import { showFinding } from './Findings'
 import { plainDescription, plainName, plainShort, technicalTag } from '../plainNames'
@@ -58,9 +60,12 @@ function Body({ m, id }: { m: Model; id: string }) {
   const e = m.byId[id]
   const hour = useUI((s) => s.hour)
   const dayType = useUI((s) => s.dayType)
+  const month = useUI((s) => s.month)
   const setHour = useUI((s) => s.setHour)
   const findings = useDataset((s) => s.findings)
+  const hourlyReady = useDataset((s) => s.hourly !== undefined)
   const setTab = useHud((s) => s.setTab)
+  const flashRef = useMonthFlashRef<HTMLDivElement>(month)
   const profiles = m.profiles
 
   const series = m.series(id, dayType)
@@ -68,15 +73,23 @@ function Body({ m, id }: { m: Model; id: string }) {
   const kw = series ? m.kwAt(id, dayType, hour) ?? 0 : null
   const state = kw === null ? null : opState(kw, peak)
   const color = GROUP_COLOR[e.group] ?? '#9aa6b8'
-  const hourlyCost = kw !== null ? kw * m.summary.money.marginalPricePerKwhPEN : null
+  const hourlyCost = kw !== null ? kw * m.marginalPricePEN : null
   const loadRatio = kw !== null && peak > 0 ? Math.min(1, Math.max(0, kw / peak)) : 0
 
+  const monthIdx = month && m.monthly ? m.monthly.months.indexOf(month) : -1
   const kwh = m.energyKwh(id)
   const cost = m.costPEN(id)
   const pct = m.pctOfTotal(id)
   const monthly = m.monthlyKwh(id)
   const peakMonthly = m.monthly?.points[id]?.peakKw
-  const peakKw = peakMonthly ? Math.max(...peakMonthly) : peak
+  const peakKw = monthIdx >= 0 && peakMonthly?.[monthIdx] !== undefined
+    ? peakMonthly[monthIdx]
+    : peakMonthly
+      ? Math.max(...peakMonthly)
+      : peak
+  const dayChartTitle = month
+    ? `Un día típico de ${monthLongLabel(month).toLowerCase()}`
+    : 'Un día típico'
   const parent = e.parentId ? m.byId[e.parentId] : null
   const children = m.childrenOf[id] ?? []
   const ancestors = useMemo(() => {
@@ -118,7 +131,7 @@ function Body({ m, id }: { m: Model; id: string }) {
               </Chip>
             </div>
 
-            <div className="mt-2 flex items-baseline justify-between gap-2">
+            <div ref={flashRef} className="mt-2 flex items-baseline justify-between gap-2">
               <div className="num text-[30px] font-medium leading-none tracking-[-0.04em] text-ink">
                 {fmtNum(kw, kw > 0 && kw < 10 ? 1 : 0)}
                 <span className="ml-1 text-[13px] font-normal text-ink-3">kW</span>
@@ -126,7 +139,7 @@ function Body({ m, id }: { m: Model; id: string }) {
               {hourlyCost !== null && peak > 0.05 && (
                 <span
                   className="text-[12px] text-ink-2"
-                  title={`Estimado a S/ ${fmtNum(m.summary.money.marginalPricePerKwhPEN, 2)} por kWh (sin IGV)`}
+                  title={`Estimado a S/ ${fmtNum(m.marginalPricePEN, 2)} por kWh (sin IGV)`}
                 >
                   ≈ <span className="num font-medium text-ink">S/ {fmtNum(hourlyCost, hourlyCost < 10 ? 1 : 0)}</span> por hora
                 </span>
@@ -150,9 +163,26 @@ function Body({ m, id }: { m: Model; id: string }) {
 
           <div className="hud-card px-3.5 pb-2.5 pt-3">
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <Eyebrow>Un día típico{dayType === 'weekend' ? ' · fin de semana' : ''}</Eyebrow>
+              <Eyebrow>{dayChartTitle}{dayType === 'weekend' ? ' · fin de semana' : ''}</Eyebrow>
             </div>
             <DaySpark values={series} band={band} color={color} hour={hour} onScrub={setHour} height={76} />
+            {e.measured && (
+              <div className="mt-2 border-t border-line pt-2">
+                <a
+                  href="/bi"
+                  onClick={(ev) => {
+                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return
+                    ev.preventDefault()
+                    const ui = useUI.getState()
+                    window.location.assign(hrefToBi({ equipmentId: id, month: ui.month, dayType: ui.dayType }))
+                  }}
+                  className="hud-pressable group inline-flex items-center gap-1.5 rounded-md text-[11.5px] font-medium text-ink-2 hover:text-ink"
+                >
+                  <span>Ver su consumo mes a mes en el tablero</span>
+                  <ArrowRight size={12} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5" />
+                </a>
+              </div>
+            )}
           </div>
         </>
       ) : (
@@ -197,7 +227,7 @@ function Body({ m, id }: { m: Model; id: string }) {
 
             {kwh !== null && (
               <div className="flex flex-col gap-2">
-                <Eyebrow>En los {m.summary.site.days} días medidos</Eyebrow>
+                <Eyebrow>{month ? `En ${monthLongLabel(month).toLowerCase()}` : `En los ${m.summary.site.days} días medidos`}</Eyebrow>
                 <div className="grid grid-cols-2 gap-1.5">
                   <Stat label="Energía" value={fmtKwh(kwh)} />
                   <Stat label="Costo energía" value={cost !== null ? fmtPEN(cost) : '—'} />
@@ -206,12 +236,27 @@ function Body({ m, id }: { m: Model; id: string }) {
                 </div>
                 <p className="text-[11px] leading-snug text-ink-3">
                   {derived && 'Calculado a partir de los equipos que alimenta. '}
-                  Costo estimado a S/ {fmtNum(m.summary.money.marginalPricePerKwhPEN, 2)} por kWh (sin IGV).
+                  Costo estimado a S/ {fmtNum(m.marginalPricePEN, 2)} por kWh (sin IGV).
                 </p>
                 {monthly && m.monthly && (
                   <div className="pt-1">
                     <Eyebrow className="mb-2.5">Mes a mes</Eyebrow>
-                    <MonthBars values={monthly} labels={m.monthly.months.map(monthShort)} color={color} format={(v) => fmtKwh(v)} height={38} />
+                    <MonthBars
+                      values={monthly}
+                      labels={m.monthly.months.map(monthShort)}
+                      color={color}
+                      format={(v) => fmtKwh(v)}
+                      height={38}
+                      highlight={monthIdx >= 0 ? monthIdx : undefined}
+                      disabled={!hourlyReady}
+                      disabledTitle="Cargando el detalle…"
+                      onSelect={(idx) => {
+                        const target = m.monthly?.months[idx]
+                        if (!target) return
+                        markMonthChangeViaKeyboard(false)
+                        selectMonth(target)
+                      }}
+                    />
                   </div>
                 )}
               </div>
@@ -379,7 +424,7 @@ export function EquipmentPanel() {
                 <button
                   type="button"
                   onClick={() => askAboutEquipment(displayName)}
-                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[11px] bg-volt text-[12.5px] font-semibold text-[#0b1104] shadow-[0_0_0_1px_rgba(255,255,255,0.3)_inset,0_8px_22px_-10px_rgba(200,243,60,0.7)] transition-all hover:brightness-105 active:scale-[0.98]"
+                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[11px] bg-volt text-[12.5px] font-semibold text-[#0b1104] shadow-[0_0_0_1px_rgba(255,255,255,0.3)_inset,0_8px_22px_-10px_rgba(200,243,60,0.7)] transition-[transform,filter] duration-150 hover:brightness-105 active:scale-[0.97]"
                 >
                   <MessageCircle size={14} strokeWidth={2.2} /> Preguntar sobre este equipo
                 </button>

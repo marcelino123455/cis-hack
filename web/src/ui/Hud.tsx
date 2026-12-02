@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { MotionConfig } from 'framer-motion'
 import './hud.css'
 import { useUI } from '../store'
-import { useDataset } from '../data/useDataset'
+import { selectMonth, useDataset } from '../data/useDataset'
+import { readNavContext, writeMonthToUrl } from '../nav'
 import { ChatDrawer } from './chat/ChatDrawer'
 import { UnifilarView } from './unifilar/Unifilar'
 import { TopBar } from './hud/TopBar'
@@ -64,7 +65,13 @@ function useDebugParams() {
     const fid = q.get('finding')
     const f = fid ? useDataset.getState().findings.find((x) => x.id === fid) : undefined
     if (f) showFinding(f)
+    // Mes que trae la URL (?month=2026-07), p. ej. al volver desde el tablero.
+    const month = readNavContext().month
+    if (month) selectMonth(month)
   }, [status])
+
+  // El mes elegido vive en la URL: «Atrás», recargar y compartir el enlace conservan lo que se está viendo.
+  useEffect(() => useUI.subscribe((s, prev) => { if (s.month !== prev.month) writeMonthToUrl(s.month) }), [])
 }
 
 /* ───────── Reloj: un único bucle rAF que avanza la hora ───────── */

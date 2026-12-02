@@ -2,6 +2,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { plainFinding } from '../../shared/findingCopy.js'
+import { buildMonthProfiles, monthFacts, monthsOfHourly, type MonthFacts } from '../../shared/months.js'
 import type { Bill, Catalog, Finding, HourlyData, Monthly, Profiles, Summary, Topology } from '../../shared/types.js'
 
 export interface Dataset {
@@ -13,6 +14,36 @@ export interface Dataset {
   findings: Finding[]
   summary: Summary
   topology: Topology
+}
+
+const monthCache = new WeakMap<Dataset, {
+  facts: MonthFacts[]
+  measured: Set<string>
+  profiles: Map<string, Profiles>
+}>()
+
+export function datasetMonths(data: Dataset) {
+  let byMonth = monthCache.get(data)
+  if (!byMonth) {
+    byMonth = {
+      facts: monthFacts(data.bills, data.summary.money.fxPENperUSD),
+      measured: new Set(monthsOfHourly(data.hourly)),
+      profiles: new Map(),
+    }
+    monthCache.set(data, byMonth)
+  }
+  return byMonth
+}
+
+export function profilesForMonth(data: Dataset, month?: string | null): Profiles {
+  if (!month) return data.profiles
+  const { measured, profiles } = datasetMonths(data)
+  if (!measured.has(month)) return {}
+  const cached = profiles.get(month)
+  if (cached) return cached
+  const profile = buildMonthProfiles(data.hourly, month)
+  profiles.set(month, profile)
+  return profile
 }
 
 export const dataNames = ['catalog', 'hourly', 'profiles', 'monthly', 'bills', 'findings', 'summary', 'topology'] as const

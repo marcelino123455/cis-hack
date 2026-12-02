@@ -1,7 +1,9 @@
 /** Construye un gráfico del BI a partir del dataset (serie horaria + catálogo + precio marginal). */
 import { z } from 'zod'
 import type { BiChart, BiChartSpec, BiSeries } from '../../../shared/bi.js'
-import type { Dataset } from '../dataset.js'
+import { monthShortLabel } from '../../../shared/months.js'
+import { datasetMonths, type Dataset } from '../dataset.js'
+import { HOUR_MS, limaStart } from '../series.js'
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD')
 
@@ -19,12 +21,9 @@ export const biSpecSchema = z.strictObject({
 })
 
 const MAX_POINTS = 400
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic']
 
-const addDays = (iso: string, n: number) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10)
-const dow = (iso: string) => new Date(iso + 'T00:00:00Z').getUTCDay()        // 0 = domingo
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`
+const monthLabel = (ym: string) => `${monthShortLabel(ym)} ${ym.slice(2, 4)}`
 const round = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d
 
 function labelsFor(groupBy: string, k: string) {
@@ -36,8 +35,9 @@ function labelsFor(groupBy: string, k: string) {
 }
 
 export function dataRange(data: Dataset) {
-  const start = data.hourly.startISO.slice(0, 10)
-  return { start, end: addDays(start, Math.ceil(data.hourly.hours / 24) - 1) }
+  const start = limaStart(data.hourly)
+  const end = start + Math.max(0, data.hourly.hours - 1) * HOUR_MS
+  return { start: new Date(start).toISOString().slice(0, 10), end: new Date(end).toISOString().slice(0, 10) }
 }
 
 export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
@@ -48,29 +48,36 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
     if (!data.hourly.kw[id]) throw new Error(`«${byId[id].name}» no tiene mediciones.`)
   }
   const range = dataRange(data)
+  if (spec.startDate && spec.endDate && spec.startDate > spec.endDate) throw new Error('La fecha inicial va después de la final.')
   const startDate = spec.startDate && spec.startDate > range.start ? spec.startDate : range.start
   const endDate = spec.endDate && spec.endDate < range.end ? spec.endDate : range.end
-  if (startDate > endDate) throw new Error('La fecha inicial va después de la final.')
+  if (startDate > endDate) throw new Error('No hay lecturas para el periodo elegido.')
   const fromHour = spec.fromHour ?? 0
   const toHour = spec.toHour ?? 24
   if (fromHour >= toHour) throw new Error('La hora inicial debe ser menor que la final.')
   const days = spec.days ?? 'all'
-  const price = data.summary.money.marginalPricePerKwhPEN
-  const toMetric = (kw: number) => (spec.metric === 'pen' ? kw * price : kw)   // 1 h × kW = kWh
+  const prices = spec.metric === 'pen'
+    ? new Map(datasetMonths(data).facts.map((fact) => [fact.month, fact.marginalPENperKwh]))
+    : null
+  let usedAveragePrice = false
   const averages = spec.metric === 'kw'
 
   // Horas que pasan el filtro → clave del eje X
   let groupBy = spec.groupBy
   const keyOf = (d: string, h: number): string =>
     groupBy === 'hour' ? `${d} ${h}` : groupBy === 'day' ? d : groupBy === 'month' ? d.slice(0, 7) : groupBy === 'hourOfDay' ? String(h) : 'total'
-  const hours: { i: number; d: string; h: number }[] = []
+  const hours: { i: number; d: string; h: number; priceFactor: number }[] = []
+  const firstHour = limaStart(data.hourly)
   for (let i = 0; i < data.hourly.hours; i++) {
-    const d = addDays(range.start, Math.floor(i / 24)), h = i % 24
+    const clock = new Date(firstHour + i * HOUR_MS)
+    const d = clock.toISOString().slice(0, 10), h = clock.getUTCHours()
     if (d < startDate || d > endDate || h < fromHour || h >= toHour) continue
-    const wd = dow(d)
+    const wd = clock.getUTCDay()
     if (days === 'weekday' && (wd === 0 || wd === 6)) continue
     if (days === 'weekend' && wd !== 0 && wd !== 6) continue
-    hours.push({ i, d, h })
+    const price = prices?.get(d.slice(0, 7))
+    if (prices && price === undefined) usedAveragePrice = true
+    hours.push({ i, d, h, priceFactor: prices ? price ?? data.summary.money.marginalPricePerKwhPEN : 1 })
   }
   if (!hours.length) throw new Error('No hay horas que cumplan ese filtro.')
   let note = ''
@@ -90,14 +97,15 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
     const serie = data.hourly.kw[id]
     const acc = new Map<string, { sum: number; n: number; days: Set<string> }>()
     let sum = 0, n = 0
-    for (const { i, d, h } of hours) {
+    for (const { i, d, h, priceFactor } of hours) {
       const v = serie[i]
       if (v == null) continue
       const k = keyOf(d, h)
       const a = acc.get(k) ?? { sum: 0, n: 0, days: new Set<string>() }
-      a.sum += toMetric(v); a.n++; a.days.add(d)
+      const amount = v * priceFactor // Cada lectura representa una hora.
+      a.sum += amount; a.n++; a.days.add(d)
       acc.set(k, a)
-      sum += toMetric(v); n++
+      sum += amount; n++
     }
     const values = keys.map((k) => {
       const a = acc.get(k)
@@ -118,7 +126,7 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
     : raw.map((r) => r.label)
 
   const series: BiSeries[] = groupBy === 'equipment'
-    ? [{ id: 'total', label: 'Total', group: 'supply', values: raw.map((r) => round(r.total, spec.metric === 'pen' ? 0 : 1)) }]
+    ? [{ id: 'total', label: 'Total', group: 'supply', values: raw.map((r) => r.coverage > 0 ? round(r.total, spec.metric === 'pen' ? 0 : 1) : null) }]
     : raw.map(({ id, label, group, values }) => ({ id, label, group, values }))
 
   const unit = spec.metric === 'kw' ? 'kW' : spec.metric === 'kwh' ? 'kWh' : 'S/'
@@ -141,15 +149,18 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
   const peakIdx = top.values.reduce<number>((best, v, i, arr) => (v != null && (best < 0 || v > (arr[best] ?? -1)) ? i : best), -1)
   const verb = spec.metric === 'pen' ? 'cuesta' : averages ? 'pide' : 'consume'
   if (raw.length > 1) {
-    note += `${short(top.label)} es lo que más ${averages ? 'potencia pide' : verb}:${fmt(top.total)}${averages ? ' en promedio' : ''}${!averages ? `, el ${share} % de lo mostrado` : ''}.`
+    note += `${short(top.label)} encabeza la comparación con ${fmt(top.total)}${averages ? ' en promedio' : `, el ${share} % de lo mostrado`}.`
     if (groupBy === 'hourOfDay' && peakIdx >= 0) note += ` Su momento más alto es a las ${keys[peakIdx].padStart(2, '0')}:00.`
   } else {
     note += `${short(top.label)} ${verb} ${fmt(top.total)}${averages ? ' de potencia en promedio' : ' en el periodo'}.`
-    if (peakIdx >= 0 && groupBy !== 'equipment') note += ` El valor más alto es ${fmt(top.values[peakIdx]!)} (${labelsFor(groupBy, keys[peakIdx])}).`
+    if (peakIdx >= 0 && keys.length > 1 && groupBy !== 'equipment') note += ` El valor más alto es ${fmt(top.values[peakIdx]!)} (${labelsFor(groupBy, keys[peakIdx])}).`
   }
   const lowCoverage = raw.filter((r) => r.coverage < 0.9)
   if (lowCoverage.length) note += ` Faltan lecturas en ${lowCoverage.map((r) => r.label).join(', ')}.`
-  if (spec.metric === 'pen') note += ` Soles estimados a S/ ${price.toFixed(3).replace('.', ',')} por kWh ahorrado, sin IGV.`
+  if (prices) {
+    note += ' Costo de la energía estimado a precio de cada mes, sin IGV.'
+    if (usedAveragePrice) note += ' Para los meses sin recibo se usó el precio promedio del periodo.'
+  }
 
   return {
     spec: { ...spec, startDate, endDate },

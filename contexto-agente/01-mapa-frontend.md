@@ -24,7 +24,8 @@ npm run lint -w web              # oxlint
 
 | Parámetro | Lo lee | Efecto |
 |---|---|---|
-| `?demo=1` (`&captions=0`) | `ui/demo.tsx` | recorrido automático de ~55 s (video de entrega) |
+| `?month=2026-07` | `ui/Hud.tsx` → `data/useDataset.ts::selectMonth` | mes que ve toda la interfaz (`null`/ausente = todo el periodo); se mantiene en la URL al cambiar |
+| `?demo=1` (`&captions=0`) | `ui/demo.tsx` | recorrido automático de ~55 s (video de entrega; incluye abril vs. setiembre) |
 | `?advanced=1` | `ui/hud/layout.ts` → `useHud.advanced` | muestra controles extra (métrica, velocidad, Lun–Vie/Sáb–Dom, simulador) |
 | `?view=unifilar` / `building` | `Hud.tsx`, `scene/params.ts` | vista inicial |
 | `?hour=19` `?day=weekend` `?metric=cost` `?speed=2` `?playing=1` | `Hud.tsx`, `scene/params.ts` | reloj y métrica |
@@ -183,6 +184,24 @@ Módulo independiente (se carga con `lazy`). Se puede **quitar entero** sin afec
 **Cómo actualizar sin tocar otra vista:** edita `bi/**`. Un tipo de gráfico nuevo exige tocar el contrato: `shared/bi.ts` + `server/src/bi/charts.ts` (zod `biSpecSchema`) + `server/src/bi/rules.ts` (respaldo sin IA) + `bi/BiChart.tsx`.
 
 ---
+
+### 2.5b El mes como eje común (transversal a las 4 vistas)
+
+**Una sola regla:** el mes se cambia **solo** con `selectMonth(month|null)` (`web/src/data/useDataset.ts`). Escribe `useUI.month` **y** reemplaza `useDataset.profiles` por el día típico de ese mes (`buildMonthProfiles(hourly, month)` de `shared/months.ts`); `profilesAll` guarda el de todo el periodo. Como 3D (`scene/live.ts`), unifilar, reloj y panel de equipo ya leían `profiles`, **siguen solos**. Necesita `useDataset.hourly` (llega en 2.º plano): hasta entonces los chips de mes están deshabilitados.
+
+| Pieza | Archivo | Qué hace con el mes |
+|---|---|---|
+| Selector (chips + mini barra de recibo) | `ui/hud/Dock.tsx` | llama `selectMonth`; teclado ←/→ dentro del grupo |
+| Resumen del mes (3 cifras + frase por reglas) | `ui/hud/Overview.tsx` | `useMonthFacts()`; con `month = null` queda como antes |
+| Cifras por mes (kWh, S/, %) | `ui/hud/model.ts` | `useModel()` reacciona al mes; `costPEN` usa el precio marginal de ese mes |
+| Panel de equipo | `ui/hud/EquipmentPanel.tsx`, `charts.tsx::MonthBars` | «Un día típico de {mes}»; clic en una barra = elegir ese mes; enlace al tablero |
+| Precio del modo «Costo» y rampa de calor | `scene/live.ts`, `ui/unifilar/Unifilar.tsx` | precio del mes; referencias de escala desde `profilesAll` |
+| Barra superior de tres lentes | `ui/hud/TopBar.tsx` | `Edificio 3D · Diagrama · Tablero` (el tercero navega con `nav.ts`) + etiqueta «· {Mes}» |
+| URL ↔ mes | `ui/Hud.tsx`, `web/src/nav.ts` | lee `?month=`; `writeMonthToUrl` al cambiar; `hrefToBi` / `hrefToBuilding` llevan mes, equipo, hora y día |
+| Chat y voz | `ui/chat/session.ts`, `ui/uiActions.ts` | el contexto lleva `month`; la acción `set_month` llama `selectMonth` |
+| Tablero `/bi` | `bi/BiApp.tsx`, `MonthStrip.tsx`, `MonthStory.tsx`, `buildingLink.tsx`, `bi.css` | mismo selector de lentes, mismo mes (`readNavContext`), gráfico «el consumo casi no cambió y el recibo sí», KPIs del recibo del mes, «Ver en el edificio →» |
+
+El BI **sigue sin usar `useDataset`**: comparte con el edificio solo el contrato (`shared/months.ts`, `shared/bi.ts`) y `web/src/nav.ts`.
 
 ### 2.5 Capas transversales (no son vistas, pero comparten estado con ellas)
 

@@ -115,6 +115,12 @@ Todos los JSON salen con el mismo nombre en `data/processed/` y `data/sample/`. 
 
 ---
 
+## 3b. El mes como eje (cálculo en caliente, sin regenerar datos)
+
+`shared/months.ts` (puro, lo usan web y servidor): `monthFacts(bills, fx)` → por mes: recibo sin IGV y con IGV, energía facturada (MWh, HP/HFP), precio de la energía (US$/MWh), **precio marginal S/ por kWh** (misma fórmula que `pipeline/prices.py`, comprobada contra `meta.json → prices.monthly`), demanda máxima **con la hora de esa misma demanda** (`maxDemandAt`; `maxDemandHpAt` es solo la de hora punta); `buildMonthProfiles(hourly, month|null)` → día típico por equipo de un mes (con `null` reproduce `profiles.json`, dif. ≤ 0,01); `monthRangeDates`, `monthLongLabel`. Prueba: `server/test/months.test.ts`. **No hay un JSON nuevo:** salen de `bills.json` y `hourly.json`. Si cambian los nombres de las líneas del recibo (`"Peaje secundario AD15-MT"`, `"LER (electrificación rural)"`, `"FISE (inclusión social energética)"`) hay que actualizar `monthFacts`.
+
+Consumidores nuevos: web `useDataset.monthFacts/selectMonth/useMonthFacts` y `profiles` activo; servidor `bi/charts.ts` (la métrica `pen` usa el precio de **cada mes**), `agent/tools.ts` (`set_month`, `get_month_facts`, `get_profile` con `month`) y `agent/offline.ts` («¿por qué subió el recibo en julio?», «compara abril con setiembre»).
+
 ## 4. Capa de cálculo en caliente (servidor): lo que NO viene precalculado
 
 No todo está en los JSON. Estos módulos recalculan sobre ellos y son la fuente de cualquier cifra que no sea un hallazgo:

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { monthFacts } from '../../shared/months.js'
 import type { ChatEvent, UiAction } from '../../shared/types.js'
 import { createApp } from '../src/app.js'
 import { streamOffline } from '../src/agent/offline.js'
@@ -11,6 +12,7 @@ const { data } = loadSample()
 const best = [...data.findings].sort((a, b) => a.rank - b.rank)[0]
 const bills = [...data.bills].sort((a, b) => a.month.localeCompare(b.month))
 const latest = bills.at(-1)!
+const facts = monthFacts(bills, data.summary.money.fxPENperUSD)
 const coverage = number(data.summary.energy.coverageVsBillPct, 1)
 const demand = Math.max(data.summary.demand.maxHpKw, data.summary.demand.maxHfpKw)
 
@@ -27,8 +29,8 @@ const intents: { question: string; tool?: string; expected: string; action?: UiA
   { question: '¿Y si prendo los chillers 1,5 horas más tarde?', tool: 'simulate_saving', expected: soles(simulate(data, { action: 'chiller_late_start', params: { hours: 1.5 } }).annualPEN), action: 'highlight' },
   { question: '¿Cuánto margen queda en el contrato?', tool: 'get_summary', expected: power(demand) },
   { question: '¿Cuánto cubren las mediciones?', tool: 'get_summary', expected: coverage + ' %' },
-  { question: '¿Qué dice el último recibo?', tool: 'get_bill', expected: soles(latest.totalAllInPEN) },
-  { question: `¿Cuánto fue el recibo de ${bills[0].month}?`, tool: 'get_bill', expected: soles(bills[0].totalAllInPEN) },
+  { question: '¿Qué dice el último recibo?', tool: 'get_bill', expected: soles(facts.find((fact) => fact.month === latest.month)!.billPEN) },
+  { question: `¿Cuánto fue el recibo de ${bills[0].month}?`, tool: 'get_bill', expected: soles(facts[0].billPEN) },
   { question: '¿Por qué me cobran por energía reactiva?', tool: 'simulate_saving', expected: soles(sum(bills.map(({ reactiveExcessPEN }) => reactiveExcessPEN)) * 12 / bills.length) },
   { question: 'Muéstrame el unifilar', tool: 'get_installation', expected: 'Transformador TR-2', action: 'set_view' },
   { question: `¿Cuánto consumió el Chiller 1 el ${data.summary.site.periodStart}?`, tool: 'query_period', expected: energy(sum(data.hourly.kw['chiller-1'].slice(0, 24).filter((kw) => kw !== null))), action: 'focus' },
@@ -65,4 +67,58 @@ test('el SSE offline emite cámara, texto, seguimientos y done para la interfaz'
   assert.ok(events.some((event) => event.type === 'text'))
   assert.equal(events.at(-2)?.type, 'suggestions')
   assert.deepEqual(events.at(-1), { type: 'done' })
+})
+
+const monthlyCases = [
+  { question: '¿Por qué subió el recibo en julio?', month: '2026-07', explainsPrice: true },
+  { question: '¿Por qué subió el recibo en agosto?', month: '2026-08', explainsPrice: true },
+  { question: '¿Por qué subió el recibo en septiembre?', month: '2026-09', explainsPrice: true },
+  { question: 'Compara abril con setiembre', month: '2026-09', explainsPrice: true },
+  { question: 'Compara el aire en abril con setiembre', month: '2026-09', comparesAir: true },
+  { question: 'Muéstrame julio', month: '2026-07' },
+]
+
+for (const { question, month, explainsPrice, comparesAir } of monthlyCases) {
+  test(`chat sin conexión por mes · ${question}`, async () => {
+    const app = createApp({ loadDataset: loadSample, liveClient: null, offlinePace: 0 })
+    const response = await app.request('/api/chat', post(chatRequest(question, { month: null })))
+    assert.equal(response.status, 200)
+    const events = decodeEvents(await response.text())
+    const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+    const amount = facts.find((fact) => fact.month === month)!.billPEN
+    assert.ok(text.includes(soles(amount)), text)
+    assert.equal(text.match(/S\//g)?.length, 1)
+    assert.ok(text.split(/\s+/).length <= 75, text)
+    assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'set_month' && event.action.month === month))
+    assert.ok(!events.some((event) => event.type === 'error'))
+    if (explainsPrice) {
+      assert.match(text, /el consumo casi no cambió/)
+      assert.match(text, /El precio de la energía subió/)
+      assert.match(text, /Los recibos no indican el motivo/)
+    }
+    if (comparesAir) {
+      assert.equal(events.filter((event) => event.type === 'tool_start' && event.name === 'get_profile').length, 2)
+      assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'highlight'
+        && event.action.equipmentIds.includes('chiller-1')))
+    }
+  })
+}
+
+test('el chat sin conexión usa el mes que se ve y respeta la selección al explicar su recibo', async () => {
+  const app = createApp({ loadDataset: loadSample, liveClient: null, offlinePace: 0 })
+  const response = await app.request('/api/chat', post(chatRequest('¿Por qué subió el recibo?', { month: '2026-07' })))
+  const events = decodeEvents(await response.text())
+  const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+  assert.match(text, /En julio el recibo/)
+  assert.ok(!events.some((event) => event.type === 'ui' && event.action.type === 'set_month'))
+  assert.equal((await app.request('/api/chat', post(chatRequest('Hola', { month: '2026-13' })))).status, 400)
+})
+
+test('el aire de noche usa el perfil del mes visible y resalta los chillers', async () => {
+  const events: ChatEvent[] = []
+  await streamOffline(data, chatRequest('¿Qué pasó con el aire de noche?', { month: '2026-09' }), (event) => { events.push(event) }, new AbortController().signal, 0)
+  const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+  assert.match(text, /día típico de setiembre, el aire acondicionado/)
+  assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'highlight' && event.action.equipmentIds.includes('chiller-1')))
+  assert.ok(!events.some((event) => event.type === 'ui' && event.action.type === 'set_month'))
 })

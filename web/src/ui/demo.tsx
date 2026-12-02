@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useUI } from '../store'
-import { useDataset } from '../data/useDataset'
+import { selectMonth, useDataset } from '../data/useDataset'
+import { buildMonthProfiles, monthLongLabel } from '@shared/months'
 import { BASE_SPEED } from './hud/Dock'
 import { closeEquipment, selectEquipment } from './hud/EquipmentPanel'
 import { showFinding } from './hud/Findings'
@@ -13,7 +14,7 @@ import { markWelcomeSeen, useHud } from './hud/layout'
  * Modo demo: un recorrido automático de ~55 s (+3 s de intro de la escena) para grabar el video de entrega sin depender del pulso.
  *   ?demo=1             recorrido completo con subtítulos
  *   ?demo=1&captions=0  sin subtítulos (para narrar encima)
- * Sigue el flujo MVP de docs/10-simplificacion-y-flujo-mvp.md: edificio → equipo → recomendaciones → pregunta al agente → unifilar → cierre.
+ * Sigue el flujo MVP de docs/10-simplificacion-y-flujo-mvp.md: edificio → equipo → «mismo consumo, recibo distinto» (abril vs. setiembre) → recomendaciones → pregunta al agente → unifilar → cierre.
  * Cada paso solo llama a las mismas acciones que usa la persona (reloj, clic en equipo, hallazgo, vista, chat); las cifras salen del dataset.
  */
 
@@ -32,6 +33,17 @@ function buildSteps(): Step[] {
   const hud = () => useHud.getState()
   const data = () => useDataset.getState()
   const sorted = () => sortFindings(data().findings)
+  /** Primer y último mes con recibo (abril y setiembre en los datos del reto). */
+  const edgeMonths = () => {
+    const f = data().monthFacts
+    return f.length >= 2 ? { first: f[0], last: f[f.length - 1] } : null
+  }
+  /** kW del aire acondicionado (tablero general) a las 21:00 de un día laborable típico de ese mes. */
+  const hvacNightKw = (month: string) => {
+    const h = data().hourly
+    return h ? buildMonthProfiles(h, month)['tg-tr2']?.weekday[21] : undefined
+  }
+  const ratio = (n: number) => `${n.toFixed(1).replace('.', ',')} veces`
   return [
     {
       at: 0,
@@ -41,12 +53,13 @@ function buildSteps(): Step[] {
       },
       run: () => {
         hud().setTab('overview'); hud().setLeftOpen(true)
+        selectMonth(null)
         ui().setView('building'); ui().setMetric('power'); ui().setDayType('weekday')
         ui().setHour(6.5); ui().setSpeed(BASE_SPEED * 1.3); ui().setPlaying(true)
       },
     },
     {
-      at: 6.5,
+      at: 5.5,
       caption: () => {
         const pct = data().summary?.energy.sharePct.hvac
         return pct ? `Cada equipo brilla según lo que consume. El aire acondicionado se lleva el ${Math.round(pct)} %.` : 'Cada equipo brilla según lo que consume.'
@@ -54,22 +67,47 @@ function buildSteps(): Step[] {
       run: () => { ui().setPlaying(false); ui().setHour(13); ui().flyTo('roof') },
     },
     {
-      at: 11,
+      at: 9.5,
       caption: () => 'Un clic en un equipo y Vatio lo explica en lenguaje simple.',
       run: () => selectEquipment('chiller-1'),
     },
     {
-      at: 17,
-      caption: () => 'Las recomendaciones, ordenadas por cuánta plata ahorran.',
-      run: () => { closeEquipment(); ui().clearHighlight(); ui().flyTo('building'); ui().setHour(18.5); hud().setTab('findings') },
+      // «Mismo día, recibo distinto»: el mes es el eje común de todo el producto y se enlaza con el recibo de ese mes.
+      at: 14.5,
+      caption: () => {
+        const e = edgeMonths()
+        const kw = e ? hvacNightKw(e.first.month) : undefined
+        return e ? `${monthLongLabel(e.first.month)}: recibo de ${fmtPEN(e.first.billPEN)}${kw !== undefined ? ` y el aire casi apagado a las 9 de la noche (${Math.round(kw)} kW)` : ''}.` : 'Elige un mes y Vatio lo enlaza con su recibo.'
+      },
+      run: () => {
+        const e = edgeMonths()
+        closeEquipment(); ui().clearHighlight(); ui().flyTo('roof'); ui().setHour(21)
+        if (e) selectMonth(e.first.month)
+      },
     },
     {
-      at: 21,
+      at: 19,
+      caption: () => {
+        const e = edgeMonths()
+        if (!e) return ''
+        const bill = e.last.billPEN / e.first.billPEN
+        const price = e.last.energyPriceUSDperMWh / e.first.energyPriceUSDperMWh
+        return `${monthLongLabel(e.last.month)}: el recibo es ${ratio(bill)} mayor. El consumo casi no cambió; la energía costó ${ratio(price)} más por MWh.`
+      },
+      run: () => { const e = edgeMonths(); if (e) selectMonth(e.last.month) },
+    },
+    {
+      at: 25,
+      caption: () => 'Las recomendaciones, ordenadas por cuánta plata ahorran.',
+      run: () => { selectMonth(null); closeEquipment(); ui().clearHighlight(); ui().flyTo('building'); ui().setHour(18.5); hud().setTab('findings') },
+    },
+    {
+      at: 28.5,
       caption: () => 'Cada una dice qué pasa, cuánto ahorra y qué hacer.',
       run: () => { const f = sorted()[0]; if (f) showFinding(f) },
     },
     {
-      at: 31,
+      at: 36.5,
       caption: () => 'Pregúntale al agente: calcula con los datos reales y te responde en soles.',
       run: () => {
         ui().openFinding(null); ui().clearHighlight(); ui().flyTo('building'); ui().setChatOpen(true)
@@ -79,18 +117,18 @@ function buildSteps(): Step[] {
       },
     },
     {
-      at: 43,
-      caption: () => 'Y este es el diagrama unifilar que Vatio leyó del plano, con el flujo de energía.',
+      at: 45.5,
+      caption: () => 'Y este es el diagrama unifilar que Vatio extrajo del plano, con el flujo de energía.',
       run: () => { ui().setChatOpen(false); closeEquipment(); ui().clearHighlight(); ui().setHour(19); ui().setView('unifilar') },
     },
     {
-      at: 49,
+      at: 50,
       caption: () => {
         const sv = data().summary?.savings
         return sv ? `Vatio · ${sv.findingsCount} recomendaciones, ${fmtPEN(sv.annualPEN.base)} al año. Sin jerga.` : 'Vatio · tu tienda, en energía.'
       },
       // El agente enfocó el Chiller 1 al responder: se cierra su panel para el plano final.
-      run: () => { ui().setView('building'); closeEquipment(); ui().clearHighlight(); ui().flyTo('building'); ui().setHour(13); hud().setTab('overview') },
+      run: () => { selectMonth(null); ui().setView('building'); closeEquipment(); ui().clearHighlight(); ui().flyTo('building'); ui().setHour(13); hud().setTab('overview') },
     },
   ]
 }

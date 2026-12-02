@@ -1,6 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 import { z } from 'zod'
 import type { ChatRequest, Equipment, Finding, Range3, SimRequest } from '../../../shared/types.js'
+import { monthLongLabel, monthRangeDates } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
 import { MAIN_FEEDS, clock, energy, number, power, soles } from '../series.js'
 import { createToolRunner, type Emit } from './tools.js'
@@ -28,16 +29,20 @@ function equipmentMentions(data: Dataset, text: string) {
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
   'setiembre', 'octubre', 'noviembre', 'diciembre']
 
-function parseMonth(data: Dataset, text: string) {
-  const iso = text.match(/\b\d{4}-(?:0[1-9]|1[0-2])\b/)
-  if (iso) return iso[0]
-  const index = MONTHS.findIndex((month) => mentions(text.replace(/septiembre/g, 'setiembre'), month))
-  if (index < 0) return undefined
-  const suffix = `-${String(index + 1).padStart(2, '0')}`
-  const year = text.match(/\b20\d{2}\b/)?.[0]
-  const matches = data.bills.filter(({ month }) => month.endsWith(suffix))
-  return year ? year + suffix : matches.at(-1)?.month ?? data.summary.site.periodEnd.slice(0, 4) + suffix
+const monthWords = new RegExp(`\\b(?:\\d{4}-(?:0[1-9]|1[0-2])(?!-\\d)|(?:${MONTHS.join('|')}|septiembre)(?:\\s+(?:de\\s+)?(\\d{4}))?)\\b`, 'g')
+
+function parseMonths(data: Dataset, text: string): string[] {
+  const months = [...text.matchAll(monthWords)].map(([token, year]) => {
+    if (/^\d/.test(token)) return token
+    const name = token.split(/\s+/)[0].replace('septiembre', 'setiembre')
+    const suffix = `-${String(MONTHS.indexOf(name) + 1).padStart(2, '0')}`
+    const fallback = data.bills.filter(({ month }) => month.endsWith(suffix)).at(-1)?.month
+    return year ? year + suffix : fallback ?? data.summary.site.periodEnd.slice(0, 4) + suffix
+  })
+  return [...new Set(months)]
 }
+
+const monthName = (month: string) => monthLongLabel(month).toLowerCase()
 
 function duration(text: string) {
   if (/hora y media/.test(text)) return 1.5
@@ -82,6 +87,10 @@ export async function planOffline(
   const simulationRequested = /\b(simula|simular|simulacion|escenario|que pasaria|que pasa si|y si|cuanto ahorr|mas tarde|mas temprano|horas? (antes|despues))/.test(text)
   const findingQuestion = /\b(hallazgos?|oportunidades?)\b/.test(text)
   const recentFindingId = request.context?.activeFindingId ?? undefined
+  const months = parseMonths(data, text)
+  const month = months[0]
+  const visibleMonth = request.context?.month ?? undefined
+  const profileMonth = month ?? visibleMonth
 
   async function show(ids: string[], label?: string, hour?: number) {
     if (hour !== undefined) await call('set_hour', { hour })
@@ -93,6 +102,76 @@ export async function planOffline(
   async function showFinding(entry: Finding, hour?: number) {
     await show(entry.equipmentIds, entry.title, hour)
     await call('open_finding', { findingId: entry.id })
+  }
+
+  const comparesMonths = months.length >= 2 && /compar|diferencia|versus|\bvs\b|frente|entre/.test(text)
+  const billQuestion = /recibos?|factura/.test(text) && !/cobert|cuanto (?:de lo que )?(?:explica|cubre)|miden|medicion/.test(text)
+  const explainsBill = billQuestion && /sub|aument|dispar|encarec|duplic|anomali|mas caro/.test(text) && !/reactiv|factor de potencia/.test(text)
+  const showsMonth = /\b(muestra|muestrame|ver|pon|ponme|cambia|cambiame|selecciona|abre)\b/.test(text)
+  const showsAll = showsMonth && /\b(todo el periodo|todos los meses)\b/.test(text)
+  const talksAir = /\baire\b|chillers?|chilers?|enfriador/.test(text)
+  const monthSuggestions = ['¿Qué pasó con el aire de noche?', 'Compara abril con setiembre']
+
+  async function highlightAir(hour?: number) {
+    if (hour !== undefined) await call('set_hour', { hour })
+    if (talksAir && chillers.length) {
+      await call('highlight_equipment', { equipmentIds: chillers.map(({ id }) => id).slice(0, 8), label: 'Equipos de aire acondicionado' })
+    }
+  }
+
+  if (showsAll) {
+    await call('set_month', { month: null })
+    return { text: 'Ahora ves el día típico de todo el periodo.', suggestions: monthSuggestions }
+  }
+
+  if (comparesMonths || explainsBill || (showsMonth && month && !simulationRequested && !findingQuestion && !mentioned.length && !/perfil|unifilar|diagrama/.test(text))) {
+    const bills = await call('get_month_facts', {})
+    const targetMonth = comparesMonths ? months[1] : month ?? visibleMonth ?? bills.at(-1)?.month
+    const target = bills.find((entry) => entry.month === targetMonth)
+    if (!target) return {
+      text: targetMonth ? `No tengo un recibo de ${monthName(targetMonth)} en los datos disponibles.` : 'Todavía no tengo recibos para esta tienda.',
+      suggestions: monthSuggestions,
+    }
+    const previous = bills.filter((entry) => entry.month < target.month)
+    const baseline = comparesMonths ? bills.find((entry) => entry.month === month)
+      : previous.find((entry) => (entry.energyPriceUSDperMWh ?? Infinity) < (target.energyPriceUSDperMWh ?? 0) * 0.8) ?? previous.at(-1)
+    if (comparesMonths && !baseline) return { text: `No tengo un recibo de ${monthName(month)} para la comparación.`, suggestions: monthSuggestions }
+    if (visibleMonth !== target.month || showsMonth) await call('set_month', { month: target.month })
+
+    const amount = `En ${monthName(target.month)} el recibo fue de **${soles(target.billPEN)}** sin IGV.`
+    if (comparesMonths && talksAir && baseline) {
+      const hour = atHour ?? 21
+      const dayType = weekend ? 'weekend' : 'weekday'
+      const id = mentioned.find(({ kind }) => kind === 'chiller')?.id ?? 'tg-tr2'
+      const before = await call('get_profile', { equipmentId: id, dayType, month: baseline.month })
+      const after = await call('get_profile', { equipmentId: id, dayType, month: target.month })
+      await highlightAir(hour)
+      if (before.kw && after.kw) {
+        const index = Math.floor(hour)
+        const title = id === 'tg-tr2' ? 'el aire acondicionado' : after.equipment
+        return {
+          text: `A las ${clock(hour)}, ${title} usaba ${power(before.kw[index])} en ${monthName(baseline.month)} y ${power(after.kw[index])} en ${monthName(target.month)}, en un día típico. ${amount} Revisa si los equipos necesitan seguir encendidos a esa hora.`,
+          suggestions: monthSuggestions,
+        }
+      }
+    }
+    await highlightAir()
+    if (!baseline || (!explainsBill && !comparesMonths)) {
+      return { text: `${amount} La energía facturada fue de ${energy(target.energyMWh * 1000)}.`, suggestions: monthSuggestions }
+    }
+    const useDelta = baseline.energyMWh > 0 ? target.energyMWh / baseline.energyMWh - 1 : null
+    const billDelta = baseline.billPEN > 0 ? target.billPEN / baseline.billPEN - 1 : null
+    const priceIncreased = target.energyPriceUSDperMWh != null && baseline.energyPriceUSDperMWh != null
+      && target.energyPriceUSDperMWh > baseline.energyPriceUSDperMWh
+    const percentChange = (delta: number) => `${delta < 0 ? 'bajó' : 'subió'} ${number(Math.abs(delta) * 100)} %`
+    const use = useDelta === null ? 'falta un dato para comparar el consumo' : useDelta === 0 ? 'el consumo fue igual'
+      : Math.abs(useDelta) <= 0.12 ? `el consumo casi no cambió (${percentChange(useDelta)})` : `el consumo ${percentChange(useDelta)}`
+    const cost = billDelta === null ? '' : billDelta === 0 ? ' y el total se mantuvo' : ` y el total ${percentChange(billDelta)}`
+    const priceChanged = target.energyPriceUSDperMWh != null && baseline.energyPriceUSDperMWh != null
+      && target.energyPriceUSDperMWh !== baseline.energyPriceUSDperMWh
+    const price = priceIncreased ? ' El precio de la energía subió.' : priceChanged ? ' El precio de la energía bajó.' : ''
+    const next = priceChanged ? ' Los recibos no indican el motivo. Conviene preguntarlo a la comercializadora.' : ''
+    return { text: `${amount} Frente a ${monthName(baseline.month)}, ${use}${cost}.${price}${next}`, suggestions: monthSuggestions }
   }
 
   const namedFinding = data.findings.find((entry) => mentions(text, entry.title))
@@ -177,20 +256,27 @@ export async function planOffline(
     }
   }
 
-  if (/recibos?|factura|setiembre|septiembre|anomali/.test(text) && !/cobert|cuanto (?:de lo que )?(?:explica|cubre)|miden|medicion/.test(text)) {
-    const month = parseMonth(data, text)
-    const anomaly = /anomali|raro|subio|disparo/.test(text)
+  if (billQuestion) {
+    const month = months[0] ?? (/ultimo|reciente/.test(text) ? undefined : visibleMonth)
     if (month && !data.bills.some((bill) => bill.month === month)) return {
-      text: `No tengo un recibo para ${month}. Puedo mostrarte el último disponible o el gasto promedio.`,
+      text: `No tengo un recibo de ${monthName(month)}. Puedo mostrarte el último disponible o el gasto promedio.`,
       suggestions: ['¿Qué dice el último recibo?', '¿Dónde se va la plata?'],
     }
     if (!data.bills.length) return { text: 'Todavía no tengo recibos disponibles para esta tienda.', suggestions: defaultSuggestions }
     const bills = (await call('get_bill', month ? { month } : {})).sort((a, b) => b.month.localeCompare(a.month))
-    const bill = anomaly ? bills.find(({ notes }) => notes?.length) ?? bills[0] : bills[0]
-    const observation = bill.notes?.[0]
+    const bill = bills[0]
     return {
-      text: `El recibo de **${MONTHS[Number(bill.month.slice(5, 7)) - 1]}** suma **${soles(bill.totalAllInPEN)}**, con IGV y el importe en dólares convertido a soles. La energía facturada fue de ${energy(bill.energyBrgMWh * 1000)}. ${observation ? `${observation.replace(/[.!?]$/, '')}. Solicita al proveedor el detalle de los cargos antes de atribuir la diferencia al consumo.` : `El recargo por energía reactiva fue de ${soles(bill.reactiveExcessPEN)}.`}`,
+      text: `El recibo de **${monthName(bill.month)}** suma **${soles(bill.totalAllInExIgvPEN ?? bill.totalPEN + bill.totalUSD * data.summary.money.fxPENperUSD)}** sin IGV. La energía facturada fue de ${energy(bill.energyBrgMWh * 1000)}.`,
       suggestions: ['¿Cuánto cubren las mediciones?', '¿Por qué me cobran por energía reactiva?'],
+    }
+  }
+
+  if (profileMonth && /plata|cuanto (?:se )?(?:gasta|gastamos|cuesta|costo|paga|pagamos)/.test(text)
+    && !equipment && !/todo el periodo|promedio/.test(text)) {
+    const [fact] = await call('get_month_facts', { month: profileMonth })
+    if (fact) return {
+      text: `En ${monthName(fact.month)} la tienda pagó **${soles(fact.billPEN)}** sin IGV. El recibo incluye ${energy(fact.energyMWh * 1000)} de energía facturada.`,
+      suggestions: monthSuggestions,
     }
   }
 
@@ -247,6 +333,20 @@ export async function planOffline(
   }
 
   if (/nocturn|noche|cerrad[ao]|madrugada|queda[n]? prendid/.test(text)) {
+    if (talksAir) {
+      const unit = mentioned.find(({ kind }) => kind === 'chiller')
+      const hour = atHour ?? (/madrugada/.test(text) ? 2 : 21)
+      const detail = await call('get_profile', { equipmentId: unit?.id ?? 'tg-tr2', dayType: weekend ? 'weekend' : 'weekday', month: profileMonth })
+      if (unit) await call('focus_equipment', { equipmentId: unit.id })
+      await highlightAir(hour)
+      const period = profileMonth ? ` de ${monthName(profileMonth)}` : ' de todo el periodo'
+      return {
+        text: detail.kw
+          ? `En un día típico${period}, ${unit?.name ?? 'el aire acondicionado'} usa cerca de **${power(detail.kw[Math.floor(hour)])}** a las ${clock(hour)}. Revisa qué equipos deben seguir encendidos a esa hora.`
+          : `No tengo mediciones de aire acondicionado para un día típico${period}.`,
+        suggestions: ['Compara el aire en abril con setiembre', '¿Cómo ahorro más rápido?'],
+      }
+    }
     const { energy: info, money } = await call('get_summary', {})
     const options = await call('list_findings', {})
     const floorFinding = options.find(({ category, title }) =>
@@ -254,11 +354,11 @@ export async function planOffline(
     const ids = mentioned.length ? mentioned.map(({ id }) => id) : floorFinding?.equipmentIds ?? (lighting ? [lighting.id] : [])
     const hour = atHour ?? 2
     await show(ids, 'Consumo con la tienda cerrada', hour)
-    const profile = ids.length ? await call('get_profile', { equipmentId: ids[0], dayType: weekend ? 'weekend' : 'weekday' }) : undefined
-    const example = profile?.kw ? `A las ${clock(hour)}, ${profile.equipment} registra alrededor de ${power(profile.kw[Math.floor(hour)])} en un día típico.` : ''
+    const profile = ids.length ? await call('get_profile', { equipmentId: ids[0], dayType: weekend ? 'weekend' : 'weekday', month: profileMonth }) : undefined
+    const example = profile?.kw ? `A las ${clock(hour)}, ${profile.equipment} registra alrededor de ${power(profile.kw[Math.floor(hour)])} en un día típico${profileMonth ? ` de ${monthName(profileMonth)}` : ''}.` : ''
     const variableCost = info.totalMeasuredKwh * info.closedHoursPct / 100 * money.marginalPricePerKwhPEN
     return {
-      text: `Con la tienda cerrada se usa **${number(info.closedHoursPct, 1)} %** de la energía medida. Eso equivale a unos **${soles(variableCost)}** en energía durante el periodo, al precio marginal. ${example} Haz una ronda para separar lo que debe quedar prendido de lo que se puede programar para apagar.`,
+      text: `Con la tienda cerrada se usa **${number(info.closedHoursPct, 1)} %** de la energía medida en todo el periodo. Eso equivale a unos **${soles(variableCost)}** en energía. ${example} Haz una ronda para confirmar qué equipos puedes programar para que se apaguen.`,
       suggestions: ['¿Qué consume más?', 'Simula reducir 20 % el consumo de noche'],
     }
   }
@@ -291,10 +391,11 @@ export async function planOffline(
   }
 
   const dates = text.match(/\b\d{4}-\d{2}-\d{2}\b/g)
-  const month = parseMonth(data, text)
-  if (equipment && (dates?.length || month) && !/perfil|tipico/.test(text)) {
+  const consumptionMonth = month ?? (/\b(consumo|consumio|consume|uso|usa|gasto|gasta)\b/.test(text) && !/todo el periodo/.test(text) ? visibleMonth : undefined)
+  if (equipment && (dates?.length || (consumptionMonth && atHour === undefined && !weekdays && !weekend)) && !/perfil|tipico|horario/.test(text)) {
+    const period = consumptionMonth ? monthRangeDates(consumptionMonth) : undefined
     const [startDate, endDate] = dates?.length ? [dates[0], dates[1] ?? dates[0]]
-      : [`${month}-01`, new Date(Date.UTC(Number(month!.slice(0, 4)), Number(month!.slice(5, 7)), 0)).toISOString().slice(0, 10)]
+      : [period!.startDate, period!.endDate]
     const date = z.iso.date()
     if (!date.safeParse(startDate).success || !date.safeParse(endDate).success || startDate > endDate) {
       return { text: 'Indícame fechas válidas en formato AAAA-MM-DD, con la fecha de inicio primero.', suggestions: defaultSuggestions }
@@ -315,7 +416,7 @@ export async function planOffline(
 
   if (equipment && (mentioned.length || atHour !== undefined || /\b(esto|este equipo|consumo|perfil|enciende|arranca|apag|fin de semana)\b/.test(text))) {
     if (weekend || weekdays || atHour !== undefined || /perfil|horario|enciende|arranca|apag/.test(text)) {
-      const detail = await call('get_profile', { equipmentId: equipment.id, dayType: weekend ? 'weekend' : 'weekday' })
+      const detail = await call('get_profile', { equipmentId: equipment.id, dayType: weekend ? 'weekend' : 'weekday', month: profileMonth })
       if (!detail.kw) return { text: `**${equipment.name}** no tiene perfil horario en las lecturas disponibles.`,
         suggestions: ['Muéstrame el unifilar', '¿Qué consume más?'] }
       const peak = Math.max(...detail.kw)
@@ -325,7 +426,7 @@ export async function planOffline(
       const firstUse = equipment.kind === 'chiller' && peak > 0
         ? ` El consumo empieza a apreciarse alrededor de las ${clock(detail.kw.findIndex((kw) => kw >= peak * 0.05))}.` : ''
       return {
-        text: `En un día típico ${weekend ? 'de fin de semana' : 'laborable'}, **${equipment.name}** usa cerca de ${power(detail.kw[Math.floor(hour)])} a las ${clock(hour)}. Su máximo típico es de ${power(peak)} a las ${clock(peakHour)}.${firstUse} Observa el reloj para comparar esta hora con la apertura o el cierre.`,
+        text: `En un día típico ${weekend ? 'de fin de semana' : 'laborable'}${profileMonth ? ` de ${monthName(profileMonth)}` : ''}, **${equipment.name}** usa cerca de ${power(detail.kw[Math.floor(hour)])} a las ${clock(hour)}. Su máximo típico es de ${power(peak)} a las ${clock(peakHour)}.${firstUse} Observa el reloj para comparar esta hora con la apertura o el cierre.`,
         suggestions: ['¿Qué pasa de noche?', '¿Y si prendo los chillers más tarde?'],
       }
     }

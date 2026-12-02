@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { plainFinding } from '../../shared/findingCopy.js'
 import type { Bill, Catalog, Finding, HourlyData, Monthly, Profiles, Summary, Topology } from '../../shared/types.js'
 
 export interface Dataset {
@@ -18,9 +19,11 @@ export const dataNames = ['catalog', 'hourly', 'profiles', 'monthly', 'bills', '
 export const dataRoot = fileURLToPath(new URL('../../data/', import.meta.url))
 
 export function readDataset(dir: string): Dataset {
-  return Object.fromEntries(dataNames.map((name) => [
+  const data = Object.fromEntries(dataNames.map((name) => [
     name, JSON.parse(readFileSync(join(dir, name + '.json'), 'utf8')),
   ])) as unknown as Dataset
+  // Un solo texto en lenguaje llano para toda la app (lista, panel de equipo, chat y agente).
+  return { ...data, findings: data.findings.map(plainFinding) }
 }
 
 export function createDatasetLoader(override?: string, root = dataRoot) {

@@ -19,6 +19,7 @@ const intents: { question: string; tool?: string; expected: string; action?: UiA
   { question: '¿Qué consume más?', tool: 'get_summary', expected: energy(data.summary.topEquipment[0].kwh), action: 'focus' },
   { question: '¿Qué pasa de noche?', tool: 'get_profile', expected: number(data.summary.energy.closedHoursPct, 1) + ' %', action: 'set_hour' },
   { question: '¿Cómo ahorro más rápido?', tool: 'list_findings', expected: best.title.toLowerCase(), action: 'open_finding' },
+  { question: '¿Qué debería hacer primero?', tool: 'list_findings', expected: best.title.toLowerCase(), action: 'open_finding' },
   { question: 'Explícame el Chiller 1', tool: 'get_equipment', expected: energy(sum(data.monthly.points['chiller-1'].kwh)), action: 'focus' },
   { question: '¿Cómo es el perfil del Chiller 1 el sábado a las 8 p. m.?', tool: 'get_profile', expected: power(data.profiles['chiller-1'].weekend[20]), action: 'set_hour' },
   { question: 'Compara el Chiller 1 y el Chiller 2', tool: 'compare_equipment', expected: energy(sum(data.monthly.points['chiller-2'].kwh)), action: 'highlight' },

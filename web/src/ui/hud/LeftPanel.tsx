@@ -15,11 +15,10 @@ export function PanelSkeleton() {
         <Skeleton className="h-3 w-40" />
         <Skeleton className="mt-3 h-11 w-60" />
         <Skeleton className="mt-3 h-3 w-full" />
-        <Skeleton className="mt-5 h-14 w-full" />
       </div>
-      <Skeleton className="h-[188px] w-full !rounded-[14px]" />
-      <Skeleton className="h-[148px] w-full !rounded-[14px]" />
-      <Skeleton className="h-[120px] w-full !rounded-[14px]" />
+      <Skeleton className="h-24 w-full !rounded-[14px]" />
+      <Skeleton className="h-36 w-full !rounded-[14px]" />
+      <Skeleton className="h-10 w-full !rounded-[14px]" />
     </div>
   )
 }
@@ -49,11 +48,11 @@ export function LeftPanel() {
         {open && (
           <motion.aside
             key="left"
-            aria-label="Resumen y hallazgos"
+            aria-label="Resumen y recomendaciones"
             initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="hud-panel pointer-events-auto absolute z-[25] flex flex-col overflow-hidden"
-            style={{ left: EDGE, top: PANEL_TOP, bottom: EDGE, width: LEFT_W }}
+            style={{ left: EDGE, top: PANEL_TOP, width: LEFT_W, maxHeight: `calc(100dvh - ${PANEL_TOP + EDGE}px)` }}
           >
             <div className="flex shrink-0 items-center gap-2 px-3 pb-2.5 pt-3">
               <Segmented
@@ -61,30 +60,30 @@ export function LeftPanel() {
                 value={tab} onChange={changeTab}
                 options={[
                   { value: 'overview', label: 'Resumen' },
-                  { value: 'findings', label: (<>Hallazgos {findings.length > 0 && <span className="num rounded-full bg-white/[0.09] px-1.5 text-[10.5px] leading-[16px] text-ink-2">{findings.length}</span>}</>) },
+                  { value: 'findings', label: (<>Recomendaciones {findings.length > 0 && <span className="num text-[11px] text-ink-3">{findings.length}</span>}</>) },
                 ]}
               />
               <IconButton label="Ocultar panel" onClick={() => setOpen(false)} size={30}><PanelLeftClose size={16} /></IconButton>
             </div>
-            <div className="h-px shrink-0 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+            <div className="h-px shrink-0 bg-line" />
 
-            <div className="relative min-h-0 flex-1">
+            <div className="flex min-h-0 flex-1 flex-col">
               {loading ? (
                 status === 'error' && !forced ? (
-                  <div key="sk" className="absolute inset-0 grid place-items-center px-8 text-center text-[12.5px] leading-relaxed text-ink-3">Cuando los datos vuelvan a cargar, aquí verás el resumen y los hallazgos.</div>
+                  <p className="px-6 py-12 text-center text-[13px] text-ink-2">Cuando los datos vuelvan a cargar, aquí verás el resumen y las recomendaciones.</p>
                 ) : (
-                  <div key="sk" className="hud-scroll absolute inset-0"><PanelSkeleton /></div>
+                  <div key="sk" className="hud-scroll min-h-0"><PanelSkeleton /></div>
                 )
               ) : tab === 'overview' ? (
-                <motion.div key="ov" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="hud-scroll absolute inset-0">
+                <motion.div key="ov" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="hud-scroll min-h-0">
                   <Overview m={m} />
                 </motion.div>
               ) : active ? (
-                <motion.div key={`fd-${active.id}`} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22 }} className="absolute inset-0">
+                <motion.div key={`fd-${active.id}`} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22 }} className="flex min-h-0 flex-1 flex-col">
                   <FindingDetail finding={active} m={m} />
                 </motion.div>
               ) : (
-                <motion.div key="fl" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }} className="hud-scroll absolute inset-0">
+                <motion.div key="fl" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }} className="hud-scroll min-h-0">
                   <FindingsList />
                 </motion.div>
               )}

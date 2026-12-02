@@ -66,6 +66,12 @@ export function HourlyChart({ chart, height = 178, zoom, showHeader = true }: { 
     setHover(h < d0 || h > Math.min(d1, 23) ? (h > 23 && h <= d1 ? 23 : null) : h)
   }
 
+  // La unidad sale de la etiqueta del eje: el gráfico del recargo eléctrico está en kvar (no en kW) y se explica sin jerga.
+  const isKvar = /kvar/i.test(chart.yLabel ?? '')
+  const unit = isKvar ? 'kvar' : 'kW'
+  const fmtVal = (v: number) => (isKvar ? `${fmtNum(Math.round(v))} kvar` : fmtKw(v))
+  const axisLabel = isKvar ? 'Energía que no trabaja (kvar)' : (chart.yLabel ?? unit)
+
   const ticks = zoom ? Array.from({ length: d1 - d0 + 1 }, (_, i) => d0 + i) : [0, 6, 12, 18, 24]
   const grid: number[] = []
   for (let g = yMin; g <= yMax + 1e-6 && grid.length < 7; g += gridStep) grid.push(g)
@@ -91,7 +97,7 @@ export function HourlyChart({ chart, height = 178, zoom, showHeader = true }: { 
           )}
         </div>
       )}
-      <div className="mb-1 text-[10.5px] text-ink-3">{zoom ? `${chart.yLabel ?? 'kW'} · zoom de ${String(d0).padStart(2, '0')} a ${String(d1).padStart(2, '0')} h` : chart.yLabel ?? 'kW'}</div>
+      <div className="mb-1 text-[10.5px] text-ink-3">{zoom ? `${axisLabel} · zoom de ${String(d0).padStart(2, '0')} a ${String(d1).padStart(2, '0')} h` : axisLabel}</div>
       <div ref={ref} className="relative" style={{ height }}>
         {width > 0 && (
           <svg
@@ -184,13 +190,13 @@ export function HourlyChart({ chart, height = 178, zoom, showHeader = true }: { 
             {chart.series.map((s, i) => (
               <div key={s.label} className="flex items-center justify-between gap-3 leading-[1.55]">
                 <span className="inline-flex max-w-[150px] items-center gap-1.5 truncate text-ink-2"><span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: colors[i] }} />{s.label.replace(/\s*\(.*\)$/, '')}</span>
-                <span className="num font-medium text-ink">{fmtKw(s.values[hover] ?? 0)}</span>
+                <span className="num font-medium text-ink">{fmtVal(s.values[hover] ?? 0)}</span>
               </div>
             ))}
             {now && target && (now.values[hover] ?? 0) - (target.values[hover] ?? 0) > 0.05 && (
               <div className="mt-1 flex items-center justify-between gap-3 border-t border-line pt-1 text-save">
                 <span>Ahorro</span>
-                <span className="num font-medium">−{fmtKw((now.values[hover] ?? 0) - (target.values[hover] ?? 0))}</span>
+                <span className="num font-medium">−{fmtVal((now.values[hover] ?? 0) - (target.values[hover] ?? 0))}</span>
               </div>
             )}
           </div>

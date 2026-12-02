@@ -26,35 +26,37 @@ npm run dev:sample                         # servidor + web con los datos anonim
 3. Dura ≈ 3 s de intro + 55 s. Recorta el inicio y el final; el total queda por debajo de 60 s.
 4. `?demo=1&captions=0` quita los subtítulos si vas a narrar encima. El texto del locutor está en §3.
 
-Qué hace el recorrido (todo con las mismas acciones que haría una persona):
+Qué hace el recorrido (todo con las mismas acciones que haría una persona; sigue el flujo MVP de `docs/10-simplificacion-y-flujo-mvp.md`; las cifras de los subtítulos salen del dataset):
 
 | Segundo | Pasa | Subtítulo |
 |---|---|---|
-| 0 | El reloj recorre la mañana: las luces prenden, los chillers arrancan | Una tienda de 4 pisos, 18 medidores y 4,5 millones de lecturas. |
-| 8,5 | Cámara a la azotea, 13:00 | Cada equipo brilla según lo que consume: el aire acondicionado es casi la mitad. |
-| 13 | Clic en el Chiller 1: panel con kW, costo y cadena eléctrica | Un clic en un equipo y Vatio lo explica en lenguaje simple. |
-| 20 | Hallazgo #1 con los equipos resaltados y el gráfico hoy vs. propuesto | Cada hallazgo dice qué pasa, cuánto cuesta y qué hacer, con rango y confianza. |
-| 30 | Diagrama unifilar animado | Y el diagrama unifilar que Vatio leyó del plano, con el flujo de energía. |
-| 36 | Pregunta al agente: «¿Y si arranco los chillers 1 hora más tarde?» | Pregúntale al agente: usa los datos reales, mueve la cámara y simula el ahorro. |
-| 49 | Cierre con el edificio completo | Vatio · tu tienda, en energía. |
+| 0 | El reloj recorre la mañana: las luces prenden, los chillers arrancan | Esta tienda gasta S/ 107 646 al mes en luz. Vatio te explica por qué. |
+| 6,5 | Cámara a la azotea, 13:00 | Cada equipo brilla según lo que consume. El aire acondicionado se lleva el 49 %. |
+| 11 | Clic en el Chiller 1: panel simple con kW ahora, día típico y su recomendación | Un clic en un equipo y Vatio lo explica en lenguaje simple. |
+| 17 | Pestaña «Recomendaciones»: lista ordenada por ahorro | Las recomendaciones, ordenadas por cuánta plata ahorran. |
+| 21 | Recomendación #1 con equipos resaltados y gráfico hoy vs. propuesto | Cada una dice qué pasa, cuánto ahorra y qué hacer. |
+| 31 | Pregunta al agente: «¿Y si arranco los chillers 1 hora más tarde?» | Pregúntale al agente: calcula con los datos reales y te responde en soles. |
+| 43 | Diagrama unifilar animado | Y este es el diagrama unifilar que Vatio leyó del plano, con el flujo de energía. |
+| 49 | Cierre con el edificio completo | Vatio · 7 recomendaciones, S/ 43 900 al año. Sin jerga. |
+| 55 | Fin del recorrido | — |
 
 ## 3. Texto del locutor (≈ 135 palabras, 55 s)
 
-> **0–8 s** Esta tienda gasta más de cien mil soles al mes en luz, y su gerente no sabe por qué. Vatio lee el plano eléctrico, cuatro millones y medio de lecturas y los recibos, y se lo explica.
+> **0–6 s** Esta tienda gasta más de cien mil soles al mes en luz, y su gerente no sabe por qué. Vatio lee el plano eléctrico, cuatro millones y medio de lecturas y los recibos, y se lo explica.
 >
-> **8–13 s** Cada equipo del edificio brilla según lo que consume. El aire acondicionado es casi la mitad.
+> **6–11 s** Cada equipo del edificio brilla según lo que consume. El aire acondicionado es casi la mitad.
 >
-> **13–20 s** Un clic en el chiller: cuánto gasta, a qué hora y cuánto cuesta cada hora.
+> **11–17 s** Un clic en el chiller: cuánto gasta ahora, a qué hora y cuánto cuesta cada hora.
 >
-> **20–30 s** Cada hallazgo dice qué pasa, cuánto cuesta y qué hacer. Por ejemplo: bajar 25 kilovatios cuando la empresa eléctrica mide la potencia ahorra unos 18 mil soles al año.
+> **17–31 s** Las recomendaciones vienen ordenadas por plata. Cada una dice qué pasa, cuánto ahorra y qué hacer. Por ejemplo: bajar 25 kilovatios cuando la empresa eléctrica mide la potencia ahorra unos 18 mil soles al año.
 >
-> **30–36 s** Y este es el diagrama unifilar que el agente leyó del plano, con el flujo de energía.
+> **31–43 s** Le preguntas en lenguaje normal: «¿y si arranco los chillers una hora más tarde?». Calcula con los datos, mueve la cámara y responde: unos seis mil soles al año.
 >
-> **36–49 s** Le preguntas en lenguaje normal: «¿y si arranco los chillers una hora más tarde?». Calcula con los datos, mueve la cámara y responde: unos seis mil soles al año.
+> **43–49 s** Y este es el diagrama unifilar que el agente leyó del plano, con el flujo de energía.
 >
-> **49–55 s** Vatio: tu tienda, en energía. Siete hallazgos, unos 44 mil soles al año, sin jerga.
+> **49–55 s** Vatio: tu tienda, en energía. Siete recomendaciones, unos 44 mil soles al año, sin jerga.
 
-(Las cifras son las de la muestra anonimizada: gasto S/ 107 646 al mes, hallazgo #1 S/ 17 900, simulación ≈ S/ 6 400, total S/ 43 900.)
+(Las cifras son las de la muestra anonimizada: gasto S/ 107 646 al mes, recomendación #1 S/ 17 900, simulación ≈ S/ 6 400, total S/ 43 900.)
 
 ## 4. Pitch de la Gran Final (4 min + 2 min de preguntas)
 
@@ -64,7 +66,7 @@ Pesos de la final: impacto en el negocio 50 %, viabilidad y prototipo 20 %, crea
 |---|---|---|
 | 0:00–0:30 | Problema | La gerencia paga una factura que no puede leer; hasta USD 50 mil al año se pierden. En seis meses el precio de la energía se triplicó y nadie lo explicó. |
 | 0:30–1:00 | Solución | Vatio cruza tres fuentes (plano, consumo, recibos) y las convierte en decisiones en soles. |
-| 1:00–2:45 | **Demo en vivo** (`?demo=1` como respaldo) | Edificio → clic en el chiller → hallazgo #1 → pregunta al agente. Dejar que la cámara y los resaltados hablen. |
+| 1:00–2:45 | **Demo en vivo** (`?demo=1` como respaldo) | Sigue el flujo MVP: edificio → clic en el chiller → recomendación #1 → pregunta al agente → unifilar. Dejar que la cámara y los resaltados hablen. |
 | 2:45–3:30 | Impacto | ≈ 3 % del recibo en ahorro operativo, más la palanca de renegociar el precio de la energía. Cada cifra con rango y fórmula. |
 | 3:30–4:00 | Viabilidad | Código abierto, corre en un portátil, piloto en una sede de Zeia con medidores reales; después multisede. |
 

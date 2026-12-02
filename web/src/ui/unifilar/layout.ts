@@ -1,15 +1,15 @@
 import type { Topology, TopologyNode } from '@shared/types'
 
-export const NODE_W = 152
-export const NODE_H = 54
-const COL_GAP = 54
+export const NODE_W = 170
+export const NODE_H = 52
+const COL_GAP = 36
 export const COL_STEP = NODE_W + COL_GAP
-const ROW_STEP = 68
+const ROW_STEP = 64
 /** Una rama con al menos tantas hojas se reparte en dos sub-columnas «en ladrillo» para que el plano quepa sin encogerse. */
 const SPLIT_MIN_LEAVES = 4
-const PAD_X = 34
-const PAD_TOP = 54
-const PAD_BOTTOM = 30
+const PAD_X = 28
+const PAD_TOP = 48
+const PAD_BOTTOM = 24
 
 export interface LayoutNode {
   node: TopologyNode
@@ -54,11 +54,11 @@ export interface UnifilarLayout {
 
 const LEVEL_LABELS: Record<number, string> = {
   0: 'Red',
-  1: 'Celda MT',
-  2: 'Trafos · Gen.',
+  1: 'Llegada',
+  2: 'Transformadores',
   3: 'Tableros',
-  4: 'Equipos · TGE',
-  5: 'Circuitos',
+  4: 'Equipos',
+  5: 'Esenciales',
 }
 
 function buildOrthogonalPath(

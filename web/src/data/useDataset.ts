@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Bill, Catalog, Equipment, Finding, HourlyData, Monthly, Profiles, Summary, Topology } from '@shared/types'
+import { plainFinding } from '@shared/findingCopy'
 import { api } from './api'
 
 interface DatasetState {
@@ -33,7 +34,9 @@ export const useDataset = create<DatasetState>((set, get) => ({
         api.health().catch(() => ({ llm: 'offline', dataset: 'sample' })),
       ])
       set({
-        status: 'ready', catalog, profiles, monthly, bills, findings, summary, topology,
+        status: 'ready', catalog, profiles, monthly, bills, summary, topology,
+        // Un solo texto en lenguaje llano para toda la interfaz (lista, panel de equipo, chat).
+        findings: findings.map(plainFinding),
         byId: Object.fromEntries(catalog.equipment.map((e) => [e.id, e])),
         llm: health.llm, dataset: health.dataset,
       })

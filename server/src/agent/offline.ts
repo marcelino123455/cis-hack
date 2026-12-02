@@ -160,8 +160,8 @@ export async function planOffline(
           : scenario.action === 'peak_shave' ? 'Contrasta el recorte con el próximo recibo antes de presupuestarlo.'
             : 'Pide una evaluación técnica y una cotización antes de invertir.'
       return {
-        text: `${result.summary} ${result.assumptions[0]} ${next}`,
-        suggestions: ['¿Cómo ahorro más rápido?', '¿Qué pasa de noche?', '¿Cuánto cubren las mediciones?'],
+        text: `${result.summary} ${next}`,
+        suggestions: ['¿Qué debería hacer primero?', '¿Dónde se va la plata?', '¿Qué pasa de noche?'],
       }
     }
   }
@@ -263,7 +263,7 @@ export async function planOffline(
     }
   }
 
-  if (findingQuestion || /(?:ahorr|recomend|prioriz|que hago|por donde empiezo|gastar menos)/.test(text) && !mentioned.length) {
+  if (findingQuestion || /(?:ahorr|recomend|prioriz|que hago|por donde empiezo|gastar menos|que (?:deberia|debo|puedo|conviene) hacer|hacer primero|por donde (?:empezar|empiezo)|primero)/.test(text) && !mentioned.length) {
     const options = await call('list_findings', { limit: 3 })
     const choice = options[0]
     if (!choice) return { text: 'Todavía no hay oportunidades priorizadas para esta tienda. Puedo ayudarte a revisar su consumo medido.', suggestions: defaultSuggestions }
@@ -271,8 +271,8 @@ export async function planOffline(
     await showFinding(entry, entry.chart?.highlightHours?.[0])
     const alternatives = options.slice(1).filter(({ savings }) => savings.annualPEN.high > 0)
     return {
-      text: `Empieza por **${entry.title.toLocaleLowerCase('es-PE')}**. ${entry.savings.annualPEN.high > 0 ? `Es una oportunidad de ${range(entry.savings.annualPEN)} al año, sin IGV. ` : ''}${entry.actions[0] ?? entry.explanation} Confianza ${entry.confidence}. ${alternatives.length ? `Después revisa ${alternatives.map(({ title }) => `«${title}»`).join(' y ')}.` : ''}`,
-      suggestions: ['¿Y si prendo los chillers más tarde?', '¿Qué pasa de noche?', '¿Cuánto cubren las mediciones?'],
+      text: `Empieza por **${entry.title.toLocaleLowerCase('es-PE')}**. ${entry.savings.annualPEN.high > 0 ? `Es una oportunidad de ${range(entry.savings.annualPEN)} al año, sin IGV. ` : ''}${entry.actions[0] ?? entry.explanation} Confianza ${entry.confidence}. ${alternatives.length ? `Tienes ${alternatives.length} recomendaciones más en la lista.` : ''}`,
+      suggestions: ['¿Y si arranco los chillers 1 hora más tarde?', '¿Dónde se va la plata?', '¿Qué pasa de noche?'],
     }
   }
 
@@ -361,8 +361,8 @@ export async function planOffline(
       }
     }
     return {
-      text: `La luz de la tienda cuesta en promedio **${soles(summary.money.avgMonthlyBillPEN)} al mes, sin IGV**${summary.money.recentMonthlyBillPEN ? ` (desde julio ya sube a ${soles(summary.money.recentMonthlyBillPEN)} al mes)` : ''}. De lo que medimos, ${number(hvac, 1)} % va a aire acondicionado, ${number(lighting, 1)} % a iluminación y ${number(emergency, 1)} % a los servicios de respaldo. ${name && biggest ? `**${name}** encabeza el ranking de equipos con ${energy(biggest.kwh)} en el periodo. ` : ''}Empezaría por revisar los horarios de los equipos resaltados. La medición cubre ${number(summary.energy.coverageVsBillPct, 1)} % de lo facturado.`,
-      suggestions: defaultSuggestions.filter((question) => !question.includes('plata')).concat('¿Cuánto cubren las mediciones?'),
+      text: `La luz de la tienda cuesta en promedio **${soles(summary.money.avgMonthlyBillPEN)} al mes, sin IGV**. De lo que medimos, el aire acondicionado se lleva ${number(hvac, 0)} %, la iluminación ${number(lighting, 0)} % y los servicios de respaldo ${number(emergency, 0)} %.${name && biggest ? ` El equipo que más consume es **${name}**.` : ''} Mira los equipos resaltados.`,
+      suggestions: ['¿Y si arranco los chillers 1 hora más tarde?', '¿Qué debería hacer primero?', '¿Qué pasa de noche?'],
     }
   }
 

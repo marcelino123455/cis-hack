@@ -10,6 +10,9 @@ interface HudState {
   welcome: boolean
   /** Fuerza un estado de carga/error para revisar el diseño (?hudstate=loading|error). */
   forced: 'loading' | 'error' | null
+  /** Modo avanzado (?advanced=1): muestra los controles extra (métrica, velocidad, tipo de día, simulador, etc.). Por defecto la UI es mínima. */
+  advanced: boolean
+  setAdvanced: (a: boolean) => void
   setTab: (t: LeftTab) => void
   setLeftOpen: (o: boolean) => void
   setRightMin: (o: boolean) => void
@@ -23,6 +26,8 @@ export const useHud = create<HudState>((set) => ({
   rightMin: false,
   welcome: false,
   forced: null,
+  advanced: new URLSearchParams(window.location.search).get('advanced') === '1',
+  setAdvanced: (advanced) => set({ advanced }),
   setTab: (tab) => set({ tab }),
   setLeftOpen: (leftOpen) => set({ leftOpen }),
   setRightMin: (rightMin) => set({ rightMin }),

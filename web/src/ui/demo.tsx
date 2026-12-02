@@ -5,75 +5,92 @@ import { useDataset } from '../data/useDataset'
 import { BASE_SPEED } from './hud/Dock'
 import { closeEquipment, selectEquipment } from './hud/EquipmentPanel'
 import { showFinding } from './hud/Findings'
+import { sortFindings } from './hud/model'
+import { fmtPEN } from '../theme'
 import { markWelcomeSeen, useHud } from './hud/layout'
 
 /**
  * Modo demo: un recorrido automático de ~55 s (+3 s de intro de la escena) para grabar el video de entrega sin depender del pulso.
  *   ?demo=1             recorrido completo con subtítulos
  *   ?demo=1&captions=0  sin subtítulos (para narrar encima)
- * Cada paso solo llama a las mismas acciones que usa la persona (reloj, clic en equipo, hallazgo, vista, chat).
+ * Sigue el flujo MVP de docs/10-simplificacion-y-flujo-mvp.md: edificio → equipo → recomendaciones → pregunta al agente → unifilar → cierre.
+ * Cada paso solo llama a las mismas acciones que usa la persona (reloj, clic en equipo, hallazgo, vista, chat); las cifras salen del dataset.
  */
 
 interface Step {
   /** Segundos desde el inicio del recorrido. */
   at: number
-  caption?: string
+  caption?: () => string
   run?: () => void
 }
 
 const INTRO_MS = 3400 // deja terminar la cinematográfica de entrada de la escena
+const TOUR_S = 55 // duración total del recorrido (el video final queda por debajo de 60 s)
 
 function buildSteps(): Step[] {
   const ui = () => useUI.getState()
-  const first = () => useDataset.getState().findings[0]
+  const hud = () => useHud.getState()
+  const data = () => useDataset.getState()
+  const sorted = () => sortFindings(data().findings)
   return [
     {
       at: 0,
-      caption: 'Una tienda de 4 pisos, 18 medidores y 4,5 millones de lecturas.',
+      caption: () => {
+        const s = data().summary
+        return s ? `Esta tienda gasta ${fmtPEN(s.money.avgMonthlyBillPEN)} al mes en luz. Vatio te explica por qué.` : 'Vatio te explica tu factura de luz.'
+      },
       run: () => {
+        hud().setTab('overview'); hud().setLeftOpen(true)
         ui().setView('building'); ui().setMetric('power'); ui().setDayType('weekday')
         ui().setHour(6.5); ui().setSpeed(BASE_SPEED * 1.3); ui().setPlaying(true)
       },
     },
     {
-      at: 8.5,
-      caption: 'Cada equipo brilla según lo que consume: el aire acondicionado es casi la mitad.',
+      at: 6.5,
+      caption: () => {
+        const pct = data().summary?.energy.sharePct.hvac
+        return pct ? `Cada equipo brilla según lo que consume. El aire acondicionado se lleva el ${Math.round(pct)} %.` : 'Cada equipo brilla según lo que consume.'
+      },
       run: () => { ui().setPlaying(false); ui().setHour(13); ui().flyTo('roof') },
     },
     {
-      at: 13,
-      caption: 'Un clic en un equipo y Vatio lo explica en lenguaje simple.',
+      at: 11,
+      caption: () => 'Un clic en un equipo y Vatio lo explica en lenguaje simple.',
       run: () => selectEquipment('chiller-1'),
     },
     {
-      at: 20,
-      caption: 'Cada hallazgo dice qué pasa, cuánto cuesta y qué hacer, con rango y confianza.',
-      run: () => {
-        closeEquipment(); ui().setHour(18.5)
-        const f = first()
-        if (f) showFinding(f)
-      },
+      at: 17,
+      caption: () => 'Las recomendaciones, ordenadas por cuánta plata ahorran.',
+      run: () => { closeEquipment(); ui().clearHighlight(); ui().flyTo('building'); ui().setHour(18.5); hud().setTab('findings') },
     },
     {
-      at: 30,
-      caption: 'Y el diagrama unifilar que Vatio leyó del plano, con el flujo de energía.',
-      run: () => { ui().openFinding(null); ui().clearHighlight(); ui().setHour(19); ui().setView('unifilar') },
+      at: 21,
+      caption: () => 'Cada una dice qué pasa, cuánto ahorra y qué hacer.',
+      run: () => { const f = sorted()[0]; if (f) showFinding(f) },
     },
     {
-      at: 36,
-      caption: 'Pregúntale al agente: usa los datos reales, mueve la cámara y simula el ahorro.',
+      at: 31,
+      caption: () => 'Pregúntale al agente: calcula con los datos reales y te responde en soles.',
       run: () => {
-        ui().setView('building'); ui().flyTo('building'); ui().setChatOpen(true)
+        ui().openFinding(null); ui().clearHighlight(); ui().flyTo('building'); ui().setChatOpen(true)
         window.setTimeout(() => {
           window.dispatchEvent(new CustomEvent('vatio:ask', { detail: '¿Y si arranco los chillers 1 hora más tarde?' }))
         }, 900)
       },
     },
     {
+      at: 43,
+      caption: () => 'Y este es el diagrama unifilar que Vatio leyó del plano, con el flujo de energía.',
+      run: () => { ui().setChatOpen(false); closeEquipment(); ui().clearHighlight(); ui().setHour(19); ui().setView('unifilar') },
+    },
+    {
       at: 49,
-      caption: 'Vatio · tu tienda, en energía.',
+      caption: () => {
+        const sv = data().summary?.savings
+        return sv ? `Vatio · ${sv.findingsCount} recomendaciones, ${fmtPEN(sv.annualPEN.base)} al año. Sin jerga.` : 'Vatio · tu tienda, en energía.'
+      },
       // El agente enfocó el Chiller 1 al responder: se cierra su panel para el plano final.
-      run: () => { ui().setChatOpen(false); closeEquipment(); ui().clearHighlight(); ui().flyTo('building'); ui().setHour(13) },
+      run: () => { ui().setView('building'); closeEquipment(); ui().clearHighlight(); ui().flyTo('building'); ui().setHour(13); hud().setTab('overview') },
     },
   ]
 }
@@ -94,10 +111,10 @@ export function DemoTour() {
     for (const step of buildSteps()) {
       timers.push(window.setTimeout(() => {
         step.run?.()
-        if (step.caption) setCaption(step.caption)
+        if (step.caption) setCaption(step.caption())
       }, INTRO_MS + step.at * 1000))
     }
-    timers.push(window.setTimeout(() => setCaption(null), INTRO_MS + 55 * 1000))
+    timers.push(window.setTimeout(() => setCaption(null), INTRO_MS + TOUR_S * 1000))
     return () => timers.forEach((t) => window.clearTimeout(t))
   }, [enabled, status])
 

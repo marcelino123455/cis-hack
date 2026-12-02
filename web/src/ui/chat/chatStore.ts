@@ -123,9 +123,10 @@ export const useChatStore = create<ChatState>((set) => ({
   },
 
   setSuggestions: (messageId, items) => {
+    const capped = items.slice(0, 3)
     set((s) => ({
       messages: s.messages.map((m) =>
-        m.id === messageId ? { ...m, suggestions: items } : m,
+        m.id === messageId ? { ...m, suggestions: capped } : m,
       ),
     }))
   },

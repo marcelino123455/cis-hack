@@ -6,17 +6,20 @@ import type { Equipment, EquipmentGroup, Profiles, Topology } from '@shared/type
 import { useUI } from '../../store'
 import type { DayType } from '../../store'
 import { useDataset } from '../../data/useDataset'
-import { GROUP_COLOR, HEAT_STOPS, fmtHour, fmtKw, fmtNum, heat } from '../../theme'
+import { GROUP_COLOR, HEAT_STOPS, fmtKw, fmtNum, heat } from '../../theme'
 import { EquipmentIcon } from './icons'
 import { useHud } from '../hud/layout'
-import { COL_STEP, computeUnifilarLayout } from './layout'
+import { CHAT_W, EDGE, LEFT_W } from '../hud/model'
+import { EQUIP_PANEL_W } from '../hud/EquipmentPanel'
+import { plainDescription, plainName, plainShort, technicalTag } from '../plainNames'
+import { COL_STEP, NODE_W, computeUnifilarLayout } from './layout'
 import './unifilar.css'
 
 const GROUP_LABEL: Record<EquipmentGroup, string> = {
   supply: 'Suministro',
   hvac: 'Aire acondicionado',
   lighting: 'Iluminación',
-  emergency: 'Emergencia',
+  emergency: 'Servicios esenciales',
 }
 
 const HEAT_GRADIENT_CSS = `linear-gradient(90deg, ${HEAT_STOPS.map(
@@ -64,8 +67,7 @@ function truncateText(text: string, maxChars: number): string {
 
 /**
  * Estima el flujo eléctrico de nodos sin medidor sumando sus hijos medidos
- * únicamente para animar las líneas de acometida (nunca se muestra como lectura
- * medida en la tarjeta del equipo).
+ * únicamente para animar las líneas de acometida.
  */
 function buildEffectiveFlowMap(
   topology: Topology,
@@ -156,7 +158,7 @@ function UnifilarSkeleton(): JSX.Element {
           />
         ))}
       </svg>
-      <p className="text-[12.5px] text-ink-3">Cargando el diagrama unifilar de la tienda…</p>
+      <p className="text-[12.5px] text-ink-3">Cargando el diagrama eléctrico…</p>
     </div>
   )
 }
@@ -171,6 +173,7 @@ export function UnifilarView(): JSX.Element {
   const selectedId = useUI((s) => s.selectedId)
   const chatOpen = useUI((s) => s.chatOpen)
   const leftOpen = useHud((s) => s.leftOpen)
+  const advanced = useHud((s) => s.advanced)
   const hoveredId = useUI((s) => s.hoveredId)
   const highlightIds = useUI((s) => s.highlightIds)
   const highlightLabel = useUI((s) => s.highlightLabel)
@@ -267,6 +270,7 @@ export function UnifilarView(): JSX.Element {
     tooltip && hoveredEquipment?.measured
       ? sampleProfileKw(profiles, tooltip.id, dayType, hour)
       : null
+  const hoveredTech = technicalTag(hoveredEquipment)
 
   const tooltipLeft = tooltip
     ? tooltip.viaKeyboard
@@ -275,11 +279,11 @@ export function UnifilarView(): JSX.Element {
     : 16
   const tooltipTop = tooltip
     ? tooltip.viaKeyboard
-      ? Math.max(56, tooltip.containerHeight - 148)
-      : tooltip.y > tooltip.containerHeight - 160
-        ? Math.max(56, tooltip.y - 140)
+      ? Math.max(52, tooltip.containerHeight - 156)
+      : tooltip.y > tooltip.containerHeight - 168
+        ? Math.max(52, tooltip.y - 148)
         : tooltip.y + 16
-    : 56
+    : 52
 
   return (
     <AnimatePresence>
@@ -291,9 +295,12 @@ export function UnifilarView(): JSX.Element {
           animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
           transition={{ duration: reducedMotion ? 0.14 : 0.24, ease: [0.22, 1, 0.36, 1] as const }}
-          className="unifilar-stage glass pointer-events-auto z-20 flex flex-col overflow-hidden"
-          // El plano es ancho: usa todo el espacio libre y cede solo lo que ocupan los paneles abiertos.
-          style={{ left: leftOpen ? 392 : 72, right: chatOpen ? 452 : selectedId ? 412 : 16 }}
+          className="unifilar-stage glass pointer-events-auto z-20 flex flex-col overflow-hidden transition-[left,right,bottom] duration-300 ease-out"
+          style={{
+            left: leftOpen ? EDGE + LEFT_W + EDGE : EDGE + 44 + EDGE,
+            right: chatOpen ? CHAT_W + EDGE * 2 : selectedId ? EQUIP_PANEL_W + EDGE * 2 : EDGE,
+            bottom: advanced ? 120 : 86,
+          }}
         >
           {/* Línea sutil superior */}
           <div
@@ -301,20 +308,16 @@ export function UnifilarView(): JSX.Element {
             className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-volt/35 to-transparent"
           />
 
-          {/* Barra de título + leyenda de calor */}
-          <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
+          {/* Cabecera y leyenda mínima */}
+          <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full bg-volt shadow-[0_0_8px_rgba(200,243,60,0.7)]"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-volt shadow-[0_0_8px_rgba(200,243,60,0.7)]"
               />
               <h2 className="truncate text-[13px] font-medium tracking-[-0.01em] text-ink">
-                Diagrama unifilar{' '}
-                <span className="font-normal text-ink-3">· lo que Vatio leyó del plano</span>
+                Diagrama unifilar
               </h2>
-              <span className="num hidden rounded-full border border-line bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-ink-2 sm:inline-flex">
-                {fmtHour(hour)} · {dayType === 'weekday' ? 'Lun–Vie' : 'Sáb–Dom'}
-              </span>
             </div>
 
             <div className="flex items-center gap-3">
@@ -325,29 +328,21 @@ export function UnifilarView(): JSX.Element {
                   title="Quitar resaltado"
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-volt/40 bg-volt/12 px-2.5 py-0.5 text-[11px] font-medium text-volt transition-colors hover:bg-volt/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
                 >
-                  <span className="max-w-[160px] truncate">{highlightLabel}</span>
+                  <span className="max-w-[180px] truncate">{highlightLabel}</span>
                   <X className="h-3 w-3 shrink-0" aria-hidden="true" />
                 </button>
               )}
 
-              {/* Leyenda mínima: rampa de calor */}
               <div
-                className="flex items-center gap-2 text-[11px] text-ink-3"
-                aria-label="Escala de consumo eléctrico"
+                className="flex items-center gap-2 text-[10.5px] text-ink-3"
+                aria-label="Escala de consumo: bajo a alto"
               >
-                <span className="num font-mono">0 kW</span>
+                <span>bajo</span>
                 <div
-                  className="h-2 w-20 rounded-full border border-white/10"
+                  className="h-[5px] w-16 rounded-full border border-white/10"
                   style={{ background: HEAT_GRADIENT_CSS }}
                 />
-                <span className="num font-mono text-ink-2">{fmtKw(kwMax)}</span>
-                <span className="hidden items-center gap-1 border-l border-line pl-2.5 text-ink-3 md:inline-flex">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full border border-white/25 bg-white/10"
-                  />
-                  <span>sin medidor</span>
-                </span>
+                <span>alto</span>
               </div>
             </div>
           </header>
@@ -360,9 +355,9 @@ export function UnifilarView(): JSX.Element {
               <svg
                 viewBox={`0 0 ${layout.width} ${layout.height}`}
                 preserveAspectRatio="xMidYMid meet"
-                className="h-full w-full select-none p-2 sm:p-3"
+                className="h-full w-full select-none p-2 sm:p-2.5"
                 role="img"
-                aria-label="Esquema unifilar interactivo con consumo en tiempo real"
+                aria-label="Esquema eléctrico interactivo con consumo por equipo"
               >
                 <defs>
                   <filter id="vatio-volt-glow" x="-30%" y="-30%" width="160%" height="160%">
@@ -378,16 +373,16 @@ export function UnifilarView(): JSX.Element {
                   </linearGradient>
                 </defs>
 
-                {/* Guías sutiles y rótulos de columnas por nivel */}
+                {/* Columnas por nivel */}
                 <g aria-hidden="true">
                   {layout.columns.map((col, idx) => (
                     <g key={col.level}>
                       {idx % 2 === 1 && (
                         <rect
-                          x={col.x - 16}
-                          y={14}
-                          width={184 + (col.span - 1) * COL_STEP}
-                          height={layout.height - 24}
+                          x={col.x - 12}
+                          y={12}
+                          width={NODE_W + 24 + (col.span - 1) * COL_STEP}
+                          height={layout.height - 20}
                           rx={14}
                           fill="rgba(255,255,255,0.015)"
                         />
@@ -396,10 +391,10 @@ export function UnifilarView(): JSX.Element {
                         x={col.cx}
                         y={28}
                         textAnchor="middle"
-                        fill="#6c7889"
+                        fill="#7a889b"
                         fontSize={10.5}
                         fontWeight={500}
-                        letterSpacing="0.08em"
+                        letterSpacing="0.07em"
                         style={{ textTransform: 'uppercase' }}
                       >
                         {col.label}
@@ -408,15 +403,14 @@ export function UnifilarView(): JSX.Element {
                   ))}
                 </g>
 
-                {/* Conexiones ortogonales con flujo animado proporcional al kW del hijo */}
+                {/* Conexiones ortogonales con flujo animado proporcional al kW */}
                 <g>
                   {layout.edges.map((edge) => {
                     const childFlowKw = effectiveFlowByNode[edge.to] ?? 0
                     const isActive = childFlowKw > 0.05
                     const ratio = Math.min(1, childFlowKw / kwMax)
                     const strokeColor = isActive ? heat(ratio) : 'rgba(154,166,184,0.24)'
-                    const strokeWidth = isActive ? 1.5 + Math.pow(ratio, 0.7) * 2.6 : 1.35
-                    // Mayor consumo → animación más rápida (3.4 s en cargas bajas → 0.65 s en cargas altas)
+                    const strokeWidth = isActive ? 1.5 + Math.pow(ratio, 0.7) * 2.5 : 1.3
                     const durationSec = Math.max(0.65, 3.4 - Math.pow(ratio, 0.65) * 2.75)
 
                     const edgeHighlighted =
@@ -436,7 +430,6 @@ export function UnifilarView(): JSX.Element {
 
                     return (
                       <g key={edge.id} opacity={edgeOpacity}>
-                        {/* Base estática del cable */}
                         <path
                           d={edge.path}
                           fill="none"
@@ -454,7 +447,6 @@ export function UnifilarView(): JSX.Element {
                           strokeDasharray={isActive ? undefined : '4 5'}
                         />
 
-                        {/* Pulso de flujo animado para líneas con carga activa */}
                         {isActive && (
                           <path
                             d={edge.path}
@@ -472,7 +464,7 @@ export function UnifilarView(): JSX.Element {
                   })}
                 </g>
 
-                {/* Nodos del unifilar */}
+                {/* Nodos: nombre simple + kW (códigos técnicos solo en tooltip) */}
                 <g>
                   {layout.nodes.map((ln) => {
                     const { node } = ln
@@ -489,19 +481,17 @@ export function UnifilarView(): JSX.Element {
                     const isHighlighted = highlightSet.has(node.equipmentId)
                     const dimmed = hasHighlight && !isHighlighted && !isSelected
 
-                    const borderColor = isSelected
+                    const borderColor = isSelected || isHighlighted
                       ? '#c8f33c'
-                      : isHighlighted
-                        ? '#c8f33c'
-                        : isActive
-                          ? heatColor
-                          : isHovered
-                            ? 'rgba(255,255,255,0.28)'
-                            : 'rgba(255,255,255,0.11)'
+                      : isActive
+                        ? heatColor
+                        : isHovered
+                          ? 'rgba(255,255,255,0.28)'
+                          : 'rgba(255,255,255,0.11)'
 
-                    const shortName = truncateText(eq?.short ?? node.label, 16)
+                    const label = truncateText(plainShort(eq, node.label), 18)
                     const hourlyCost =
-                      metric === 'cost' && isMeasured && kw !== null && marginalPrice !== undefined
+                      advanced && metric === 'cost' && isMeasured && kw !== null && marginalPrice !== undefined
                         ? kw * marginalPrice
                         : null
 
@@ -510,7 +500,7 @@ export function UnifilarView(): JSX.Element {
                         key={node.id}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${eq?.name ?? node.label}: ${
+                        aria-label={`${plainName(eq, node.label)}: ${
                           isMeasured && kw !== null ? fmtKw(kw) : 'sin medidor'
                         }`}
                         aria-pressed={isSelected}
@@ -527,7 +517,6 @@ export function UnifilarView(): JSX.Element {
                         onFocus={() => handleNodeFocus(node.equipmentId)}
                         onBlur={handleNodeLeave}
                       >
-                        {/* Halo sutil de calor o resaltado */}
                         {(isActive || isSelected || isHighlighted) && (
                           <rect
                             x={ln.x - 2}
@@ -537,14 +526,13 @@ export function UnifilarView(): JSX.Element {
                             rx={14}
                             fill="none"
                             stroke={isSelected || isHighlighted ? '#c8f33c' : heatColor}
-                            strokeOpacity={isSelected ? 0.55 : isHighlighted ? 0.7 : 0.24}
-                            strokeWidth={isSelected ? 3.5 : 3}
+                            strokeOpacity={isSelected ? 0.55 : isHighlighted ? 0.7 : 0.22}
+                            strokeWidth={isSelected ? 3.2 : 2.6}
                             filter={isSelected || isHighlighted ? 'url(#vatio-volt-glow)' : undefined}
                             className={isHighlighted && !isSelected ? 'unifilar-pulse-ring' : undefined}
                           />
                         )}
 
-                        {/* Anillo de foco accesible por teclado */}
                         <rect
                           x={ln.x - 4}
                           y={ln.y - 4}
@@ -558,7 +546,6 @@ export function UnifilarView(): JSX.Element {
                           className="unifilar-focus-ring"
                         />
 
-                        {/* Tarjeta principal estilo glass */}
                         <rect
                           x={ln.x}
                           y={ln.y}
@@ -570,23 +557,21 @@ export function UnifilarView(): JSX.Element {
                           strokeWidth={isSelected ? 1.8 : isHovered ? 1.5 : 1.15}
                         />
 
-                        {/* Barra lateral de acento (calor si mide, color de grupo si no) */}
                         <rect
                           x={ln.x + 1}
-                          y={ln.y + 10}
+                          y={ln.y + 9}
                           width={3}
-                          height={ln.height - 20}
+                          height={ln.height - 18}
                           rx={1.5}
                           fill={isActive ? heatColor : groupAccent}
                           fillOpacity={isActive ? 0.95 : 0.35}
                         />
 
-                        {/* Contenedor del icono */}
                         <rect
-                          x={ln.x + 11}
-                          y={ln.y + 12}
-                          width={30}
-                          height={30}
+                          x={ln.x + 10}
+                          y={ln.y + 11}
+                          width={28}
+                          height={28}
                           rx={8}
                           fill="rgba(255,255,255,0.045)"
                           stroke="rgba(255,255,255,0.07)"
@@ -595,43 +580,41 @@ export function UnifilarView(): JSX.Element {
                         <EquipmentIcon
                           kind={node.kind}
                           color={isSelected ? '#c8f33c' : isActive ? heatColor : groupAccent}
-                          x={ln.x + 17}
-                          y={ln.y + 18}
+                          x={ln.x + 15}
+                          y={ln.y + 16}
                         />
 
-                        {/* Nombre corto del equipo */}
                         <text
-                          x={ln.x + 48}
-                          y={ln.y + 23}
+                          x={ln.x + 45}
+                          y={ln.y + 22}
                           fill="#eef2f7"
-                          fontSize={11.5}
+                          fontSize={12}
                           fontWeight={550}
                           letterSpacing="-0.01em"
                         >
-                          {shortName}
+                          {label}
                         </text>
 
-                        {/* Lectura actual en kW (o 'sin medidor' en gris) */}
                         {isMeasured && kw !== null ? (
                           <text
-                            x={ln.x + 48}
-                            y={ln.y + 41}
-                            fill={isActive ? '#eef2f7' : '#6c7889'}
-                            fontSize={12}
+                            x={ln.x + 45}
+                            y={ln.y + 39}
+                            fill={isActive ? '#eef2f7' : '#7a889b'}
+                            fontSize={12.5}
                             fontWeight={600}
                             fontFamily="Geist Mono Variable, ui-monospace, monospace"
                           >
                             {fmtKw(kw)}
                             {hourlyCost !== null && isActive && (
                               <tspan fill="#c8f33c" fontSize={10} fontWeight={500}>
-                                {` · S/${fmtNum(hourlyCost, hourlyCost < 10 ? 1 : 0)}/h`}
+                                {` · S/ ${fmtNum(hourlyCost, hourlyCost < 10 ? 1 : 0)}/h`}
                               </tspan>
                             )}
                           </text>
                         ) : (
                           <text
-                            x={ln.x + 48}
-                            y={ln.y + 40}
+                            x={ln.x + 45}
+                            y={ln.y + 38}
                             fill="#6c7889"
                             fontSize={10.5}
                             fontWeight={450}
@@ -640,9 +623,8 @@ export function UnifilarView(): JSX.Element {
                           </text>
                         )}
 
-                        {/* Punto de estado seleccionado */}
                         {isSelected && (
-                          <circle cx={ln.x + ln.width - 10} cy={ln.y + 10} r={3} fill="#c8f33c" />
+                          <circle cx={ln.x + ln.width - 9} cy={ln.y + 9} r={3} fill="#c8f33c" />
                         )}
                       </g>
                     )
@@ -651,7 +633,7 @@ export function UnifilarView(): JSX.Element {
               </svg>
             )}
 
-            {/* Tooltip flotante con descripción del catálogo al pasar el cursor */}
+            {/* Tooltip al pasar el cursor: aquí viven los códigos técnicos y ratings */}
             <AnimatePresence>
               {tooltip && hoveredEquipment && (
                 <motion.div
@@ -667,7 +649,7 @@ export function UnifilarView(): JSX.Element {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-[12.5px] font-semibold text-ink">
-                        {hoveredEquipment.name}
+                        {plainName(hoveredEquipment)}
                       </p>
                       <span className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] text-ink-3">
                         <span
@@ -678,11 +660,6 @@ export function UnifilarView(): JSX.Element {
                           }}
                         />
                         {GROUP_LABEL[hoveredEquipment.group]}
-                        {hoveredEquipment.ratedKva
-                          ? ` · ${fmtNum(hoveredEquipment.ratedKva)} kVA`
-                          : hoveredEquipment.ratedKw
-                            ? ` · ${fmtNum(hoveredEquipment.ratedKw)} kW nom.`
-                            : ''}
                       </span>
                     </div>
                     <span className="num shrink-0 rounded-md border border-line bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-ink">
@@ -692,9 +669,14 @@ export function UnifilarView(): JSX.Element {
                     </span>
                   </div>
                   <p className="mt-2 text-[12px] leading-[1.45] text-ink-2">
-                    {hoveredEquipment.description}
+                    {plainDescription(hoveredEquipment)}
                   </p>
-                  <p className="mt-2 text-[10.5px] text-ink-3">Clic para ver el detalle del equipo</p>
+                  {hoveredTech && (
+                    <p className="num mt-2 border-t border-line pt-1.5 font-mono text-[10.5px] text-ink-3">
+                      Plano: {hoveredTech}
+                    </p>
+                  )}
+                  <p className="mt-1 text-[10.5px] text-ink-3">Clic para ver el equipo</p>
                 </motion.div>
               )}
             </AnimatePresence>

@@ -50,12 +50,12 @@ export const ZONE_LABEL: Record<Zone, string> = {
   'floor-4': 'Piso 4',
 }
 export const CATEGORY_LABEL: Record<FindingCategory, string> = {
-  horarios: 'Horarios',
-  demanda: 'Pico de potencia',
+  horarios: 'Horarios de uso',
+  demanda: 'Pico de consumo',
   equipos: 'Equipos',
   tarifa: 'Recibo',
-  iluminacion: 'Iluminación',
-  datos: 'Datos',
+  iluminacion: 'Luces',
+  datos: 'Medición',
 }
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic']
@@ -72,11 +72,11 @@ export function periodLabel(startISO: string, endISO: string) {
 const dec = (n: number, d: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n).replace(/,/g, '').replace('.', ',')
 export const fmtPct = (n: number, d = 1) => `${dec(n, d)} %`
 export const fmtHours = (h: number) => {
-  if (h === 0) return '0 h'
   const whole = Math.floor(h)
   const half = h - whole >= 0.25
-  if (!half) return `${whole} h`
-  return whole === 0 ? '30 min' : `${whole} h 30 min`
+  const hours = `${whole} ${whole === 1 ? 'hora' : 'horas'}`
+  if (!half) return hours
+  return whole === 0 ? '30 minutos' : `${hours} y media`
 }
 export const hh = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`
 
@@ -240,7 +240,7 @@ export interface SimSpec {
   max: number
   step: number
   initial: number
-  prompt: (v: number) => string
+  prompt: string
   valueLabel: (v: number) => string
 }
 
@@ -251,60 +251,61 @@ const hasKind = (f: Finding, byId: Record<string, Equipment>, kind: EquipmentKin
 export function simSpecFor(f: Finding, byId: Record<string, Equipment>): SimSpec | null {
   if (f.category === 'datos') return null
   const chillers = hasKind(f, byId, 'chiller') || has(f, /chiller|enfriador|aire acondicionado|hvac/)
-  if (f.category === 'tarifa' || has(f, /reactiv|reactive|factor de potencia|power.?factor/)) {
+  if (has(f, /reactiv|factor de potencia|power.?factor/)) {
     return {
-      action: 'power_factor_fix', title: '¿Y si elimino el recargo por energía reactiva?',
-      min: 0, max: 0, step: 1, initial: 0, prompt: () => 'Corregir el factor de potencia', valueLabel: () => '',
+      action: 'power_factor_fix', title: '¿Y si eliminas el recargo por mal aprovechamiento de la luz?',
+      min: 0, max: 0, step: 1, initial: 0, prompt: '', valueLabel: () => '',
     }
   }
+  if (f.category === 'tarifa') return null
   if (has(f, /punta|pico|peak|demanda/) || f.category === 'demanda') {
     const init = f.savings.peakKwReduction && f.savings.peakKwReduction > 0 ? Math.round(f.savings.peakKwReduction / 5) * 5 : 30
     return {
-      action: 'peak_shave', title: '¿Y si bajo el pico de potencia?', param: 'kw',
+      action: 'peak_shave', title: '¿Y si bajas el pico que te cobran?', param: 'kw',
       min: 0, max: Math.max(100, init * 2), step: 5, initial: Math.min(init, Math.max(100, init * 2)),
-      prompt: () => 'Bajar el pico de potencia en', valueLabel: (v) => `${Math.round(v)} kW`,
+      prompt: 'Cuánto bajar el pico', valueLabel: (v) => `${Math.round(v)} kilovatios`,
     }
   }
   if (chillers && has(f, /cierre|apag|stop|termin|fin del d/)) {
     return {
-      action: 'chiller_early_stop', title: '¿Y si apago el aire acondicionado antes de cerrar?', param: 'hours',
+      action: 'chiller_early_stop', title: '¿Y si apagas el aire acondicionado antes de cerrar?', param: 'hours',
       min: 0, max: 3, step: 0.5, initial: 1,
-      prompt: () => 'Apagar los enfriadores', valueLabel: (v) => `${fmtHours(v)} antes de cerrar`,
+      prompt: 'Cuánto antes apagar los enfriadores', valueLabel: fmtHours,
     }
   }
   if (chillers && has(f, /arranq|antes de abrir|early|start|encend|prend|inici|madrug|anticip/)) {
     return {
-      action: 'chiller_late_start', title: '¿Y si arranco los enfriadores más tarde?', param: 'hours',
+      action: 'chiller_late_start', title: '¿Y si prendes los enfriadores más tarde?', param: 'hours',
       min: 0, max: 3, step: 0.5, initial: 1,
-      prompt: () => 'Arrancar los enfriadores', valueLabel: (v) => `${fmtHours(v)} más tarde`,
+      prompt: 'Cuánto retrasar el encendido', valueLabel: fmtHours,
     }
   }
   if (f.category === 'iluminacion' || has(f, /luces|ilumin|alumbrado/)) {
     if (has(f, /noche|nocturn|madrug|encendid|fuera de horario|base/)) {
       return {
-        action: 'night_baseload_cut', title: '¿Y si recorto el consumo fuera de horario?', param: 'percent',
+        action: 'night_baseload_cut', title: '¿Y si la tienda usa menos electricidad de noche?', param: 'percent',
         min: 0, max: 100, step: 5, initial: 50,
-        prompt: () => 'Recortar el consumo de noche en', valueLabel: (v) => `${Math.round(v)} %`,
+        prompt: 'Cuánto bajar el consumo de noche', valueLabel: (v) => fmtPct(v, 0),
       }
     }
     return {
-      action: 'lights_off_hours', title: '¿Y si apago las luces antes?', param: 'hours',
+      action: 'lights_off_hours', title: '¿Y si apagas las luces antes?', param: 'hours',
       min: 0, max: 3, step: 0.5, initial: 1,
-      prompt: () => 'Apagar la iluminación', valueLabel: (v) => `${fmtHours(v)} antes de cerrar`,
+      prompt: 'Cuánto antes apagar las luces', valueLabel: fmtHours,
     }
   }
   if (chillers) {
     return {
-      action: 'chiller_late_start', title: '¿Y si arranco los enfriadores más tarde?', param: 'hours',
+      action: 'chiller_late_start', title: '¿Y si prendes los enfriadores más tarde?', param: 'hours',
       min: 0, max: 3, step: 0.5, initial: 1,
-      prompt: () => 'Arrancar los enfriadores', valueLabel: (v) => `${fmtHours(v)} más tarde`,
+      prompt: 'Cuánto retrasar el encendido', valueLabel: fmtHours,
     }
   }
   if (f.category === 'horarios' || has(f, /noche|nocturn|fuera de horario/)) {
     return {
-      action: 'night_baseload_cut', title: '¿Y si recorto el consumo fuera de horario?', param: 'percent',
+      action: 'night_baseload_cut', title: '¿Y si usas menos luz con la tienda cerrada?', param: 'percent',
       min: 0, max: 100, step: 5, initial: 30,
-      prompt: () => 'Recortar el consumo de noche en', valueLabel: (v) => `${Math.round(v)} %`,
+      prompt: 'Cuánto bajar el consumo con la tienda cerrada', valueLabel: (v) => fmtPct(v, 0),
     }
   }
   return null
@@ -343,13 +344,16 @@ export function sortFindings(list: Finding[]): Finding[] {
 }
 
 /** Texto de apoyo para la confianza (qué tan seguros estamos). */
+export const CONFIDENCE_LABEL: Record<Finding['confidence'], string> = { alta: 'Alta', media: 'Media', baja: 'Baja' }
+export const EFFORT_LABEL: Record<Finding['effort'], string> = { bajo: 'Fácil', medio: 'Moderado', alto: 'Difícil' }
+
 export const CONFIDENCE_COPY: Record<Finding['confidence'], string> = {
-  alta: 'Lo respaldan mediciones directas y el cálculo es sencillo de repetir.',
-  media: 'Es razonable, pero conviene confirmarlo en la tienda antes de actuar.',
-  baja: 'Es una hipótesis: confírmala en campo antes de invertir o cambiar algo.',
+  alta: 'Se basa en mediciones directas que se pueden comprobar.',
+  media: 'Los datos lo sugieren. Conviene confirmarlo en la tienda.',
+  baja: 'Hace falta comprobarlo en la tienda antes de invertir o hacer cambios.',
 }
 export const EFFORT_COPY: Record<Finding['effort'], string> = {
-  bajo: 'Se hace con ajustes de programación, sin comprar nada.',
-  medio: 'Pide coordinar con mantenimiento o con el proveedor.',
+  bajo: 'Basta con ajustar cómo se programan los equipos.',
+  medio: 'Hay que coordinar con mantenimiento o con el proveedor.',
   alto: 'Requiere una inversión o una obra.',
 }

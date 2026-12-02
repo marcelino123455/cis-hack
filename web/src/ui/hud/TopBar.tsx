@@ -1,9 +1,10 @@
 import { motion } from 'framer-motion'
-import { BarChart3, Box, Building2, FlaskConical, Network, Sparkles, Zap } from 'lucide-react'
+import { BarChart3, Box, Building2, Network, Sparkles, Zap } from 'lucide-react'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
-import { CHAT_W, EDGE, TOP_H, periodLabel } from './model'
+import { CHAT_W, EDGE, TOP_H } from './model'
 import { Segmented, Skeleton, cx, useViewport } from './kit'
+import { useHud } from './layout'
 
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
@@ -17,7 +18,7 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   )
 }
 
-type Tier = 'xl' | 'lg' | 'md' | 'sm'
+type Tier = 'lg' | 'md' | 'sm'
 
 export function TopBar() {
   const { w } = useViewport()
@@ -27,22 +28,27 @@ export function TopBar() {
   const setView = useUI((s) => s.setView)
   const metric = useUI((s) => s.metric)
   const setMetric = useUI((s) => s.setMetric)
+  const advanced = useHud((s) => s.advanced)
   const summary = useDataset((s) => s.summary)
   const dataset = useDataset((s) => s.dataset)
 
   const avail = w - (chatOpen ? CHAT_W + EDGE : 0)
-  const tier: Tier = avail >= 1500 ? 'xl' : avail >= 1240 ? 'lg' : avail >= 960 ? 'md' : 'sm'
+  const lgMin = advanced ? 1140 : 960
+  const mdMin = advanced ? 920 : 760
+  const tier: Tier = avail >= lgMin ? 'lg' : avail >= mdMin ? 'md' : 'sm'
   const iconOnly = tier === 'sm'
 
   return (
     <motion.header
-      initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: 0, y: -12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="pointer-events-none absolute z-20 flex items-center justify-between gap-3 transition-[right] duration-300 ease-out"
       style={{ top: EDGE, left: EDGE, right: chatOpen ? CHAT_W + EDGE * 2 : EDGE, height: TOP_H }}
     >
-      {/* Marca + sede */}
-      <div className="hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-3 pl-2.5 pr-3.5">
-        <div className="flex items-center gap-2.5">
+      {/* 1. Marca + sede (con punto discreto si son datos de muestra) */}
+      <div className="hud-pill pointer-events-auto flex h-full min-w-0 items-center gap-2.5 pl-2.5 pr-3.5">
+        <div className="flex items-center gap-2">
           <BrandMark />
           {tier !== 'sm' && <span className="text-[15px] font-semibold tracking-[-0.025em] text-ink">Vatio</span>}
         </div>
@@ -50,24 +56,26 @@ export function TopBar() {
         {summary ? (
           tier !== 'sm' && (
             <div className="flex min-w-0 items-center gap-2 text-[13px]">
-              <Building2 size={14} className="shrink-0 text-ink-3" />
+              <Building2 size={14} className="shrink-0 text-ink-3" aria-hidden="true" />
               <span className="truncate font-medium text-ink">{summary.site.name}</span>
-              {tier !== 'md' && (
-                <>
-                  <span aria-hidden="true" className="text-ink-3">·</span>
-                  <span className="num whitespace-nowrap text-[12px] text-ink-3">
-                    {periodLabel(summary.site.periodStart, summary.site.periodEnd)}
-                  </span>
-                </>
+              {dataset === 'sample' && (
+                <span
+                  role="status"
+                  aria-label="Datos de muestra anonimizados"
+                  title="Estás viendo datos de muestra anonimizados"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                >
+                  <span className="h-2 w-2 rounded-full bg-warn/85 shadow-[0_0_8px_rgba(255,185,56,0.6)]" />
+                </span>
               )}
             </div>
           )
         ) : (
-          <Skeleton className="h-4 w-44" />
+          <Skeleton className="h-4 w-28" />
         )}
       </div>
 
-      {/* Vista + métrica */}
+      {/* 2. Selector de vista (+ métrica solo en modo avanzado) */}
       <div className="pointer-events-none absolute left-1/2 top-0 h-full -translate-x-1/2">
         <div className="hud-pill pointer-events-auto flex h-full items-center gap-2 px-1.5">
           <Segmented
@@ -76,8 +84,28 @@ export function TopBar() {
             value={view}
             onChange={setView}
             options={[
-              { value: 'building', ariaLabel: 'Edificio 3D', title: 'Edificio 3D (1)', label: (<><Box size={14} />{!iconOnly && (tier === 'md' ? 'Edificio' : 'Edificio 3D')}</>) },
-              { value: 'unifilar', ariaLabel: 'Diagrama unifilar', title: 'Diagrama unifilar (2)', label: (<><Network size={14} />{!iconOnly && (tier === 'md' ? 'Unifilar' : 'Diagrama unifilar')}</>) },
+              {
+                value: 'building',
+                ariaLabel: 'Edificio 3D',
+                title: 'Edificio 3D (1)',
+                label: (
+                  <>
+                    <Box size={14} />
+                    {!iconOnly && (tier === 'md' ? 'Edificio' : 'Edificio 3D')}
+                  </>
+                ),
+              },
+              {
+                value: 'unifilar',
+                ariaLabel: 'Diagrama unifilar',
+                title: 'Diagrama unifilar (2)',
+                label: (
+                  <>
+                    <Network size={14} />
+                    {!iconOnly && (tier === 'md' ? 'Unifilar' : 'Diagrama unifilar')}
+                  </>
+                ),
+              },
             ]}
           />
           {/* Enlace al tablero de BI (ruta /bi) */}
@@ -85,32 +113,26 @@ export function TopBar() {
             className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 text-[12.5px] font-medium tracking-[-0.005em] text-ink-3 transition-colors duration-150 hover:bg-white/[0.06] hover:text-ink-2">
             <BarChart3 size={14} />{!iconOnly && 'Tablero'}
           </a>
-          <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
-          <Segmented
-            id="metric"
-            ariaLabel="Qué mostrar en el edificio"
-            value={metric}
-            onChange={setMetric}
-            options={[
-              { value: 'power', title: 'Colorear por potencia (kW)', label: iconOnly ? 'kW' : 'Potencia' },
-              { value: 'cost', title: 'Colorear por costo (S/)', label: iconOnly ? 'S/' : 'Costo' },
-            ]}
-          />
+          {advanced && (
+            <>
+              <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
+              <Segmented
+                id="metric"
+                ariaLabel="Qué mostrar en el edificio"
+                value={metric}
+                onChange={setMetric}
+                options={[
+                  { value: 'power', title: 'Colorear por potencia (kW)', label: iconOnly ? 'kW' : 'Potencia' },
+                  { value: 'cost', title: 'Colorear por costo (S/)', label: iconOnly ? 'S/' : 'Costo' },
+                ]}
+              />
+            </>
+          )}
         </div>
       </div>
 
-      {/* Muestra + chat */}
-      <div className="pointer-events-auto flex h-full items-center gap-2.5">
-        {dataset === 'sample' && (
-          <span
-            title="Estás viendo datos sintéticos de ejemplo, no los de la tienda real"
-            className="hud-pill inline-flex h-full items-center gap-2 px-3 text-[12px] font-medium text-warn"
-            style={{ borderRadius: 14 }}
-          >
-            <FlaskConical size={14} />
-            {(tier === 'xl' || tier === 'lg') && 'Datos de muestra'}
-          </span>
-        )}
+      {/* 3. Pregúntale a Vatio */}
+      <div className="pointer-events-auto flex h-full items-center">
         <button
           type="button"
           onClick={() => setChatOpen(!chatOpen)}
@@ -130,8 +152,7 @@ export function TopBar() {
             />
           )}
           <Sparkles size={15} strokeWidth={2.2} />
-          {tier === 'xl' || tier === 'lg' ? 'Pregúntale a Vatio' : tier === 'md' ? 'Preguntar' : <span className="sr-only">Pregúntale a Vatio</span>}
-          {(tier === 'xl' || tier === 'lg') && !chatOpen && <span className="kbd !bg-black/10 !text-[#0b1104]/70 !shadow-[0_0_0_1px_rgba(0,0,0,0.18)_inset]">/</span>}
+          {tier === 'lg' ? 'Pregúntale a Vatio' : tier === 'md' ? 'Preguntar' : <span className="sr-only">Pregúntale a Vatio</span>}
         </button>
       </div>
     </motion.header>

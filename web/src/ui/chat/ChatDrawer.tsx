@@ -8,7 +8,6 @@ import {
   CircleAlert,
   LoaderCircle,
   RotateCcw,
-  Sparkles,
   Square,
   Trash2,
   X,
@@ -17,16 +16,16 @@ import type { ChatEvent, ChatRequest, UiAction } from '@shared/types'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
 import { fmtHour } from '../../theme'
+import { plainName } from '../plainNames'
 import { useChatStore } from './chatStore'
 import type { ChatMessage, ChatToolChip } from './chatStore'
-import { ChatClientError, isMockChatEnabled, streamChat } from './client'
+import { ChatClientError, streamChat } from './client'
 import { ChatMarkdown } from './markdown'
 
 const STARTER_QUESTIONS: readonly string[] = [
-  '¿Dónde se me va más plata?',
-  '¿Qué pasa en mi tienda de noche?',
-  '¿Cuál es el ahorro más fácil de conseguir?',
-  'Explícame el Chiller 1 como si no supiera de electricidad',
+  '¿Dónde se va la plata?',
+  '¿Y si arranco los chillers 1 hora más tarde?',
+  '¿Qué debería hacer primero?',
 ]
 
 function applyUiAction(action: UiAction): void {
@@ -68,10 +67,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
 function VatioAvatar(): JSX.Element {
   return (
     <div
-      className="relative grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-volt/35 bg-volt/12 shadow-[0_0_20px_-6px_rgba(200,243,60,0.55)]"
+      className="relative grid h-7 w-7 shrink-0 place-items-center rounded-[9px] border border-volt/35 bg-volt/12 shadow-[0_0_18px_-6px_rgba(200,243,60,0.5)]"
       aria-hidden="true"
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
         <path
           d="M9.4 1.8 3.6 8.9h3.9l-.9 5.3 5.8-7.1H8.5l.9-5.3Z"
           fill="#c8f33c"
@@ -84,19 +83,29 @@ function VatioAvatar(): JSX.Element {
   )
 }
 
-function ToolChipPill({ tool }: { tool: ChatToolChip }): JSX.Element {
+/** Línea única y discreta del estado de consulta de datos, sin nombres técnicos de herramientas. */
+function ToolStatusLine({ tools }: { tools: ChatToolChip[] }): JSX.Element | null {
+  if (tools.length === 0) return null
+  const running = tools.some((t) => t.status === 'running')
+  const hasError = !running && tools.every((t) => t.status === 'error')
   return (
-    <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-[11.5px] leading-tight text-ink-2">
-      {tool.status === 'running' && (
-        <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin text-volt" aria-hidden="true" />
+    <div className="inline-flex items-center gap-1.5 text-[11.5px] leading-tight text-ink-3">
+      {running ? (
+        <>
+          <LoaderCircle className="h-3 w-3 shrink-0 animate-spin text-volt" aria-hidden="true" />
+          <span>Consultando los datos…</span>
+        </>
+      ) : hasError ? (
+        <>
+          <CircleAlert className="h-3 w-3 shrink-0 text-warn" aria-hidden="true" />
+          <span>No se pudieron leer algunos datos</span>
+        </>
+      ) : (
+        <>
+          <Check className="h-3 w-3 shrink-0 text-save/85" aria-hidden="true" />
+          <span>Datos de la tienda consultados</span>
+        </>
       )}
-      {tool.status === 'ok' && (
-        <Check className="h-3.5 w-3.5 shrink-0 text-save" aria-hidden="true" />
-      )}
-      {tool.status === 'error' && (
-        <CircleAlert className="h-3.5 w-3.5 shrink-0 text-warn" aria-hidden="true" />
-      )}
-      <span className="truncate">{tool.label}</span>
     </div>
   )
 }
@@ -119,7 +128,7 @@ function MessageItem({
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[84%] rounded-2xl rounded-br-[6px] border border-white/[0.11] bg-white/[0.08] px-3.5 py-2.5 text-[13.5px] leading-[1.5] text-ink">
+        <div className="max-w-[84%] rounded-2xl rounded-br-[6px] border border-white/[0.11] bg-white/[0.08] px-3.5 py-2 text-[13.5px] leading-[1.48] text-ink">
           {message.content}
         </div>
       </div>
@@ -132,20 +141,16 @@ function MessageItem({
     message.tools.length === 0 &&
     !message.error
 
+  const suggestions = message.suggestions.slice(0, 3)
+
   return (
-    <div className="space-y-2.5">
-      {message.tools.length > 0 && (
-        <div className="flex flex-col items-start gap-1.5">
-          {message.tools.map((tool) => (
-            <ToolChipPill key={tool.id} tool={tool} />
-          ))}
-        </div>
-      )}
+    <div className="space-y-2">
+      <ToolStatusLine tools={message.tools} />
 
       {showThinking && (
-        <div className="inline-flex items-center gap-2 text-[12.5px] text-ink-3">
-          <LoaderCircle className="h-3.5 w-3.5 animate-spin text-volt" aria-hidden="true" />
-          <span>Analizando los datos de la tienda…</span>
+        <div className="inline-flex items-center gap-1.5 text-[12px] text-ink-3">
+          <LoaderCircle className="h-3 w-3 animate-spin text-volt" aria-hidden="true" />
+          <span>Consultando los datos…</span>
         </div>
       )}
 
@@ -176,15 +181,15 @@ function MessageItem({
         </div>
       )}
 
-      {isLast && !message.streaming && message.suggestions.length > 0 && (
+      {isLast && !message.streaming && suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">
-          {message.suggestions.map((item) => (
+          {suggestions.map((item) => (
             <button
               key={item}
               type="button"
               disabled={streamingGlobal}
               onClick={() => onSuggestionClick(item)}
-              className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-strong bg-white/[0.04] px-3 py-1.5 text-left text-[12px] leading-snug text-ink-2 transition-colors hover:border-volt/45 hover:bg-volt/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
+              className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-strong bg-white/[0.04] px-2.5 py-1 text-left text-[12px] leading-snug text-ink-2 transition-colors hover:border-volt/45 hover:bg-volt/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>{item}</span>
               <ArrowUpRight
@@ -216,7 +221,6 @@ export function ChatDrawer(): JSX.Element {
   const clearMessages = useChatStore((s) => s.clear)
 
   const [draft, setDraft] = useState('')
-  const [mockMode] = useState<boolean>(() => isMockChatEnabled())
 
   const abortRef = useRef<AbortController | null>(null)
   const sendMessageRef = useRef<((text: string) => Promise<void>) | null>(null)
@@ -263,7 +267,6 @@ export function ChatDrawer(): JSX.Element {
     if (chatDraft == null) return
     setDraft(chatDraft)
     useUI.getState().setChatDraft(null)
-    // Sin limpieza a propósito: al poner chatDraft en null este efecto se repite y cancelaría el enfoque.
     window.setTimeout(() => {
       const el = textareaRef.current
       if (!el) return
@@ -296,7 +299,7 @@ export function ChatDrawer(): JSX.Element {
     el.scrollTop = el.scrollHeight
   }, [messages, chatOpen])
 
-  // Pregunta desde fuera del cajón (?ask=… para capturas y el modo demo): se abre el chat y se envía como si la escribiera la persona.
+  // Pregunta desde fuera del cajón (vatio:ask usado por demo.tsx y ?ask=…)
   useEffect(() => {
     const onAsk = (e: Event) => {
       const question = (e as CustomEvent<string>).detail
@@ -470,46 +473,40 @@ export function ChatDrawer(): JSX.Element {
         <motion.aside
           key="vatio-chat-drawer"
           aria-label="Asesor de energía Vatio"
-          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 32, scale: 0.99 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 28, scale: 0.99 }}
           animate={reducedMotion ? { opacity: 1 } : { opacity: 1, x: 0, scale: 1 }}
-          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 28, scale: 0.99 }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.99 }}
           transition={{ duration: reducedMotion ? 0.12 : 0.24, ease: [0.22, 1, 0.36, 1] as const }}
-          className="glass pointer-events-auto absolute top-4 right-4 bottom-[112px] z-30 flex w-[min(420px,calc(100vw-32px))] flex-col overflow-hidden"
+          className="glass pointer-events-auto absolute top-4 right-4 bottom-4 z-30 flex w-[min(420px,calc(100vw-32px))] flex-col overflow-hidden"
         >
-          {/* Línea sutil de marca en el borde superior */}
+          {/* Línea sutil superior */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-volt/45 to-transparent"
           />
 
-          {/* Encabezado */}
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3.5">
+          {/* Cabecera simple */}
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <VatioAvatar />
-              <div className="min-w-0">
-                <h2 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink">
-                  Vatio · asesor de energía
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="truncate text-[14.5px] font-semibold tracking-[-0.015em] text-ink">
+                  Vatio
                 </h2>
-                <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-ink-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className={
-                        isLive
-                          ? 'h-1.5 w-1.5 rounded-full bg-save shadow-[0_0_8px_#3ee08f]'
-                          : 'h-1.5 w-1.5 rounded-full bg-warn/85'
-                      }
-                    />
-                    <span className={isLive ? 'text-ink-2' : 'text-ink-3'}>
-                      {isLive ? 'IA en vivo' : 'Modo sin conexión'}
-                    </span>
-                  </span>
-                  {mockMode && (
-                    <span className="rounded-full border border-volt/30 bg-volt/10 px-1.5 py-[1px] font-mono text-[10px] text-volt">
-                      demo local
-                    </span>
-                  )}
-                </div>
+                <span
+                  title={isLive ? 'Asistente conectado en vivo' : 'Responde localmente con los datos de tu tienda'}
+                  className="inline-flex items-center gap-1.5 text-[11px] text-ink-3"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={
+                      isLive
+                        ? 'h-1.5 w-1.5 rounded-full bg-save shadow-[0_0_8px_#3ee08f]'
+                        : 'h-1.5 w-1.5 rounded-full bg-ink-3/70'
+                    }
+                  />
+                  <span>{isLive ? 'En vivo' : 'Local'}</span>
+                </span>
               </div>
             </div>
 
@@ -537,53 +534,37 @@ export function ChatDrawer(): JSX.Element {
             </div>
           </header>
 
-          {/* Lista de mensajes */}
+          {/* Lista de mensajes o estado vacío mínimo */}
           <div
             ref={listRef}
             onScroll={handleScroll}
-            className="flex-1 overflow-y-auto px-4 py-4"
+            className="hud-scroll flex-1 px-4 py-4"
             aria-live="polite"
           >
             {messages.length === 0 ? (
-              <div className="flex h-full flex-col justify-between gap-6 py-2">
-                <div className="space-y-2.5 pt-2">
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-volt/25 bg-volt/10 px-2.5 py-1 text-[11px] font-medium text-volt">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    <span>Respuestas con datos reales · sin jerga</span>
-                  </div>
-                  <h3 className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
-                    Hola, soy Vatio.
-                  </h3>
-                  <p className="text-[13.5px] leading-[1.55] text-ink-2">
-                    Leí el plano eléctrico, el consumo minuto a minuto y los recibos de tu tienda.
-                    Pregúntame en lenguaje simple y te muestro en el edificio dónde se va la plata.
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-[11px] font-medium tracking-[0.04em] text-ink-3 uppercase">
-                    Para empezar
-                  </p>
-                  <div className="grid gap-2">
-                    {STARTER_QUESTIONS.map((question) => (
-                      <button
-                        key={question}
-                        type="button"
-                        onClick={() => void sendMessage(question)}
-                        className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-white/[0.03] px-3.5 py-2.5 text-left text-[13px] leading-snug text-ink-2 transition-colors hover:border-volt/40 hover:bg-volt/[0.07] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
-                      >
-                        <span>{question}</span>
-                        <ArrowUpRight
-                          className="h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform group-hover:translate-x-[1px] group-hover:-translate-y-[1px] group-hover:text-volt"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    ))}
-                  </div>
+              <div className="flex h-full flex-col justify-center gap-4 pb-6">
+                <p className="px-0.5 text-[15px] font-medium tracking-[-0.015em] text-ink">
+                  ¿Qué quieres saber de tu tienda?
+                </p>
+                <div className="grid gap-2">
+                  {STARTER_QUESTIONS.map((question) => (
+                    <button
+                      key={question}
+                      type="button"
+                      onClick={() => void sendMessage(question)}
+                      className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-white/[0.035] px-3.5 py-2.5 text-left text-[13px] leading-snug text-ink-2 transition-colors hover:border-volt/40 hover:bg-volt/[0.07] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                    >
+                      <span>{question}</span>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform group-hover:translate-x-[1px] group-hover:-translate-y-[1px] group-hover:text-volt"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
                 </div>
               </div>
             ) : (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {messages.map((msg, idx) => (
                   <MessageItem
                     key={msg.id}
@@ -600,15 +581,13 @@ export function ChatDrawer(): JSX.Element {
 
           {/* Área de entrada */}
           <footer className="shrink-0 border-t border-line bg-bg/35 p-3">
-            {/* Píldora discreta de contexto activo */}
             {(selectedEquipment || activeFinding) && (
               <div className="mb-2 flex items-center gap-1.5 truncate px-1 text-[11px] text-ink-3">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-volt/80" aria-hidden="true" />
                 <span className="truncate">
-                  Viendo:{' '}
                   <span className="text-ink-2">
                     {selectedEquipment
-                      ? selectedEquipment.short
+                      ? plainName(selectedEquipment)
                       : activeFinding
                         ? activeFinding.title
                         : ''}
@@ -626,7 +605,7 @@ export function ChatDrawer(): JSX.Element {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Pregúntale a Vatio… (pulsa /)"
+                placeholder="Pregúntale a Vatio…"
                 aria-label="Escribe tu pregunta para Vatio"
                 className="max-h-[120px] min-h-[34px] flex-1 resize-none bg-transparent py-1.5 text-[13.5px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
               />
@@ -647,23 +626,13 @@ export function ChatDrawer(): JSX.Element {
                   type="button"
                   onClick={handleSubmit}
                   disabled={!draft.trim()}
-                  title="Enviar pregunta (Enter)"
+                  title="Enviar pregunta"
                   aria-label="Enviar pregunta"
                   className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-volt text-bg transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-ink-3"
                 >
                   <ArrowUp className="h-4 w-4 stroke-[2.25]" aria-hidden="true" />
                 </button>
               )}
-            </div>
-
-            <div className="mt-1.5 flex items-center justify-between px-1 text-[10.5px] text-ink-3">
-              <span>Enter envía · Shift+Enter nueva línea</span>
-              <span className="num font-mono">
-                <kbd className="rounded border border-line bg-white/[0.05] px-1 py-[0.5px] text-[10px] text-ink-2">
-                  /
-                </kbd>{' '}
-                enfocar
-              </span>
             </div>
           </footer>
         </motion.aside>

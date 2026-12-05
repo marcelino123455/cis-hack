@@ -30,6 +30,8 @@ El riesgo era que el video pareciera «un dashboard de datos». La historia es l
 | 5 | Chat con fuentes | «¿Cuánto consumiré en octubre?»: pronóstico con prueba en meses anteriores y «Ver fuentes» | Confianza, claridad |
 | 6 | Cierre | «Cada cifra, verificada»: cuántas comprobaciones, cero fallas; código abierto, listo para un piloto | Viabilidad (20) |
 
+**Duración de la última grabación (2026-12-05, datos reales):** 4 min 46 s (introducción 19 s · mapa 25 s · edificio 33 s · voz 125 s · tablero 37 s · chat 25 s · cierre 15 s). La versión con audio copia el video de la GPU y le suma el sonido; la versión sin audio lleva los subtítulos en una banda inferior que no tapa la interfaz. Las bases piden un video de hasta 1 minuto: este es la versión completa pedida por el equipo («puede pasarse del minuto»); para un corte oficial de 60 s, grabar solo `intro,edificio,voz` con una sola pregunta o usar `?demo=1`.
+
 Mensajes que no pueden faltar (por eso el video se pasa del minuto): (1) **agente con herramientas**, no un chat sobre un PDF; (2) **cruza fuentes** (plano + consumo + recibo); (3) **habla y mueve la cámara**; (4) **la IA no inventa**: cifras solo de herramientas y verificadas contra la base; (5) **lenguaje de gerencia**: qué pasa, cuánto cuesta, qué hacer, quién, cómo se comprueba.
 
 ## 3. Grabar la demo (con GPU) y las láminas
@@ -109,6 +111,8 @@ Si falla internet, el agente local sigue en modo sin conexión (`/api/health` �
 - **¿Por qué subió la tarifa?** Los recibos no lo dicen: muestran que el precio de la energía se triplicó con el consumo casi igual. Vatio lo señala (confianza baja) y recomienda preguntarlo a la comercializadora; no inventa una causa.
 - **¿Por qué solo explica el 82 % del recibo?** Los medidores instalados cubren ≈ 82 % de lo facturado. Lo mostramos y lo convertimos en una recomendación (ampliar la medición).
 - **Las cifras anuales parten de abril–setiembre.** Es cierto (otoño–invierno en Lima); puede subestimar el verano. Está declarado.
+- **¿Cuánto cuesta operarlo?** Medido en la evaluación del 2026-12-05 con Claude Haiku 5.5 (Bedrock): ≈ **US$ 0,0016 por respuesta del agente** (consultas a herramientas incluidas; unos US$ 0,10 gastados en ~70 respuestas, ver `GET /api/gasto`). Supuesto de dimensionamiento: 11 sedes × 200 conversaciones al mes × 3 respuestas ≈ **US$ 10 al mes** de IA, frente a pérdidas evitables de decenas de miles de soles por sede. La voz (Sol) tiene su propio tope (`VATIO_VOZ_LIMITE_*`). Es un cálculo propio con esos supuestos, no una tarifa contratada; el tope `VATIO_LIMITE_USD` corta el gasto, aunque en serverless solo por instancia.
+- **¿Qué pasa si alguien abusa del chat?** Hay un cuerpo máximo de 256 KB (413), 40 preguntas por minuto y cliente (429) y un tope de gasto; son defensas por instancia, no un límite global en Vercel. Para producción haría falta un almacén compartido (KV/Redis) y autenticación.
 - **¿Qué falta para producción?** Datos en línea (no archivos), temperatura para validar confort, y permisos para actuar sobre los equipos (hoy solo recomienda).
 - **¿Los datos reales están en el repo?** No. `data/raw`, `data/processed` y `entrega-real/` están ignorados por git; `data/sample` es una versión anonimizada.
 

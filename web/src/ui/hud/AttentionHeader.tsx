@@ -142,7 +142,7 @@ export function AttentionHeader() {
           <p className="mb-0.5 text-[13.5px] font-medium text-ink-2">{site.name}</p>
         )}
         <h1 className={cx('font-semibold leading-[1.18] tracking-[-0.025em] text-ink', narrow ? 'text-[20px]' : 'text-[26px]')}>
-          Ahorra{' '}
+          Ahorro estimado{' '}
           {summary ? (
             <span className="whitespace-nowrap text-volt">
               <AnimatedNumber value={savingsBase} format={fmtPEN} className="num font-semibold text-volt" duration={0.7} />{' '}

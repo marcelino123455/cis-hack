@@ -189,7 +189,7 @@ function FocusCardBody({ focus }: { focus: AttentionFocus }) {
   return (
     <>
       <span className="vatio-att-title">{focus.title}</span>
-      <span className="vatio-att-money num">Ahorra {fmtPEN(focus.annualPEN)} al año</span>
+      <span className="vatio-att-money num">Ahorro estimado {fmtPEN(focus.annualPEN)} al año</span>
       {focus.action && <span className="vatio-att-action">{focus.action}</span>}
       <span className="vatio-att-cta">
         Ver qué hacer <ArrowRight size={16} aria-hidden="true" className="vatio-att-arrow" />
@@ -245,7 +245,7 @@ function DesktopFocusItem({ focus, active, delayMs }: { focus: AttentionFocus; a
         onMouseLeave={leaveHover}
         onFocus={enterHover}
         onBlur={leaveHover}
-        aria-label={`Foco ${focus.rank}: ${focus.title}. ${focus.action ? `${focus.action}. ` : ''}Ahorra ${fmtPEN(focus.annualPEN)} al año. Ver qué hacer.`}
+        aria-label={`Foco ${focus.rank}: ${focus.title}. ${focus.action ? `${focus.action}. ` : ''}Ahorro estimado ${fmtPEN(focus.annualPEN)} al año. Ver qué hacer.`}
         className="vatio-att-card"
         style={{ opacity: 0, visibility: 'hidden', ['--stagger' as string]: `${delayMs}ms` }}
       >
@@ -358,7 +358,7 @@ export function AttentionLayer() {
                     useUI.getState().setHoveredFinding(null)
                     useUI.getState().hover(null)
                   }}
-                  aria-label={`Foco ${f.rank}: ${f.title}. ${f.action ? `${f.action}. ` : ''}Ahorra ${fmtPEN(f.annualPEN)} al año. Ver qué hacer.`}
+                  aria-label={`Foco ${f.rank}: ${f.title}. ${f.action ? `${f.action}. ` : ''}Ahorro estimado ${fmtPEN(f.annualPEN)} al año. Ver qué hacer.`}
                   className="vatio-att-card vatio-att-card-compact"
                 >
                   <FocusCardBody focus={f} />

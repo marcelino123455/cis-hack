@@ -93,7 +93,7 @@ function buildSteps(): BriefingStep[] {
     const quick = findingQuickAction(top.finding.id) ?? top.action
     steps.push({
       title: 'Por dónde empezar',
-      caption: `En total puedes ahorrar ${fmtSoles(savings.annualPEN.base)} al año.${quick ? ` Primer paso: ${quick.charAt(0).toLowerCase()}${quick.slice(1)}` : ''} (${findingOwner(top.finding)}).`,
+      caption: `El ahorro estimado es de ${fmtSoles(savings.annualPEN.base)} al año en total.${quick ? ` Primer paso: ${quick.charAt(0).toLowerCase()}${quick.slice(1)}` : ''} (${findingOwner(top.finding)}).`,
       seconds: 8,
       enter: () => {
         closeFinding()

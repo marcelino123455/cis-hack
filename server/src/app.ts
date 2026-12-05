@@ -7,6 +7,7 @@ import { createVoiceService, type VoiceService } from './voice/sol.js'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { streamSSE } from 'hono/streaming'
+import { limitBody, rateLimit } from './guard.js'
 import { z } from 'zod'
 import type { ChatEvent } from '../../shared/types.js'
 import { MONTH_RE } from '../../shared/months.js'
@@ -17,17 +18,20 @@ import { simulate, simRequestSchema } from './simulate.js'
 import { createSpendTracker, type SpendTracker } from './spend.js'
 import { fileURLToPath } from 'node:url'
 
+/** Identificadores de equipos, hallazgos y tiendas: solo minúsculas, dígitos y guiones (entran al prompt, no pueden llevar texto libre). */
+const ID_RE = /^[A-Za-z0-9._-]+$/
+
 const chatSchema = z.strictObject({
   messages: z.array(z.strictObject({
     role: z.enum(['user', 'assistant']),
     content: z.string().trim().min(1).max(8_000),
-  })).min(1).refine((messages) => messages.at(-1)?.role === 'user', 'La última pregunta debe ser del usuario.'),
+  })).min(1).max(60).refine((messages) => messages.at(-1)?.role === 'user', 'La última pregunta debe ser del usuario.'),
   context: z.strictObject({
-    selectedId: z.string().max(120).nullish(),
-    activeFindingId: z.string().max(120).nullish(),
+    selectedId: z.string().max(120).regex(ID_RE).nullish(),
+    activeFindingId: z.string().max(120).regex(ID_RE).nullish(),
     hour: z.number().min(0).max(24).optional(),
     view: z.enum(['map', 'building', 'unifilar']).optional(),
-    siteId: z.string().max(120).nullish(),
+    siteId: z.string().max(120).regex(ID_RE).nullish(),
     month: z.string().regex(MONTH_RE).nullish(),
   }).optional(),
   voice: z.boolean().optional(),
@@ -44,11 +48,13 @@ interface AppOptions {
   /** Voz (Sol). Por defecto: SOL_API_KEY. En tests se inyecta uno simulado. */
   voice?: VoiceService
   voiceBudget?: VoiceBudget
+  /** Preguntas por minuto y por cliente al agente y al BI (por defecto 40). */
+  askLimitPerMinute?: number
 }
 
 const LIVE_TIMEOUT_MS = Number(process.env.VATIO_LIVE_TIMEOUT_MS) || 45_000   // varias consultas por respuesta
 /** Un turno por voz encadena más consultas (y cada una se escucha): se le da más margen. */
-const LIVE_VOICE_TIMEOUT_MS = 40_000
+const LIVE_VOICE_TIMEOUT_MS = Math.max(LIVE_TIMEOUT_MS + 5_000, 50_000)
 const LIVE_RETRY_MS = 30_000
 /** Fallos seguidos del agente en vivo antes de descansar LIVE_RETRY_MS: un fallo aislado solo manda esa pregunta al respaldo. */
 const LIVE_MAX_FAILURES = 2
@@ -91,6 +97,11 @@ export function createApp(options: AppOptions = {}) {
   const llm = () => liveClient && Date.now() >= degradedUntil && !spend.exceeded() ? 'anthropic' : 'offline'
 
   if (process.env.NODE_ENV !== 'production') app.use('/api/*', cors())
+
+  // Defensas básicas de entrada: tamaño del cuerpo (413 antes de leerlo) y ráfagas de preguntas al modelo (429).
+  app.use('/api/*', limitBody())
+  const askLimit = rateLimit({ windowMs: 60_000, max: options.askLimitPerMinute ?? 40 })
+  for (const path of ['/api/chat', '/api/bi/chart']) app.use(path, (c, next) => (c.req.method === 'POST' ? askLimit(c, next) : next()))
 
   // La raíz de la API no es la aplicación: en vez de un 404 seco, se explica dónde está la web.
   app.get('/', (c) => {

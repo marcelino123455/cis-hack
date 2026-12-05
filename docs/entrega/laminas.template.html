@@ -99,7 +99,7 @@
   /* 7 · resultados */
   .s6 h2 { font-size: 68px; white-space: nowrap; }
   .s6 .shot { left: 96px; top: 340px; width: 419px; height: 640px; }
-  .s6 .shot img { object-fit: contain; }
+  .s6 .shot img { object-fit: cover; object-position: left top; }
   .s6 .right { position: absolute; left: 580px; right: 96px; top: 340px; height: 640px; display: flex; flex-direction: column; gap: 24px; }
   .kpi { padding: 38px 52px; }
   .kpi .lbl { font-size: 32px; color: var(--ink2); line-height: 1.3; }
@@ -109,7 +109,8 @@
   .kpi.main .num { font-size: 136px; color: var(--save); }
   .kpi .chips { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 26px; }
   .kpi.alt { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-  .kpi.alt .num { font-size: 96px; color: var(--cool); margin-top: 14px; }
+  .kpi.alt .num { font-size: 72px; color: var(--cool); margin-top: 12px; white-space: nowrap; }
+  .kpi.alt .num small { display: block; font-size: 38px; margin: 8px 0 0 0; }
 
   /* 8 · viabilidad */
   .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 56px; }
@@ -171,7 +172,7 @@
     </div>
     <div class="arrow">→</div>
     <div class="col">
-      <div class="node glass"><h3>Mapa y edificio 3D</h3><p>Dónde se pierde y qué equipo es</p></div>
+      <div class="node glass"><h3>Mapa y edificio 3D</h3><p>Dónde se pierde y en qué equipo</p></div>
       <div class="node glass"><h3>Diagrama y tablero</h3><p>Del recibo a la causa</p></div>
       <div class="node glass"><h3>Chat y voz</h3><p>Preguntas libres, respuestas con cifras</p></div>
     </div>
@@ -185,7 +186,7 @@
   <div class="side">
     <div class="pt glass"><h3>Todas tus tiendas</h3><p>Un punto por tienda, con lo que se puede ahorrar al mes.</p></div>
     <div class="pt glass"><h3>Pídelo y te lleva</h3><p>Di «muéstrame la tienda X» y el agente abre el mapa y el edificio.</p></div>
-    <div class="pt glass"><h3>Datos reales, rotulados</h3><p>La tienda piloto usa datos reales; las demás, cifras de demostración.</p></div>
+    <div class="pt glass"><h3>Cada dato, rotulado</h3><p>La tienda piloto usa los datos conectados del reto; las demás, cifras de demostración.</p></div>
   </div>
   <div class="title">De la cadena a la tienda: <span>dónde se pierde más.</span></div>
 </section>
@@ -219,7 +220,7 @@
   <div class="top"><div class="brand"><div class="bolt"><svg viewBox="0 0 24 24" fill="#0f171b"><path d="M13.5 2 4 14h6.5L9 22l10-13h-6.8z"/></svg></div>Vatio</div><div class="pg">07 / 09</div></div>
   <div class="copy">
     <div class="kicker" style="margin-top:34px">El agente de IA</div>
-    <h2>No inventa: <span class="v">consulta, calcula y explica</span>.</h2>
+    <h2>Cada cifra tiene fuente: <span class="v">consulta, calcula y explica</span>.</h2>
     <ul>
       <li><b>Decide qué consultar</b><span>Recibos, consumo, plano o pronóstico, según la pregunta.</span></li>
       <li><b>Entiende el plano</b><span>«¿Qué pasa si falla el transformador 2?»: lo ve en el diagrama.</span></li>
@@ -243,7 +244,7 @@
       <div class="chips"><span class="chip g">{{pctRecibo}} del recibo</span><span class="chip">{{ahorroRango}}</span></div>
     </div>
     <div class="kpi alt glass">
-      <div class="lbl">Cada cifra del chat se compara con la base de datos</div>
+      <div class="lbl">Las cifras de la API y del chat se comparan con la base de datos</div>
       <div class="num">{{verificaciones}}<small>0 fallas</small></div>
       <div class="chips"><span class="chip">Aparte, si se renegocia el precio: {{negociacion}}</span></div>
     </div>

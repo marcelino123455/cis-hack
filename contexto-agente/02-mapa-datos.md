@@ -61,8 +61,8 @@ Se ejecuta con `cd pipeline && uv run build.py` (reales → `data/processed/`) o
 
 | Script | Etapa | Entra | Sale / función clave | Limpia · agrega · combina |
 |---|---|---|---|---|
-| `build.py` | **orquestador** | CLI (`--anonymize`, `--phase`) | llama a todo; define `ANON_SCALE = 0.87`, `ANON_NOISE = 0.015`; `bill_notes()` | combina todas las fases; **escribe `summary.json` al final** |
-| `core.py` | **LIMPIA** | CSV + catálogo | `load_dataset()` → `Dataset` (series horarias `kw`/`kvar`/`nmin`, tabla DuckDB `minute`); `fill_gaps_typical()`, `month_sums()`, `minute_matrix()`; constantes `START/END`, `MIN_MINUTES_PER_HOUR=30`, `NEG_TOLERANCE_KW=3`, `HEADS`, `HVAC_CHILDREN`, `LIGHTS` | recorta nombres, convierte MW→kW, **promedia duplicados** (punto, minuto), negativos > −3 kW → 0 (resto → null), promedia el minuto en hora (null si < 30 min con dato). Anonimiza (×0,87 + ruido determinista) si `--anonymize`. |
+| `build.py` | **orquestador** | CLI (`--anonymize`, `--phase`) | llama a todo; define `ANON_SCALE` y `ANON_NOISE` (valores no documentados a propósito); `bill_notes()` | combina todas las fases; **escribe `summary.json` al final** |
+| `core.py` | **LIMPIA** | CSV + catálogo | `load_dataset()` → `Dataset` (series horarias `kw`/`kvar`/`nmin`, tabla DuckDB `minute`); `fill_gaps_typical()`, `month_sums()`, `minute_matrix()`; constantes `START/END`, `MIN_MINUTES_PER_HOUR=30`, `NEG_TOLERANCE_KW=3`, `HEADS`, `HVAC_CHILDREN`, `LIGHTS` | recorta nombres, convierte MW→kW, **promedia duplicados** (punto, minuto), negativos > −3 kW → 0 (resto → null), promedia el minuto en hora (null si < 30 min con dato). Anonimiza (factor global fijo + ruido determinista) si `--anonymize`. |
 | `tariff.py` | regla de negocio | `core` (T, HOUR, DOW) | `HP_MASK` / `HFP_MASK` (18–23 h, lun–sáb, sin feriados), `HP_DEFINITION` | define hora punta; validada contra los recibos en `summary.hp_validation` |
 | `export_series.py` | **AGREGA** (Fase A) | `Dataset`, catálogo | `hourly_json`, `profiles_json`, `monthly_json`, `topology_json` | horario → perfil de día típico (laborable/fin de semana, p10/p90) → mensual (kWh, pico de 15 min, HP/HFP). `topology_json` deriva niveles de `parentId`. |
 | `bills.py` | **LIMPIA** (Fase B) | PDFs | `build_bills()` → lista de recibos; `anonymize_bills()` | parsea texto del PDF, valida sumas, calcula `totalAllInExIgvPEN` (sin IGV) |
@@ -132,7 +132,7 @@ Consumidores nuevos: web `useDataset.monthFacts/selectMonth/useMonthFacts` y `pr
 | Qué compara | Comando | Resultado (datos reales) |
 |---|---|---|
 | API y herramientas del agente vs **SQL independiente** sobre `vatio.sqlite` | `cd server && node --import tsx scripts/verify-figures.ts --dir ../data/<sample\|processed>` | 1 041 OK · 0 FALLA · 13 no verificables |
-| Lo que **escribe y dice el modelo real** vs las fuentes (texto y `--voz`) | `cd server && node --import tsx scripts/verify-chat.ts [--solo id,id] [--voz]` | 17 casos de texto y 7 de voz; `lib/numbers.ts` entiende formatos peruanos («S/ 47 900», «127,52», «unos 3 mil»), unidades y redondeo, y detecta cifras características de la muestra |
+| Lo que **escribe y dice el modelo real** vs las fuentes (texto y `--voz`) | `cd server && node --import tsx scripts/verify-chat.ts [--solo id,id] [--voz]` | 17 casos, en texto y en voz (`--voz`), 0 fallas con datos reales; `lib/numbers.ts` entiende formatos peruanos («S/ 47 900», «127,52», «unos 3 mil»), unidades y redondeo, y detecta cifras características de la muestra |
 
 `verify-chat` compara por valor y unidad (puede aceptar una cifra correcta atribuida al inciso equivocado). Cada corrida usa el modelo real y su salida con `processed` es confidencial. Ver `docs/10` §12.
 
@@ -147,7 +147,7 @@ No todo está en los JSON. Estos módulos recalculan sobre ellos y son la fuente
 | `server/src/dataset.ts` | carga los 8 JSON, **reescribe el texto de los hallazgos** (`plainFinding`), cachea | los 8 |
 | `server/src/series.ts` | utilidades de hora de Lima (`limaStart`, `totalKw`) y formato (`soles`, `energy`, `power`, `clock`) | — |
 | `server/src/simulate.ts` | las 6 simulaciones what-if (`chiller_late_start`, `chiller_early_stop`, `lights_off_hours`, `night_baseload_cut`, `peak_shave`, `power_factor_fix`) → `SimResult` | `hourly`, `summary.money`, `summary.energy.storeOpenHours`, `catalog`, `bills` |
-| `server/src/agent/tools.ts` | 23 herramientas para chat y 24 para voz (`show_figures` es exclusiva de voz). Mes: `set_month`, `get_month_facts`, `get_profile` con mes opcional. Sedes: `list_sites`, `open_site`, `show_portfolio` | dataset activo y `shared/sites.ts` |
+| `server/src/agent/tools.ts` | 28 herramientas para chat y 29 para voz (`show_figures` es exclusiva de voz). Mes: `set_month`, `get_month_facts`, `get_profile` con mes opcional. Sedes: `list_sites`, `open_site`, `show_portfolio` | dataset activo y `shared/sites.ts` |
 | `server/src/agent/offline.ts` | planificador sin modelo (palabras clave → las mismas herramientas) | `catalog`, `findings`, `bills`, `summary` |
 | `server/src/bi/charts.ts` | `buildChart(spec)`: agrupa horas → hora/día/mes/hora del día/equipo; kW, kWh, S/ (= kWh × precio marginal) | `hourly`, `catalog`, `summary.money.marginalPricePerKwhPEN` |
 | `server/src/spend.ts`, `voice/limits.ts` | topes de gasto de IA y de voz | `server/.gasto.json`, `server/.voz.json` |
@@ -168,7 +168,7 @@ No todo está en los JSON. Estos módulos recalculan sobre ellos y son la fuente
 8. **Hora punta.** 18:00–23:00 lun–sáb sin feriados (la que mejor reproduce el reparto HP/HFP del recibo). Si cambias `tariff.py`, cambian `monthly.hpKwh/hfpKwh`, la validación y el hallazgo de demanda.
 9. **FX = S/ 3,50 por US$** (supuesto). Sensibilidad documentada en `meta.json`.
 10. **Hora de Lima.** Todo en UTC−5. `hourly.startISO` = `2026-04-01T00:00:00-05:00`; el servidor usa `limaStart()` para no desplazar días.
-11. **Anonimizado.** Magnitudes × 0,87 y ruido ±1,5 % determinista (`hash`, sin semilla aleatoria → reproducible). Precios unitarios **no** cambian, así que porcentajes y cobertura son idénticos. `Tienda Demo`, `id: demo`, `contractedKw` escalado. Tras anonimizar se **recalcula todo**, por eso la muestra es coherente consigo misma (sus cifras difieren de las reales).
+11. **Anonimizado.** Magnitudes escaladas por un factor global fijo (no se publica) y ruido pequeño determinista (`hash`, sin semilla aleatoria → reproducible). Precios unitarios **no** cambian, así que porcentajes y cobertura son idénticos. `Tienda Demo`, `id: demo`, `contractedKw` escalado. Tras anonimizar se **recalcula todo**, por eso la muestra es coherente consigo misma (sus cifras difieren de las reales).
 12. **Confidencialidad.** `data/raw/` y `data/processed/` están en `.gitignore`. Solo `data/sample/` va al repo. `pipeline/tests/test_sample.py` verifica que no se cuele ningún identificador del cliente. **Nunca** pegues datos de `raw/` en prompts a servicios externos.
 
 ---

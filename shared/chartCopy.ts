@@ -1,7 +1,7 @@
 import type { BiChart } from './bi.js'
 
 export const MEASURED_COST_TITLE = 'Costo estimado de la energía medida'
-export const MEASURED_COST_NOTE = 'Es lo que cuesta la energía que miden los medidores (≈ 82 % del recibo), no el total del recibo.'
+export const MEASURED_COST_NOTE = 'Es lo que cuesta la energía que miden los medidores (≈ 82 % de la electricidad facturada), no el total del recibo.'
 
 /** También corrige el rótulo de los gráficos guardados antes de que el servidor incluyera el aviso. */
 export function measuredCostCopy(chart: BiChart): BiChart {

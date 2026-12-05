@@ -86,7 +86,7 @@ export function FindingsList() {
                 <span className="block text-[16px] font-semibold leading-snug text-ink">{findingCopy(finding).title}</span>
                 {kind === 'direct' ? (
                   <span className="mt-1 block text-[14px] text-ink-2">
-                    Ahorra <span className="num text-[18px] font-semibold text-volt">{fmtPEN(finding.savings.annualPEN.base)}</span> al año
+                    Ahorro estimado <span className="num text-[18px] font-semibold text-volt">{fmtPEN(finding.savings.annualPEN.base)}</span> al año
                   </span>
                 ) : (
                   <span className="mt-1 block text-[14px] text-ink-3">

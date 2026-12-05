@@ -26,7 +26,7 @@ Se entrega en https://hackcis.lat/equipos/mi-equipo (requiere login y tener equi
 
 **Gerencias con varias sedes.** Construido. El mapa reúne 11 tiendas Oechsle. Diez tienen cifras de demostración (así rotuladas) y la piloto usa los datos reales conectados (la muestra anonimizada solo en el repo público).
 
-**Demo, láminas y documentación (2026-12-05).** El video (con y sin audio, ≈ 3 min: se pasa del minuto para mostrar lo agéntico: voz con cámara 3D, tablero con IA acotada, pronóstico con fuentes y verificación de cifras) y las láminas se generan con `scripts/demo/` y van a `entrega-real/` (no versionado). Ver `docs/09` §1–3.
+**Demo, láminas y documentación (2026-12-05).** **Las bases piden un video de máximo 1 minuto: el corte oficial para subir al formulario debe durar ≤ 60 s** (ver `docs/09` §2). El video completo (con y sin audio, ≈ 4 min 46 s, para el pitch y como respaldo: se pasa del minuto para mostrar lo agéntico: voz con cámara 3D, tablero con IA acotada, pronóstico con fuentes y verificación de cifras) y las láminas se generan con `scripts/demo/` y van a `entrega-real/` (no versionado). Ver `docs/09` §1–3.
 
 ## Para la Gran Final (si se llega)
 Pesos: Impacto en el negocio 50% · Viabilidad y prototipo 20% · Creatividad 20% · Uso de agentes 5% · Pitch 5%.

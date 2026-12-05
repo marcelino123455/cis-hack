@@ -53,7 +53,7 @@ export interface BillBridge {
 const LABELS: Record<BridgeCause, string> = {
   consumo: 'Consumo',
   precio: 'Precio de la energía',
-  potencia: 'Pico de potencia',
+  potencia: 'Cargo por potencia',
   cargos: 'Peajes y otros cargos',
 }
 
@@ -152,7 +152,7 @@ export function bridgeHeadline(bridge: BillBridge): string {
     case 'estable': return 'El recibo casi no cambió.'
     case 'precio': return 'Casi todo es el precio de la energía.'
     case 'consumo': return 'Casi todo es el consumo.'
-    case 'potencia': return 'Casi todo es el pico de potencia.'
+    case 'potencia': return 'Casi todo es el cargo por potencia.'
     case 'cargos': return 'Casi todo son peajes y otros cargos.'
     default: return 'Es una mezcla de causas.'
   }
@@ -175,7 +175,7 @@ export function bridgeSentence(bridge: BillBridge): string {
     case 'consumo':
       return `${head} Casi todo es el consumo (${fmtSolesSigned(consumo.deltaPEN)}); el precio de la energía aportó ${fmtSolesSigned(precio.deltaPEN)}.`
     case 'potencia':
-      return `${head} Casi todo es el pico de potencia (${fmtSolesSigned(potencia.deltaPEN)}).`
+      return `${head} Casi todo es el cargo por potencia (${fmtSolesSigned(potencia.deltaPEN)}).`
     case 'cargos':
       return `${head} Casi todo son peajes y otros cargos (${fmtSolesSigned(cargos.deltaPEN)}).`
     default:

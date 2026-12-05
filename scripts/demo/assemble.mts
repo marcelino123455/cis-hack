@@ -5,6 +5,7 @@
  *
  *   cd server && node --import tsx ../scripts/demo/assemble.mts [--lag 0.9] [--scenes intro,mapa,...]
  *
+ * La versión sin audio escala el video a 1920×960 y deja una banda inferior de 120 px para los subtítulos (así no tapan la interfaz).
  * `--lag` (segundos) corrige la diferencia entre el reloj del guion y el primer cuadro del archivo grabado.
  */
 import { execFileSync } from 'node:child_process'
@@ -70,9 +71,9 @@ function chunks(cue: Cue) {
   const parts = cue.text.match(/[^.!?¿]+[.!?]?/g)?.map((p) => p.trim()).filter(Boolean) ?? [cue.text]
   const lines: string[] = []
   for (const part of parts) {
-    if (part.length <= 90) { lines.push(part); continue }
+    if (part.length <= 74) { lines.push(part); continue }
     const words = part.split(' '); let line = ''
-    for (const w of words) { if ((line + ' ' + w).length > 85) { lines.push(line.trim()); line = w } else line += ` ${w}` }
+    for (const w of words) { if ((line + ' ' + w).length > 70) { lines.push(line.trim()); line = w } else line += ` ${w}` }
     if (line.trim()) lines.push(line.trim())
   }
   const total = lines.reduce((n, l) => n + l.length, 0)
@@ -101,8 +102,8 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Narrador,${family},38,&H00FFFFFF,&H00FFFFFF,&HC0231F1F,&H00000000,0,0,0,0,100,100,0,0,3,16,0,2,160,160,64,1
-Style: Pregunta,${family},38,&H00F7E86B,&H00FFFFFF,&HC0231F1F,&H00000000,0,0,0,0,100,100,0,0,3,16,0,2,160,160,64,1
+Style: Narrador,${family},40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,2,110,110,24,1
+Style: Pregunta,${family},40,&H00C4E538,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,2,110,110,24,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -112,6 +113,6 @@ const assFile = join(OUT, 'subtitulos.ass')
 writeFileSync(assFile, ass)
 const silent = join(OUT, 'vatio-demo-sin-audio.mp4')
 run('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', listFile,
-  '-vf', `subtitles=${assFile}:fontsdir=${fonts}`, '-an',
+  '-vf', `scale=1920:960:flags=lanczos,pad=1920:1080:0:0:color=0x141B1F,subtitles=${assFile}:fontsdir=${fonts}`, '-an',
   '-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '21', '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', silent])
 console.log(`✔ ${silent}`)

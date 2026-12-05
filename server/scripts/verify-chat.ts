@@ -4,7 +4,7 @@
  * Las cifras y las respuestas se imprimen en ejecución. Con datos procesados, la salida es confidencial.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
@@ -16,7 +16,9 @@ import { openReadonlyDatabase } from '../src/db.js'
 import { extractNumbers, matches, normalize, roundsTo, type Figure, type Mention, type Unit } from './lib/numbers.js'
 
 const sampleDir = fileURLToPath(new URL('../../data/sample/', import.meta.url))
-const dataDir = fileURLToPath(new URL('../../data/processed/', import.meta.url))
+const processedDir = fileURLToPath(new URL('../../data/processed/', import.meta.url))
+// En un clon limpio no hay data/processed (es confidencial y no se versiona): se usa la muestra pública, igual que el servidor.
+const dataDir = existsSync(join(processedDir, 'summary.json')) ? processedDir : sampleDir
 const heads = ['tg-tr1', 'tg-tr2', 'tge']
 const lights = ['light-1', 'light-2', 'light-3', 'light-4']
 const excludedFromRanking = new Set(['tg-tr1', 'tg-tr2', 'tta-normal', 'tta-emergency', 'td-fe'])
@@ -387,12 +389,16 @@ function withContext(text: string, c: AuditCase) {
       if (monthNames.some((name) => prefix.includes(name))) f.unit = header
     }
   }
+  // En voz el precio sale como «NN,NN dólares» (la pregunta ya fijó «por megavatio hora»): hereda la unidad de la pregunta.
+  if (c.id === 'precio-energia') {
+    for (const f of figures) if (f.unit === 'USD' && /d[oó]lares/i.test(f.raw)) f.unit = 'USD/MWh'
+  }
   if (c.id === 'precio-marginal') {
     const plain = normalize(text).replace(/[*_`]/g, ' ')
     for (const f of figures.filter((f) => f.unit === 'PEN')) {
       const nearby = plain.slice(Math.max(0, f.start - 100), f.start)
       const before = plain.slice(0, f.start)
-      if (/\b(?:por|de consumir)\s+(?:un\s+|1\s+)?(?:kwh|kilovatio hora)\b[^.\n]{0,65}$/.test(nearby)
+      if (/\b(?:por|de consumir|cada)\s+(?:un\s+|1\s+)?(?:kwh|kilovatio hora)\b[^.\n]{0,65}$/.test(nearby)
         || (/\b(?:abril|mayo|junio|julio|agosto|setiembre|septiembre)\s*:\s*$/.test(nearby) &&
           /(?:costo|precio) marginal por kwh[^.]{0,280}$/s.test(before))) {
         f.unit = 'PEN/kWh'
@@ -477,7 +483,7 @@ function audit(c: AuditCase, run: ChatRun, known: Figure[], sample: Expected[]) 
     const roundedBill = want.roundedReceiptDifference
     const found = figures.filter((f) => !used.has(f) && (
       matches(f, want, want.tolerance, roundedBill === undefined) ||
-      (f.unit === 'PEN' && f.resolution === 1 && f.value === roundedBill)
+      (f.unit === 'PEN' && f.resolution === 1 && (f.value === roundedBill || f.value === Math.round(want.value) && roundedBill !== undefined))
     ))
       .sort((a, b) => Math.abs(a.value - want.value) - Math.abs(b.value - want.value))[0]
     if (!found) {

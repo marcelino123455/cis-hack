@@ -110,7 +110,7 @@ Los IDs `D1…D45` están definidos (con su razón) en [`00-orquestador.md`](00-
 
 | ID | Decisión | Contexto | Implementación |
 |---|---|---|---|
-| D16 | Agente con herramientas validadas con zod (23 en chat, 24 en voz), bucle de hasta 14 rondas, caché de prompt | `docs/07 §4.2`, `server/README.md` | `server/src/agent/{tools,live,prompt}.ts` |
+| D16 | Agente con herramientas validadas con zod (28 en chat, 29 en voz), bucle de hasta 14 rondas, caché de prompt | `docs/07 §4.2`, `server/README.md` | `server/src/agent/{tools,live,prompt}.ts` |
 | D17 | Modo **sin conexión determinista** con herramientas locales. Los mosaicos requieren internet | `docs/07 §4.2` (Modo offline), `docs/09 §4` (Plan B) | `server/src/agent/offline.ts`, `web/src/ui/chat/mockChat.ts` (solo UI) |
 | D18 | Claude en **Bedrock** (Haiku 4.5 probado) o API directa; **tope de gasto** compartido chat+BI; al alcanzarlo, todo pasa a offline | `server/.env.example`, `AGENTS.md` (Proveedor), docstring de `server/src/spend.ts` | `server/src/app.ts`, `server/src/spend.ts`, `GET /api/gasto` |
 | D19 | Si la IA falla antes de emitir texto, 30 s de modo offline; si ya habló, se emite un `error` | `server/README.md` (Datos y chat) | `server/src/app.ts` (`degradedUntil`, `LIVE_RETRY_MS`) |
@@ -135,7 +135,7 @@ Los IDs `D1…D45` están definidos (con su razón) en [`00-orquestador.md`](00-
 | D32 | Precio marginal por kWh = generación + peajes AD15/AD6 + LER + FISE (sin FOSE) | `docs/08 §4` | `pipeline/prices.py` |
 | D33 | El hallazgo de **precio de la energía no se suma** al ahorro total (depende de negociar) | `docs/08 §7`, `Summary.savings.excludesNegotiation` | `pipeline/summary.py::build_summary` |
 | D34 | Se **descartaron** desbalance de tensión, THD, fin de semana, ventilación 24 h y generador por no ser accionables | `docs/08 §7` («Descartado») | (ausencia de hallazgo) |
-| D35 | **Anonimizado**: ×0,87 + ruido ±1,5 % determinista; solo `data/sample/` se versiona | `docs/08 §9`, `docs/07 §4.1` (8) | `pipeline/build.py`, `pipeline/tests/test_sample.py` |
+| D35 | **Anonimizado**: factor global fijo (no se publica) + ruido pequeño determinista; solo `data/sample/` se versiona | `docs/08 §9`, `docs/07 §4.1` (8) | `pipeline/build.py`, `pipeline/tests/test_sample.py` |
 
 ### 3.5 Proceso y entrega
 
@@ -170,7 +170,7 @@ Los IDs `D1…D45` están definidos (con su razón) en [`00-orquestador.md`](00-
 | 11 | `docs/10 §4`: propiedad de archivos «Codex / Agy / Coordinador» | reparto de una sesión paralela; hoy no hay dueños | ✅ nota histórica en `docs/10 §4` |
 | 12 | `.gitignore`: `try-m/…`, `pnpm-*` | la carpeta `try-m/` no existe en esta copia | ⏳ se deja: puede existir en la máquina de otro integrante (`.vercelignore` también la lista) |
 | 13 | `web/README.md` | plantilla genérica de Vite, sin información del proyecto | ⏳ se deja: no es incorrecta, solo irrelevante |
-| 14 | `docs/07 §4.2`: lista corta de herramientas del agente | hoy son 23 en chat y 24 en voz | inventario vigente en `02` §4 y `server/src/agent/tools.ts` |
+| 14 | `docs/07 §4.2`: lista corta de herramientas del agente | hoy son 28 en chat y 29 en voz | inventario vigente en `02` §4 y `server/src/agent/tools.ts` |
 | 15 | Ningún doc describía el despliegue (`vercel.json`, `api/index.ts`, `.vercelignore`) | existen (sin commitear) | ✅ parcial: ahora en `AGENTS.md` (directorio, «Dónde buscar», «Estado»); aún **sin doc propio** en `docs/` |
 | 16 | `AGENTS.md` y `server/README.md`: el tope de gasto persiste en `server/.gasto.json` | en serverless esa persistencia no es fiable | ✅ ambos lo advierten (y `docs/11 §7` ya decía «por instancia») |
 

@@ -35,7 +35,7 @@ curl -N http://localhost:8788/api/chat \
   -d '{"messages":[{"role":"user","content":"Explícame el Chiller 1"}]}'
 ```
 
-El chat devuelve eventos `tool_start` y `tool_end`, fragmentos `text`, acciones `ui`, preguntas `suggestions` y un evento `done`. Cancelar el flujo cancela también la solicitud en línea. El modelo puede hacer hasta ocho iteraciones y tiene 18 segundos por respuesta. Si el servicio falla antes de enviar texto, Vatio responde con el planificador local y mantiene ese modo durante 30 segundos. Si la respuesta ya empezó, el cliente recibe un evento `error` y el cierre.
+El chat devuelve eventos `tool_start` y `tool_end`, fragmentos `text`, acciones `ui`, preguntas `suggestions` y un evento `done`. Cancelar el flujo cancela también la solicitud en línea. El modelo puede hacer hasta 14 rondas por respuesta y tiene 45 segundos en el chat escrito (50 en voz; se ajusta con `VATIO_LIVE_TIMEOUT_MS`). Las preguntas al agente y al BI tienen un tope de 40 por minuto y cliente (429) y un cuerpo máximo de 256 KB (413); el tope es por instancia, no global en serverless. Si el servicio falla antes de enviar texto, Vatio responde con el planificador local y mantiene ese modo durante 30 segundos. Si la respuesta ya empezó, el cliente recibe un evento `error` y el cierre.
 
 | Herramientas | Qué consultan o muestran |
 | --- | --- |

@@ -98,7 +98,7 @@ function billAnswerDetails(content: string) {
   return {
     text: mixed ? summary.replace(mixed[0], `${mixed[1]}.`) : summary,
     totals: amounts[2],
-    otherChanges: mixed ? `Pico de potencia ${mixed[2]}. Peajes y otros cargos ${mixed[3]}.` : undefined,
+    otherChanges: mixed ? `Cargo por potencia ${mixed[2]}. Peajes y otros cargos ${mixed[3]}.` : undefined,
   }
 }
 

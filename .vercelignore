@@ -6,6 +6,10 @@
 # desde esta carpeta: un despliegue desde Git no trae data/processed (git la ignora) y mostraría la muestra.
 data/raw
 
+# Entrega real para el jurado (videos, láminas y capturas con las cifras REALES de la tienda piloto): nunca viaja.
+entrega-real
+**/entrega-real
+
 # Secretos y acumulados locales de gasto
 .env
 .env.*
@@ -30,3 +34,4 @@ docs
 sources
 contexto-agente
 .git
+scripts/demo

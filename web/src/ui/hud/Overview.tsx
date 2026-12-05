@@ -78,7 +78,7 @@ function StoreDetails({ m }: { m: Model }) {
       <div className="space-y-3.5 divide-y divide-line text-[13.5px]">
         <p>
           {taxNote && <span className="block text-ink-3">{taxNote} </span>}
-          Los medidores explican cerca del <strong className="text-ink">{fmtPct(energy.coverageVsBillPct, 0)}</strong> del recibo.
+          Los medidores registran cerca del <strong className="text-ink">{fmtPct(energy.coverageVsBillPct, 0)}</strong> de la electricidad que cobra el recibo.
           {dataFinding && (
             <button
               type="button" onClick={() => showFinding(dataFinding)}
@@ -401,7 +401,7 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
             )}
           </section>
           <p className="pt-3">
-            Los medidores cubren cerca del <strong className="num text-ink">{fmtPct(m.summary.energy.coverageVsBillPct, 0)}</strong> del recibo.
+            Los medidores registran cerca del <strong className="num text-ink">{fmtPct(m.summary.energy.coverageVsBillPct, 0)}</strong> de la electricidad que cobra el recibo.
             {dataFinding && (
               <button
                 type="button"

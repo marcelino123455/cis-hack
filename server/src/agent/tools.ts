@@ -125,21 +125,37 @@ export const definitions = {
     'Consulta las tiendas de la cadena ordenadas por pérdida mensual evitable y los totales de la gerencia.',
     () => 'Comparando las tiendas',
     ({ data }, { limit }) => {
-      const { sites, ranking, ...totals } = portfolio(data)
+      const { sites, ranking, totalMonthlyBillPEN, totalAvoidableMonthlyPEN, totalAvoidableAnnualPEN } = portfolio(data)
       const ordered = ranking.map((id) => sites.find((site) => site.id === id)!)
+      const sum = (list: typeof sites, key: 'avoidableMonthlyPEN' | 'avoidableAnnualPEN' | 'monthlyBillPEN') => list.reduce((n, site) => n + site.figures[key], 0)
+      const pilot = sites.filter(({ figures }) => !figures.illustrative)
+      const demo = sites.filter(({ figures }) => figures.illustrative)
       return {
-        ...totals,
         nota: portfolioNote,
+        // El total de la cadena MEZCLA la piloto con cifras ilustrativas; se entrega rotulado y separado para que ningún monto se
+        // atribuya al grupo equivocado (p. ej. «las otras 10 suman…» con el total que ya incluye la piloto).
+        reglaDeUso: 'Solo la tienda piloto tiene datos conectados; las demás son cifras de demostración. No afirmes que una tienda de demostración «pierde más», «es la peor» ni «se confirma» que gasta más que otra: preséntalas como ejemplo ilustrativo y di el origen junto a cada monto. No presentes el total de la cadena como ahorro verificable ni como dato real; para decidir, pide los recibos de ambas tiendas del mismo mes.',
+        tiendaPiloto: pilot.map(({ id, name, figures }) => ({
+          id, name, origen: 'datos conectados', perdidaEvitableMensualPEN: figures.avoidableMonthlyPEN, perdidaEvitableAnualPEN: figures.avoidableAnnualPEN,
+        })),
+        tiendasDeDemostracion: {
+          cantidad: demo.length, origen: 'cifras de demostración (ilustrativas)',
+          perdidaEvitableMensualPEN: sum(demo, 'avoidableMonthlyPEN'), perdidaEvitableAnualPEN: sum(demo, 'avoidableAnnualPEN'), facturaMensualPEN: sum(demo, 'monthlyBillPEN'),
+        },
+        totalCadenaMixto: {
+          aviso: 'Incluye la piloto (datos conectados) MÁS las tiendas de demostración: no es un dato real ni se debe atribuir solo a las de demostración.',
+          totalMonthlyBillPEN, totalAvoidableMonthlyPEN, totalAvoidableAnnualPEN,
+        },
         sites: ordered.slice(0, limit).map(({ id, name, short, place, figures }) => ({
           id, name, short, place, level: figures.level, avoidableMonthlyPEN: figures.avoidableMonthlyPEN,
           monthlyBillPEN: figures.monthlyBillPEN, mainIssue: figures.issues[0]?.title ?? null,
-          illustrative: figures.illustrative,
+          illustrative: figures.illustrative, origen: figures.illustrative ? 'cifra de demostración' : 'datos conectados',
         })),
       }
     },
     () => 'Mapa de tiendas'),
   open_site: tool(z.strictObject({ site: z.string().trim().min(1).max(180) }),
-    'Abre una tienda nombrada por la persona y devuelve sus recomendaciones. Para una tienda ilustrativa se muestra la maqueta piloto.',
+    'Abre una tienda nombrada por la persona y devuelve sus recomendaciones. Para una tienda ilustrativa se muestra la maqueta piloto. Abrir una tienda NO confirma ninguna comparación entre tiendas.',
     () => 'Buscando la tienda en el mapa',
     async ({ data, ui }, { site: name }) => {
       const site = findSite(name)
@@ -239,7 +255,7 @@ export const definitions = {
     },
     (_data, { month }) => receiptSource(month ? [month] : [])),
   get_month_facts: tool(z.strictObject({ month: monthKey.optional() }),
-    'Lee lo que dice el recibo del mes indicado, o todos si omites el mes: total sin IGV (soles), energía facturada (MWh), precio de la energía (dólares por MWh), costo estimado por kWh evitado (soles), mayor pico de potencia (kW) y cuándo ocurrió, si está disponible. Incluye la comparación con el primer recibo cuando se indica otro mes.' + billBridgeGuide,
+    'Lee lo que dice el recibo del mes indicado, o todos si omites el mes: total sin IGV (soles), energía facturada (MWh), precio de la energía (dólares por MWh), costo estimado por kWh evitado (soles), mayor pico de potencia (kW) y cuándo ocurrió, si está disponible, factor de carga y potencia contratada tal como figuran en el recibo, y cuántas veces el precio del primer mes. Incluye la comparación con el primer recibo cuando se indica otro mes.' + billBridgeGuide,
     (_data, input) => {
       const month = value(input, 'month')
       return isMonthKey(month) ? `Leyendo el recibo de ${monthLongLabel(month).toLowerCase()}` : 'Comparando los recibos por mes'
@@ -247,6 +263,7 @@ export const definitions = {
     ({ data }, { month }) => {
       const { facts } = datasetMonths(data)
       const firstMonth = facts[0]?.month
+      const firstPrice = data.bills.find((entry) => entry.month === firstMonth)?.energyPriceUSDperMWh
       return facts.filter((fact) => !month || fact.month === month).map((fact) => {
         const bill = data.bills.find((entry) => entry.month === fact.month)!
         return {
@@ -255,6 +272,12 @@ export const definitions = {
           billPEN: fact.billPEN,
           energyMWh: fact.energyMWh,
           energyPriceUSDperMWh: bill.energyPriceUSDperMWh ?? null,
+          // «N veces»: el precio de este mes dividido entre el del primer recibo (NO cuentes los saltos mes a mes).
+          ...(bill.energyPriceUSDperMWh && firstPrice && fact.month !== firstMonth
+            ? { vecesElPrecioDelPrimerMes: Math.round(bill.energyPriceUSDperMWh / firstPrice * 10) / 10 } : {}),
+          // Datos impresos en el recibo: cítalos tal cual, no los recalcules.
+          factorDeCargaDelRecibo: bill.loadFactor ?? null,
+          potenciaContratadaKw: bill.contractedKwHP ?? null,
           marginalPENperKwh: fact.marginalPENperKwh,
           maxDemandKw: fact.maxDemandKw,
           maxDemandAt: (bill.maxDemandHpKw >= bill.maxDemandHfpKw ? bill.maxDemandHpAt : bill.maxDemandHfpAt) ?? null,
@@ -401,7 +424,7 @@ export const definitions = {
     'Suma la energía observada y devuelve potencia media y máximo horario para un equipo en un rango de fechas y horas de Lima. Indica cobertura de lecturas. Para tramos que cruzan medianoche, consulta ambos lados por separado.',
     labelEquipment('Buscando las lecturas del periodo de'),
     ({ data }, { equipmentId, startDate, endDate, fromHour = 0, toHour = 24 }) => {
-      lookup(data, equipmentId)
+      const equipment = lookup(data, equipmentId)
       if (startDate > endDate || fromHour >= toHour) throw new Error('El inicio debe ir antes del fin.')
       const series = data.hourly.kw[equipmentId]
       const start = limaStart(data.hourly)
@@ -426,16 +449,22 @@ export const definitions = {
       }
       const requestedHours = (upper - lower) / (24 * HOUR_MS) * (toHour - fromHour)
       // Si la ventana es un mes calendario completo, el total «oficial» del mes (el del tablero, el HUD y el chat) estima las horas
-      // sin lectura; `kwh` solo suma las horas con lectura. Se entregan los dos, rotulados, para que no se mezclen entre respuestas.
+      // sin sensor; la suma de solo las horas con lectura queda ~5 % más baja. Para que el modelo no cite la cifra equivocada,
+      // en un mes completo `kwh` YA ES el total oficial y lo observado va aparte y rotulado.
       const month = startDate.slice(0, 7)
       const monthEnd = `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`
       const fullMonth = startDate === `${month}-01` && endDate === monthEnd && fromHour === 0 && toHour === 24
       const monthIndex = data.monthly.months.indexOf(month)
       const monthlyKwh = fullMonth && monthIndex >= 0 ? data.monthly.points[equipmentId]?.kwh[monthIndex] : undefined
-      return {
-        kwh: availableHours ? kwh : null, avgKw: availableHours ? kwh / availableHours : null, peakKw, availableHours, hoursInDataset, requestedHours,
-        ...(monthlyKwh != null ? { totalMensualKwh: Math.round(monthlyKwh), nota: 'Para el mes completo cita totalMensualKwh (estima las horas sin lectura, es el que ve la gerencia en todo el producto). kwh solo suma las horas con lectura.' }
-          : availableHours < hoursInDataset ? { nota: 'kwh suma solo las horas con lectura; faltan lecturas en parte de la ventana: dilo.' } : {}),
+      // Cada cifra viaja con el equipo y el periodo al que pertenece: así no se intercambian dos equipos al responder.
+      const who = { equipmentId, equipo: equipment.name, desde: startDate, hasta: endDate }
+      return monthlyKwh != null ? {
+        ...who, kwh: Math.round(monthlyKwh), kwhSoloHorasConLectura: availableHours ? kwh : null, avgKw: availableHours ? kwh / availableHours : null,
+        peakKw, availableHours, hoursInDataset, requestedHours,
+        nota: 'kwh es el consumo oficial del mes completo (estima las horas sin lectura; es el que ve la gerencia en todo el producto). kwhSoloHorasConLectura suma solo las horas medidas: no lo cites como consumo del mes.',
+      } : {
+        ...who, kwh: availableHours ? kwh : null, avgKw: availableHours ? kwh / availableHours : null, peakKw, availableHours, hoursInDataset, requestedHours,
+        ...(availableHours < hoursInDataset ? { nota: 'kwh suma solo las horas con lectura; faltan lecturas en parte de la ventana: dilo.' } : {}),
       }
     },
     meterSource),

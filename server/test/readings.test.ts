@@ -42,18 +42,21 @@ test('find_readings exige un umbral y respeta belowKw y el límite', async () =>
   if (expected > 3) assert.equal(low.sinListar, expected - 3)
 })
 
-test('query_period de un mes completo entrega el total mensual oficial junto al observado (y coincide con SQL)', async () => {
+test('query_period de un mes completo entrega el total oficial en kwh y lo observado aparte (y coincide con SQL)', async () => {
   const { call } = run()
-  type Period = { kwh: number; totalMensualKwh?: number; nota?: string }
+  type Period = { equipmentId: string; equipo: string; desde: string; hasta: string; kwh: number; kwhSoloHorasConLectura: number; totalMensualKwh?: number; nota?: string }
   const july = await call('query_period', { equipmentId: 'tg-tr2', startDate: '2026-07-01', endDate: '2026-07-31' }) as Period
   const monthly = (sql.prepare(`SELECT kwh FROM monthly_kwh WHERE equipment_id = 'tg-tr2' AND month = '2026-07'`).get() as { kwh: number }).kwh
-  assert.equal(july.totalMensualKwh, Math.round(monthly))
+  assert.equal(july.kwh, Math.round(monthly), 'kwh de un mes completo es el total oficial')
+  assert.equal(july.equipmentId, 'tg-tr2')
+  assert.ok(july.equipo.length > 0 && july.desde === '2026-07-01' && july.hasta === '2026-07-31', 'la cifra trae su equipo y su periodo')
   const observed = (sql.prepare(`SELECT SUM(kw) AS kwh FROM hourly_readings WHERE equipment_id = 'tg-tr2' AND ts_lima >= '2026-07-01'
     AND ts_lima < '2026-08-01' AND kw IS NOT NULL`).get() as { kwh: number }).kwh
-  assert.ok(Math.abs(july.kwh - observed) < 0.5, `observado ${july.kwh} ≠ SQL ${observed}`)
-  assert.ok(july.kwh <= july.totalMensualKwh! + 1, 'lo observado no supera al total que estima los huecos')
-  assert.match(july.nota!, /totalMensualKwh/)
+  assert.ok(Math.abs(july.kwhSoloHorasConLectura - observed) < 0.5, `observado ${july.kwhSoloHorasConLectura} ≠ SQL ${observed}`)
+  assert.ok(july.kwhSoloHorasConLectura <= july.kwh + 1, 'lo observado no supera al total que estima los huecos')
+  assert.match(july.nota!, /kwhSoloHorasConLectura/)
   // Una ventana que no es un mes completo no inventa el total mensual.
   const partial = await call('query_period', { equipmentId: 'tg-tr2', startDate: '2026-07-01', endDate: '2026-07-15' }) as Period
-  assert.equal('totalMensualKwh' in partial, false)
+  assert.equal('kwhSoloHorasConLectura' in partial, false)
+  assert.equal(partial.equipo, july.equipo)
 })

@@ -110,7 +110,7 @@ Regla general: **lo conservador gana**; caso base = patrón reciente (jul–set)
 - El precio de la energía subió ×3 desde julio: las cifras en soles dependen del precio que se asuma (`marginalPricePerKwhPENPreSpike` / `Latest`).
 
 ## 9. Anonimizado (`--anonymize` → `data/sample/`)
-- Todas las magnitudes del CSV (kW, kvar, contadores) y de los recibos (cantidades y montos) se multiplican por **0,87**; las lecturas llevan además ruido multiplicativo determinista de ±1,5 % por punto y minuto (función `hash`, sin semilla aleatoria: la salida es reproducible). Los precios unitarios no cambian, así que coberturas, % y precios son idénticos.
+- Todas las magnitudes del CSV (kW, kvar, contadores) y de los recibos (cantidades y montos) se multiplican por un **factor global fijo que no se publica**; las lecturas llevan además ruido multiplicativo determinista y pequeño por punto y minuto (función `hash`, sin semilla aleatoria: la salida es reproducible). Los precios unitarios no cambian, así que coberturas, % y precios son idénticos.
 - Todo (hallazgos, resumen, calidad) se recalcula sobre los datos anonimizados, por lo que es coherente entre sí. Cifras de muestra: ahorro base S/ 43 900 (rango 27 900–78 100).
 - Sitio «Tienda Demo» (`id: demo`), potencia contratada 597 kW; los nombres de archivo de los recibos son genéricos; `dataQuality` incluye «Datos de muestra anonimizados».
 - Verificación automática (`tests/test_sample.py`): no aparece ninguno de los identificadores del cliente (nombre comercial, razón social, N.º de suministro, punto de entrega, proveedor, nombre de la sede) en `data/sample`.

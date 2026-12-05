@@ -59,7 +59,7 @@ test('el costo usa el precio del recibo de cada mes y suma esos costos para todo
 
 test('los gráficos en soles de equipos distinguen el costo estimado del importe del recibo', () => {
   const title = 'Costo estimado de la energía medida'
-  const note = 'Es lo que cuesta la energía que miden los medidores (≈ 82 % del recibo), no el total del recibo.'
+  const note = 'Es lo que cuesta la energía que miden los medidores (≈ 82 % de la electricidad facturada), no el total del recibo.'
   const spec = planWithRules(data, '¿Cuánto cuestan las luces por mes?')
   assert.equal(spec.title, title)
   const chart = buildChart(data, { ...spec, title: 'Importe del recibo' })

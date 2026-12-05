@@ -32,18 +32,21 @@ npm run dev:sample          # lo mismo sobre data/sample (anonimizada): para cap
 
 - **IA en vivo** (en `server/.env`): **Amazon Bedrock** (`VATIO_PROVIDER=bedrock` + `AWS_BEARER_TOKEN_BEDROCK`) o la **API directa** de Anthropic (`ANTHROPIC_API_KEY`). `VATIO_MODEL` cambia de modelo y `VATIO_LIMITE_USD` fija un tope de gasto compartido por chat y BI.
 - **Voz** (`SOL_API_KEY`): la conversación por voz usa Sol (texto a voz y transcripción). Sin clave, el modo voz sigue por escrito con subtítulos.
-- **Sin clave / sin internet**: modo sin conexión determinista que usa las *mismas* herramientas y datos.
+- **Sin clave / sin internet**: modo sin conexión determinista que usa las *mismas* herramientas y datos. El mapa inicial necesita internet para sus mosaicos; sin red, abre directamente `http://localhost:5173/?site=centro-civico`.
 - **Recorrido automático**: `http://localhost:5173/?demo=1` (~1 minuto) es el respaldo del guion de la demo.
 - **Datos**: el repo incluye `data/sample/` (anonimizado). Con los datos reales del reto en `data/raw/` (confidenciales, no versionados): `npm run data` los procesa a `data/processed/`, que tiene prioridad sobre la muestra.
 
 ### Verificación
 
 ```bash
-npm test                    # servidor (node:test) + pipeline (pytest)
+npm test -w server          # servidor (node:test): solo requiere Node
+npm test                    # servidor + pipeline (pytest): requiere además Python y uv
 npm run typecheck           # servidor + compilación de la web
 cd server
 node --import tsx scripts/verify-figures.ts --dir ../data/sample     # SQL independiente vs API y herramientas (sin modelo)
-node --import tsx scripts/verify-chat.ts                              # lo que responde el chatbot vs las fuentes (usa el modelo; centavos)
+# Los dos siguientes necesitan el servidor en marcha (npm run dev:sample) y una clave de IA en server/.env; gastan centavos.
+# Sin data/processed usan la muestra pública automáticamente.
+node --import tsx scripts/verify-chat.ts                              # lo que responde el chatbot vs las fuentes
 node --import tsx scripts/eval-jurado.ts                              # preguntas del jurado con el modelo real
 ```
 

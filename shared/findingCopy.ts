@@ -26,12 +26,12 @@ const FINDING_COPY: Partial<Record<string, FindingCopy>> = {
   },
   'hvac-early-start': {
     title: 'El aire prende muy temprano',
-    headline: 'Encender el aire más tarde ahorra sin perder frescura.',
+    headline: 'Encender el aire más tarde ahorra; pruébalo dos semanas.',
     explanation: 'El aire enfría la tienda vacía mucho antes de que lleguen los primeros clientes.',
     actions: [
       'Pide a mantenimiento encender el aire entre las 9:15 y las 9:30.',
       'Pide a mantenimiento prender el segundo equipo 15 minutos después.',
-      'Encarga a mantenimiento medir la temperatura al abrir por dos semanas.',
+      'Encarga a mantenimiento medir la temperatura al abrir por dos semanas y volver al horario anterior si hace calor.',
     ],
   },
   'night-lights': {
@@ -40,16 +40,16 @@ const FINDING_COPY: Partial<Record<string, FindingCopy>> = {
     explanation: 'Algunas noches la sala vacía consume casi tanta luz como en horario de atención.',
     actions: [
       'Pide a seguridad una ronda de apagado al cierre, empezando por el segundo piso.',
-      'Pide a mantenimiento programar el apagado automático dejando solo emergencia.',
+      'Pide a seguridad y mantenimiento acordar qué luces quedan encendidas (emergencia y trabajo nocturno) y programar el apagado del resto.',
       'Pide a seguridad mantener luz solo donde haya personal nocturno.',
     ],
   },
   'hvac-late-stop': {
     title: 'El aire sigue al cierre',
-    headline: 'Apagar el aire antes evita gastar cuando ya salen todos.',
+    headline: 'Apagar el aire poco antes de cerrar evita gastar cuando ya casi no hay clientes.',
     explanation: 'Desde agosto el aire sigue prendido hasta cerrar, una hora más tarde que antes.',
     actions: [
-      'Pide a mantenimiento apagar el aire acondicionado a las 21:00.',
+      'Pide a mantenimiento probar apagar el aire acondicionado a las 21:00 y revisar la temperatura de la última hora.',
       'Pide a mantenimiento apagar primero un equipo si hace calor.',
       'Pide a mantenimiento revisar el horario cada mes.',
     ],
@@ -106,10 +106,10 @@ export function plainFinding(finding: Finding): Finding {
  * Sin esto, recomendar equivale a dar por hecho el ahorro. Un solo texto por recomendación (por `id`), igual que `FINDING_COPY`.
  */
 const FINDING_CHECK: Partial<Record<string, string>> = {
-  'peak-demand': 'Compara el pico de potencia del próximo recibo con el de este mes.',
+  'peak-demand': 'Compara el pico de potencia del próximo recibo con el de este mes y revisa que baje el cargo por potencia (no el precio de la energía).',
   'reactive-charge': 'Revisa que el recargo baje en los dos recibos siguientes.',
   'hvac-early-start': 'Compara el consumo de la mañana, antes de abrir, con el de hoy dentro de dos semanas.',
-  'night-lights': 'Mira el consumo nocturno del segundo piso en la semana siguiente: debería bajar.',
+  'night-lights': 'Mira el consumo nocturno del segundo piso en el medidor (no en el recibo) la semana siguiente: debería bajar.',
   'hvac-late-stop': 'Compara el consumo después de las 21:00 con el de hoy dentro de una semana.',
   'energy-price-spike': 'Pide la respuesta del proveedor por escrito y compara el precio del próximo recibo.',
   'coverage-gap': 'Confirma que los nuevos medidores cubran la parte del recibo que hoy no se mide.',

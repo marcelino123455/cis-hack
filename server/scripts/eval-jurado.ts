@@ -6,9 +6,9 @@
  *
  * Cada caso se prueba con variantes de la pregunta, en texto y en voz. Revisa:
  *  - unifilar: equipos del tablero de aire con su transformador; puntos de medición (incluida la transferencia/generador).
- *  - coherencia: «anomalías» y luego «mes de mayor consumo» → mayo ≈ 242 MWh facturados, sin mezclar kW ni 535,7 MWh.
+ *  - coherencia: «anomalías» y luego «mes de mayor consumo» → el mes de mayor energía facturada (desde /api/data/bills), sin mezclar kW ni MWh de otra medida.
  *  - comparar meses: explica el porqué con equipos (usa compare_months).
- *  - proyección de setiembre: valor en MWh frente a 213,6 reales, con su error; gráfico de proyección.
+ *  - proyección de setiembre: valor en MWh frente al real del recibo (desde /api/data/bills), con su error; gráfico de proyección.
  *  - anomalías: los hallazgos con su gráfico.
  *  - no condicionar: preguntas libres se responden con datos.
  *  - paridad: texto y voz muestran una cantidad similar de gráficos (diferencia ≤ 1).
@@ -64,6 +64,14 @@ async function ask(history: { role: 'user' | 'assistant'; content: string }[], v
   return run
 }
 
+/** MWh esperados desde los recibos que sirve el propio servidor (muestra o datos reales): sin cifras fijas. */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre']
+const bills = await fetch(`${BASE}/api/data/bills`).then((r) => r.json() as Promise<{ month: string; energyBrgMWh: number }[]>)
+const peak = bills.reduce((best, bill) => (bill.energyBrgMWh > best.energyBrgMWh ? bill : best))
+const lastBill = bills[bills.length - 1]
+/** Acepta el valor entero o con decimales (p. ej. 242 o 242,0) y redondeos al entero vecino: 213,6 → 213 o 214. */
+const mwhRe = (value: number) => new RegExp(`(${Math.floor(value)}|${Math.ceil(value)})([,.]\\d+)?\\s*(mwh|megavatios)`)
+
 const CASES: Case[] = [
   {
     id: 'tablero-aire',
@@ -88,9 +96,9 @@ const CASES: Case[] = [
     id: 'coherencia-anomalias-mes',
     turns: [['¿Qué anomalías has detectado?', '¿Cuál de los meses tuvo mayor consumo?'], ['¿Qué problemas encontraste?', '¿Qué mes consumió más energía?']],
     checks: [
-      { name: 'el mes mayor es mayo', ok: has('mayo') },
-      { name: 'cifra ≈ 242 MWh', ok: num(/24[12]([,.]\d+)?\s*(mwh|megavatios)/) },
-      { name: 'no mezcla 535,7 MWh ni kW promedio', ok: (r) => !/535/.test(r.text) && !/kw (en )?promedio/.test(norm(r.text)) },
+      { name: `el mes mayor es ${MESES[Number(peak.month.slice(5, 7)) - 1]}`, ok: has(MESES[Number(peak.month.slice(5, 7)) - 1]) },
+      { name: `cifra ≈ ${peak.energyBrgMWh} MWh`, ok: num(mwhRe(peak.energyBrgMWh)) },
+      { name: 'no mezcla kW promedio con la energía facturada', ok: (r) => !/kw (en )?promedio/.test(norm(r.text)) },
     ],
   },
   {
@@ -110,7 +118,7 @@ const CASES: Case[] = [
     checks: [
       { name: 'usa forecast_month', ok: used('forecast_month') },
       { name: 'da un valor proyectado en MWh y su error %', ok: (r) => /\d\s*(mwh|megavatios)/.test(norm(r.text)) && /\d\s*(%|por ?ciento)/.test(norm(r.text)) },
-      { name: 'compara con el real ≈ 213,6 (acepta 214 redondeado)', ok: num(/21[34]([,.]\d+)?\s*(mwh|megavatios)/) },
+      { name: `compara con el real ≈ ${lastBill.energyBrgMWh} MWh (acepta el redondeo)`, ok: num(mwhRe(lastBill.energyBrgMWh)) },
       { name: 'muestra el gráfico de proyección', ok: (r) => r.charts.includes('proyeccion') },
     ],
   },

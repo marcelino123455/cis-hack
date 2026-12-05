@@ -85,7 +85,7 @@ const SCENES: Scene[] = [
       if (await lista.count()) {
         await glide(page, lista)
         await sleep(1200)
-        await shot('recomendaciones', { x: 0, y: 0, width: 720, height: 1080 })
+        await shot('recomendaciones', { x: 0, y: 0, width: 472, height: 720 })   // px lógicos (la ventana es de 1280×720 a escala 1,5)
       }
     },
   },

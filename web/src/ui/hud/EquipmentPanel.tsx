@@ -193,7 +193,7 @@ function Body({ m, id }: { m: Model; id: string }) {
             <span className="block text-[15px] font-semibold leading-snug text-ink">{findingCopy(topRelated).title}</span>
             {topRelated.savings.annualPEN.base > 0 && (
               <span className="num mt-1 block text-[14px] font-semibold text-volt">
-                Ahorra {fmtPEN(topRelated.savings.annualPEN.base)} al año
+                Ahorro estimado {fmtPEN(topRelated.savings.annualPEN.base)} al año
               </span>
             )}
           </span>

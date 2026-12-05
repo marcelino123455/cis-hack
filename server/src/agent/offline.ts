@@ -159,7 +159,7 @@ export async function planOffline(
   }
 
   if (chain || (onMap && /ahorr|recomend|que hago|primero|plata|gasto|pierdo|paga/.test(text))) {
-    const { sites, totalAvoidableMonthlyPEN, totalMonthlyBillPEN } = await call('list_sites', {})
+    const { sites, totalCadenaMixto: { totalAvoidableMonthlyPEN, totalMonthlyBillPEN } } = await call('list_sites', {})
     const first = sites[0]
     const note = demoAlreadyMentioned ? '' : demoNote
     if (most || /primero|prioriz/.test(text)) return {

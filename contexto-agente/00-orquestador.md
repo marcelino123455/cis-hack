@@ -61,7 +61,7 @@ cis-hack/
 │   ├─ src/app.ts             rutas /api/* y selección de proveedor de IA
 │   ├─ src/dataset.ts         carga los 8 JSON, aplica plainFinding, cachea por mtime
 │   ├─ src/simulate.ts        6 simulaciones what-if
-│   ├─ src/agent/             tools.ts (23 herramientas en chat, 24 en voz) · live.ts (Claude) · offline.ts (sin modelo) · prompt.ts
+│   ├─ src/agent/             tools.ts (28 herramientas en chat, 29 en voz) · live.ts (Claude) · offline.ts (sin modelo) · prompt.ts
 │   ├─ src/bi/                charts.ts · planner.ts (IA) · rules.ts (respaldo) · routes.ts
 │   ├─ src/voice/             sol.ts · routes.ts · limits.ts
 │   ├─ src/spend.ts           tope de gasto de IA
@@ -120,7 +120,7 @@ cis-hack/
 - **D15** El unifilar se **deriva** de `parentId` del catálogo (+ una arista extra generador→TGE).
 
 ### Agente e IA
-- **D16** Agente con **herramientas validadas con zod** (23 en chat y 24 en voz), hasta 14 rondas, prompt con caché.
+- **D16** Agente con **herramientas validadas con zod** (28 en chat y 29 en voz), hasta 14 rondas, prompt con caché.
 - **D17** **Modo sin conexión determinista** con las mismas herramientas locales. Los mosaicos del mapa requieren internet (`/api/health` → `llm:'offline'`).
 - **D18** IA = **Claude en Amazon Bedrock** (Haiku 4.5 probado) o API directa; **tope de gasto** `VATIO_LIMITE_USD` compartido por chat y BI; al alcanzarlo todo pasa a offline al instante.
 - **D19** Si la IA falla **antes** de emitir texto → 30 s en modo offline; si ya habló → evento `error`.
@@ -143,7 +143,7 @@ cis-hack/
 - **D32** Precio marginal por kWh evitado = generación + peajes AD15/AD6 + LER + FISE (sin FOSE).
 - **D33** El hallazgo de **precio de la energía** (`energy-price-spike`) **no se suma** al ahorro total: depende de negociar.
 - **D34** Se descartaron por no accionables: desbalance de tensión, THD, consumo de fin de semana, ventilación 24 h, generador.
-- **D35** **Anonimizado:** magnitudes × 0,87 + ruido ±1,5 % determinista; todo se recalcula; solo `data/sample/` se versiona.
+- **D35** **Anonimizado:** magnitudes escaladas por un factor global fijo (no se publica) + ruido pequeño determinista; todo se recalcula; solo `data/sample/` se versiona.
 
 ### Proceso y despliegue
 - **D42** *(2026-12-05)* **La demo y las láminas para el jurado muestran los datos reales** de la tienda piloto, no simulados (pedido explícito del equipo). Se generan con `scripts/demo/` desde `npm run dev` (el script se niega si el servidor sirve la muestra) y viven en `entrega-real/`, ignorado por git. El repo y las capturas públicas siguen con `data/sample`. La plantilla `docs/entrega/laminas.template.html` no lleva cifras (marcadores `{{…}}` rellenos desde el servidor). Detalle: `docs/09` §1–3.

@@ -34,7 +34,7 @@ const ZERO_FILL = 'var(--color-line-strong)'
 const SHORT_LINES: Record<BridgeCause, string[]> = {
   consumo: ['Consumo'],
   precio: ['Precio de', 'la energía'],
-  potencia: ['Pico de', 'potencia'],
+  potencia: ['Cargo por', 'potencia'],
   cargos: ['Peajes y', 'otros cargos'],
 }
 

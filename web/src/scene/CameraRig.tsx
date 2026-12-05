@@ -53,7 +53,7 @@ export function CameraRig({ params }: { params: SceneParams }) {
   const lastInput = useRef(performance.now())
   const home = useRef<Pose | null>(null)          // vista previa a enfocar un equipo (para volver al deseleccionar)
   const shift = useRef({ x: 0.0, y: -0.02 })
-  const lastShiftKey = useRef('')
+  const lastShift = useRef({ w: -1, h: -1, x: NaN, y: NaN })
   const started = useRef(false)
   const introPlayed = useRef(false)
   const aspect = useRef(1.6)
@@ -269,9 +269,11 @@ export function CameraRig({ params }: { params: SceneParams }) {
     const snap = env.frames < 4 ? 1000 : 1
     shift.current.x = damp(shift.current.x, tx, 3.2 * snap, dt)
     shift.current.y = damp(shift.current.y, ty, 3.2 * snap, dt)
-    const key = `${size.width}x${size.height}:${shift.current.x.toFixed(4)}:${shift.current.y.toFixed(4)}`
-    if (key !== lastShiftKey.current) {
-      lastShiftKey.current = key
+    // sin construir un string por cuadro: se compara el tamaño y el desplazamiento redondeado a 1e-4
+    const sx = Math.round(shift.current.x * 1e4), sy = Math.round(shift.current.y * 1e4)
+    const ls = lastShift.current
+    if (ls.w !== size.width || ls.h !== size.height || ls.x !== sx || ls.y !== sy) {
+      ls.w = size.width; ls.h = size.height; ls.x = sx; ls.y = sy
       camera.setViewOffset(size.width, size.height, -shift.current.x * size.width, -shift.current.y * size.height, size.width, size.height)
     }
   }, -50)

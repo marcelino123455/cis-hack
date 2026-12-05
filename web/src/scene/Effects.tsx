@@ -40,12 +40,12 @@ function useOutlineTargets() {
   return targets
 }
 
-export function Effects({ quality }: { quality: number }) {
+export function Effects({ ao }: { ao: boolean }) {
   const { hover, sel, alertMode } = useOutlineTargets()
   const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   return (
     <EffectComposer multisampling={0} enableNormalPass={false} depthBuffer autoClear={false}>
-      {quality === 0 && <N8AO aoRadius={1.8} distanceFalloff={1.2} intensity={0.7} quality="medium" halfRes color="#475569" />}
+      {ao && <N8AO aoRadius={1.8} distanceFalloff={1.2} intensity={0.7} quality="medium" halfRes color="#475569" />}
       <Outline
         selection={hover}
         blendFunction={BlendFunction.ALPHA}

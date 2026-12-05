@@ -8,13 +8,14 @@ import { useGlassMaterial } from './Glass'
 import { useIntroDrop } from './hooks'
 import { ANNEX, FLOORS, POLE, PARTS, WIRE_FAR, WIRE_Y, YARD, sag } from './layout'
 import { env, getLive } from './live'
-import { Part, glow, noRaycast } from './Part'
+import { Part, StaticBatch, glow, noRaycast } from './Part'
 import { EMERG, SCENE_GROUND, VOLT, clamp01 } from './palette'
 import { fenceTexture, finsTexture } from './textures'
 import type { Group } from 'three'
 
 const dummy = new Object3D()
 const STEEL_BLUE = '#9fb0bf'
+const NO_MERGE = { noMerge: true }
 
 function centerOf(id: string): [number, number] {
   const c = PARTS[id].c
@@ -222,7 +223,7 @@ function Generator() {
           <meshStandardMaterial color="#b0bfcc" roughness={0.45} metalness={0.8} />
         </mesh>
         {/* lámpara de espera (violeta) */}
-        <mesh ref={lamp} position={[2.8, 2.55, 1.0]}>
+        <mesh ref={lamp} position={[2.8, 2.55, 1.0]} userData={NO_MERGE}>
           <sphereGeometry args={[0.1, 12, 10]} />
           <meshBasicMaterial color={EMERG} toneMapped={false} />
         </mesh>
@@ -357,7 +358,7 @@ function Fence() {
   const mz = useMemo(() => panel(lenZ), [lenZ]) // eslint-disable-line react-hooks/exhaustive-deps
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
   return (
-    <group>
+    <StaticBatch>
       <instancedMesh ref={posts} args={[undefined, undefined, list.length]} castShadow frustumCulled={false}>
         <cylinderGeometry args={[0.05, 0.05, 2.2, 8]} />
         <meshStandardMaterial color="#8a95a5" roughness={0.4} metalness={0.8} />
@@ -387,7 +388,7 @@ function Fence() {
           <meshBasicMaterial color="#d89a2b" toneMapped={false} />
         </mesh>
       ))}
-    </group>
+    </StaticBatch>
   )
 }
 
@@ -438,7 +439,7 @@ function TechRoom() {
   const { x0, x1, z0, z1, h } = ANNEX
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0
   return (
-    <group>
+    <StaticBatch>
       <mesh position={[cx, -0.1, cz]} receiveShadow>
         <boxGeometry args={[w + 0.4, 0.2, d + 0.4]} />
         <meshStandardMaterial color="#e9eef3" roughness={0.8} metalness={0.15} />
@@ -481,7 +482,7 @@ function TechRoom() {
       <Cabinet id="tta-emergency" modules={2} />
       <Cabinet id="tge" modules={3} />
       <Cabinet id="td-fe" modules={2} />
-    </group>
+    </StaticBatch>
   )
 }
 

@@ -11,6 +11,7 @@ import { LABEL_CSS, LabelLayer, LabelTracker } from './Labels'
 import { Sim } from './live'
 import { SCENE_BG } from './palette'
 import { type SceneParams, sceneParams } from './params'
+import { type AdaptState, adapt, firstLevelWithoutAo, isWeakGpu, newAdaptState, qualityLadder } from './quality'
 import { RoofEquipment } from './RoofEquipment'
 import { World } from './World'
 import { Yard } from './Yard'
@@ -27,15 +28,40 @@ function applyParams(p: SceneParams) {
   if (p.hover) ui.hover(p.hover)
 }
 
-/** Pausa el render (cero CPU/GPU) cuando la pestaña está oculta o cuando el unifilar tapa la escena. */
-function FrameGuard({ paused }: { paused: boolean }) {
-  const setFrameloop = useThree((s) => s.setFrameloop)
+/**
+ * Tope de cuadros por segundo del 3D. Con 90 y una tolerancia del 20 % cada pantalla recibe un ritmo parejo:
+ * 60/72/75/90 Hz dibujan a cada vsync, 120 Hz a 60 fps, 144 Hz a 72 y 165 Hz a 82 (la mitad de trabajo que sin tope).
+ * Un tope más bajo (p. ej. 60) hacía saltar cuadros alternos en 75 y 90 Hz.
+ */
+const MAX_FPS = 90
+
+/**
+ * Bucle de render propio (el Canvas va con `frameloop="never"`):
+ *  - limita a MAX_FPS sin romper el ritmo del monitor;
+ *  - se detiene del todo (cero CPU/GPU) con la pestaña oculta, en el mapa o cuando el unifilar tapa la escena;
+ *  - al reanudar no entrega un delta gigante a los `useFrame` (cámara, flujos, ventiladores).
+ */
+function FrameDriver({ paused }: { paused: boolean }) {
+  const advance = useThree((s) => s.advance)
+  const clock = useThree((s) => s.clock)
   useEffect(() => {
-    const on = () => setFrameloop(document.hidden || paused ? 'never' : 'always')
-    document.addEventListener('visibilitychange', on)
-    on()
-    return () => document.removeEventListener('visibilitychange', on)
-  }, [setFrameloop, paused])
+    if (paused) return
+    // Tolerancia del 20 %: si el vsync cae justo por debajo del intervalo no se salta un cuadro de más.
+    const minStep = (1000 / MAX_FPS) * 0.8
+    let raf = 0
+    let last = 0
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      if (document.hidden) { last = 0; return }
+      const gap = now - last
+      if (last === 0 || gap > 250) clock.elapsedTime = now / 1000 - 1 / MAX_FPS   // primer cuadro tras una pausa
+      else if (gap < minStep) return
+      last = now
+      advance(now / 1000, true)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [advance, clock, paused])
   return null
 }
 
@@ -59,41 +85,57 @@ function SizeGuard({ target }: { target: RefObject<HTMLDivElement | null> }) {
   return null
 }
 
-function FpsMeter({ el }: { el: RefObject<HTMLDivElement | null> }) {
+function FpsMeter({ el, info }: { el: RefObject<HTMLDivElement | null>; info: string }) {
   const acc = useRef({ t: 0, n: 0, calls: 0, tris: 0 })
   const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  const get = useThree((s) => s.get)
   useEffect(() => {
     gl.info.autoReset = false
-    return () => { gl.info.autoReset = true }
-  }, [gl])
+    // Solo con ?stats=1: deja el renderer a mano para perfilar desde la consola (window.__vatio).
+    ;(window as unknown as { __vatio?: unknown }).__vatio = { gl, scene, camera, get }
+    return () => { gl.info.autoReset = true; delete (window as unknown as { __vatio?: unknown }).__vatio }
+  }, [gl, scene, camera, get])
   useFrame(() => gl.info.reset(), -500)
   useFrame((_, dt) => {
     const a = acc.current
     a.t += dt; a.n++
     a.calls = gl.info.render.calls; a.tris = gl.info.render.triangles
     if (a.t > 0.5 && el.current) {
-      el.current.textContent = `${Math.round(a.n / a.t)} fps · ${a.calls} draw calls · ${Math.round(a.tris / 1000)}k tris`
+      el.current.textContent = `${Math.round(a.n / a.t)} fps · ${a.calls} draw calls · ${Math.round(a.tris / 1000)}k tris · ${info}`
       a.t = 0; a.n = 0
     }
   }, 5)
   return null
 }
 
-/** Baja la calidad por pasos si los FPS sostenidos son bajos (portátiles con GPU integrada). */
-function AutoQuality({ onLevel }: { onLevel: (n: number) => void }) {
-  const a = useRef({ warm: 0, t: 0, n: 0, level: 0 })
+/**
+ * Calidad adaptativa: baja un peldaño de `qualityLadder` si el tiempo de cuadro se sostiene lento y, a diferencia de antes,
+ * vuelve a subir si luego sobra holgura (sin reintentar un nivel que ya demostró no aguantar). Ver `quality.ts`.
+ */
+function AdaptiveQuality({ level, levels, onLevel }: { level: number; levels: number; onLevel: (n: number) => void }) {
+  const state = useRef<AdaptState>(newAdaptState())
   useFrame((_, dt) => {
-    const s = a.current
-    if (document.hidden || dt > 0.5) return
-    s.warm += dt
-    if (s.warm < 6) return                      // deja pasar la compilación de shaders y la intro
-    s.t += dt; s.n++
-    if (s.t >= 3) {
-      const fps = s.n / s.t
-      s.t = 0; s.n = 0
-      if (fps < 38 && s.level < 2) { s.level++; onLevel(s.level) }
-    }
+    if (document.hidden) return
+    const next = adapt(state.current, dt, level, levels)
+    if (next !== null) onLevel(next)
   })
+  return null
+}
+
+/**
+ * Compila los shaders (≈70 programas) en paralelo apenas se monta la escena, normalmente mientras todavía se ve el mapa:
+ * así el primer cuadro al entrar a una tienda no se congela compilando.
+ */
+function Precompile() {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    const t = setTimeout(() => { gl.compileAsync(scene, camera).catch(() => {}) }, 300)
+    return () => clearTimeout(t)
+  }, [gl, scene, camera])
   return null
 }
 
@@ -104,9 +146,11 @@ export function Scene() {
   const params = useMemo(() => sceneParams(), [])
   const screen = useUI((s) => s.screen)
   const view = useUI((s) => s.view)
-  const [autoQ, setAutoQ] = useState(0)
-  const quality = params.q ?? autoQ
-  const dpr: [number, number] = quality >= 1 ? [1, 1] : [1, 1.75]
+  const ladder = useMemo(() => qualityLadder(), [])
+  const [autoLevel, setAutoLevel] = useState(0)
+  // ?q=0 fuerza el máximo; ?q=1|2 fuerza el mínimo (sin AO, resolución 1×); sin ?q la calidad se adapta sola.
+  const level = params.q === null ? autoLevel : params.q === 0 ? 0 : ladder.length - 1
+  const quality = ladder[Math.min(level, ladder.length - 1)]
   const [ready, setReady] = useState(false)
   const fps = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -138,21 +182,31 @@ export function Scene() {
         }}
       >
         <Canvas
-          frameloop={onMap ? 'never' : 'always'}
-          dpr={dpr}
+          frameloop="never"
+          dpr={quality.dpr}
           shadows="percentage"
           flat
           gl={{ antialias: false, powerPreference: 'high-performance', stencil: false, toneMapping: NoToneMapping }}
           camera={{ fov: 32, near: 1, far: 2000, position: [60, 40, 80] }}
-          onCreated={() => requestAnimationFrame(() => setReady(true))}
+          onCreated={({ gl }) => {
+            requestAnimationFrame(() => setReady(true))
+            if (params.q !== null || HEADLESS) return
+            // En GPU integradas se arranca ya sin AO en vez de pasar ~10 s a 20 fps hasta que la medición lo decida;
+            // si luego sobra holgura, AdaptiveQuality vuelve a subir.
+            const ctx = gl.getContext()
+            const ext = ctx.getExtension('WEBGL_debug_renderer_info')
+            const name = ext ? String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''
+            if (isWeakGpu(name)) setAutoLevel((l) => Math.max(l, firstLevelWithoutAo(ladder)))
+          }}
           onPointerMissed={() => {
             const ui = useUI.getState()
             if (ui.selectedId) ui.select(null)
           }}
         >
           <color attach="background" args={[SCENE_BG]} />
-          {!HEADLESS && params.q === null && <AutoQuality onLevel={setAutoQ} />}
-          <FrameGuard paused={onMap || idleBehind} />
+          {!HEADLESS && params.q === null && <AdaptiveQuality level={autoLevel} levels={ladder.length} onLevel={setAutoLevel} />}
+          <FrameDriver paused={onMap || idleBehind} />
+          <Precompile />
           <SizeGuard target={box} />
           <Sim />
           <CameraRig params={params} />
@@ -163,8 +217,8 @@ export function Scene() {
           <Flows />
           <LabelTracker />
           <AttentionTracker />
-          <Effects quality={quality} />
-          {params.stats && <FpsMeter el={fps} />}
+          <Effects ao={quality.ao} />
+          {params.stats && <FpsMeter el={fps} info={`calidad ${level + 1}/${ladder.length} (dpr ${quality.dpr}${quality.ao ? ' + AO' : ''})`} />}
         </Canvas>
       </div>
       {params.stats && (

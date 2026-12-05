@@ -4,7 +4,9 @@ import { Color, type Group, type Material, type Mesh, type MeshStandardMaterial,
 import { useUI } from '../store'
 import { showFinding } from '../ui/hud/Findings'
 import { env, getAttentionFocusForPart, getLive } from './live'
+import { mergeStatic } from './merge'
 import { ALERT, MUTED_MATERIAL, VOLT, WHITE } from './palette'
+import { noRaycast } from './raycast'
 
 /** Objetos 3D por id de equipo (para el contorno y la cámara). */
 export const registry = new Map<string, Object3D>()
@@ -28,6 +30,8 @@ export function Part({ id, children }: { id: string; children: ReactNode }) {
   useLayoutEffect(() => {
     const g = ref.current!
     registry.set(id, g)
+    // Las mallas estáticas con el mismo aspecto se fusionan ANTES de registrar materiales y mallas del contorno.
+    const merged = mergeStatic(g)
     const seen = new Set<Material>()
     const list: Bound[] = []
     const meshes: Object3D[] = []
@@ -47,14 +51,24 @@ export function Part({ id, children }: { id: string; children: ReactNode }) {
     })
     bound.current = list
     meshRegistry.set(id, meshes)
-    return () => { registry.delete(id); meshRegistry.delete(id) }
+    return () => { merged.undo(); registry.delete(id); meshRegistry.delete(id) }
   }, [id])
 
+  // Firma de lo último aplicado: si nada cambió (lo habitual en reposo) no se toca ningún material.
+  const last = useRef<{ t: number; dim: number; hov: number; sel: number; hl: number; alert: number; pulse: number; list: Bound[] | null }>({ t: -1, dim: -1, hov: -1, sel: -1, hl: -1, alert: -1, pulse: -1, list: null })
   useFrame(() => {
     const L = getLive(id)
+    const pulse = L.hl > 0.001 || L.alert > 0.01 ? env.pulse : 0   // el pulso solo importa si hay resaltado o alerta
+    const k = last.current
+    const list = bound.current
+    if (
+      Math.abs(L.t - k.t) < 1e-4 && Math.abs(L.dim - k.dim) < 1e-4 && Math.abs(L.hov - k.hov) < 1e-4 && Math.abs(L.sel - k.sel) < 1e-4 &&
+      Math.abs(L.hl - k.hl) < 1e-4 && Math.abs(L.alert - k.alert) < 1e-4 && Math.abs(pulse - k.pulse) < 1e-4 && list === k.list
+    ) return
+    k.t = L.t; k.dim = L.dim; k.hov = L.hov; k.sel = L.sel; k.hl = L.hl; k.alert = L.alert; k.pulse = pulse; k.list = list
     const hlK = L.hl * (0.5 + 0.5 * env.pulse)
     const alertK = L.alert * (0.62 + 0.38 * env.pulse)
-    for (const b of bound.current) {
+    for (const b of list) {
       const m = b.mat
       m.color.copy(b.color).lerp(MUTED_MATERIAL, L.dim)
       if (m.transparent) m.opacity = b.opacity * (1 - 0.15 * L.dim)
@@ -90,6 +104,7 @@ export function Part({ id, children }: { id: string; children: ReactNode }) {
   return (
     <group
       ref={ref}
+      userData={PART_DATA}
       onPointerOver={(e) => {
         e.stopPropagation()
         const ui = useUI.getState()
@@ -125,5 +140,16 @@ export function Part({ id, children }: { id: string; children: ReactNode }) {
 /** Helper: marca un material como "brillo por consumo" con ganancia k. Úsalo como `userData={glow(1)}`. */
 export const glow = (k = 1) => ({ glow: k })
 
-/** Raycast nulo: la geometría decorativa (vidrio, etc.) no intercepta el puntero. */
-export const noRaycast = () => null
+export { noRaycast }
+
+const PART_DATA = { part: true }
+
+/**
+ * Grupo estático que NO es un equipo (carcasas, tuberías, cercos…): fusiona sus mallas idénticas igual que `Part`,
+ * sin atenuación ni selección. Los `Part` que haya dentro se respetan.
+ */
+export function StaticBatch({ children }: { children: ReactNode }) {
+  const ref = useRef<Group>(null)
+  useLayoutEffect(() => mergeStatic(ref.current!).undo, [])
+  return <group ref={ref}>{children}</group>
+}

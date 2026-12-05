@@ -8,7 +8,7 @@ import { Facade } from './Glass'
 import { useIntroDrop, useTintMaterial } from './hooks'
 import { ATRIUM, CORE, D, FLOORS, H, ROOF_Y, SLAB, W, floorY } from './layout'
 import { env, getLive } from './live'
-import { Part, glow } from './Part'
+import { Part, StaticBatch, glow } from './Part'
 import { ALERT, MUTED_MATERIAL, SLAB_SIDE, TRIM, WALL, easeOutCubic, clamp01, heatColor, rng, smoothstep } from './palette'
 import { floorPlanTextures, roofTexture, verticalGradientTexture } from './textures'
 
@@ -328,6 +328,7 @@ function RoofShell() {
   const pt = 0.3
   return (
     <group ref={wrap}>
+      <StaticBatch>
       <mesh geometry={slab} position={[0, ROOF_Y, 0]} receiveShadow castShadow>
         <meshStandardMaterial attach="material-0" color="#ffffff" map={tex} roughness={0.9} metalness={0.05} />
         <meshStandardMaterial attach="material-1" color={SLAB_SIDE} roughness={0.6} metalness={0.15} />
@@ -360,6 +361,7 @@ function RoofShell() {
         <boxGeometry args={[CORE.x1 - CORE.x0 + 0.4, 3.2, CORE.z1 - CORE.z0 + 0.4]} />
         <meshStandardMaterial color={WALL} roughness={0.7} metalness={0.3} />
       </mesh>
+      </StaticBatch>
     </group>
   )
 }
@@ -428,6 +430,7 @@ function Entrance() {
   const mat = useTintMaterial('light-1', 1.2)
   return (
     <group ref={wrap}>
+      <StaticBatch>
       <group position={[-6, 0, D / 2 + 0.2]}>
         <mesh position={[0, 3.7, 2.2]} castShadow>
           <boxGeometry args={[10, 0.3, 4.6]} />
@@ -443,6 +446,7 @@ function Entrance() {
           </mesh>
         ))}
       </group>
+      </StaticBatch>
     </group>
   )
 }

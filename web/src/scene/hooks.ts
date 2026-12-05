@@ -26,7 +26,11 @@ export function useIntroDrop(ref: RefObject<Group | null>, index: number, count:
 /** Material emisivo para piezas de la maqueta que NO son equipos pero heredan el color de consumo de un nodo. */
 export function useTintMaterial(node: string, gain = 1) {
   const base = useMemo(() => new Color(TRIM), [])
-  const mat = useMemo(() => new MeshStandardMaterial({ color: base.clone(), roughness: 0.5, metalness: 0.2 }), [base])
+  const mat = useMemo(() => {
+    const m = new MeshStandardMaterial({ color: base.clone(), roughness: 0.5, metalness: 0.2 })
+    m.userData.dynamic = true   // lo anima useFrame: solo se fusionan mallas que comparten ESTA instancia
+    return m
+  }, [base])
   useFrame(() => {
     const L = getLive(node)
     const tint = Math.pow(L.t, 0.85)

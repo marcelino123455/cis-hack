@@ -10,8 +10,9 @@
  *   ?az=40&el=25&dist=80                              cámara libre (grados, metros)
  *   ?introT=1.5                                       salta la intro al segundo indicado (QA de la intro)
  *   ?cam=chiller-1&flyT=0.6                           QA de vuelos: parte de la vista general y salta al segundo indicado del vuelo
- *   ?q=0|1|2                                          fuerza el nivel de calidad (0 = máx.: AO + reflejos; 1 = sin AO, dpr 1; 2 = sin reflejos)
- *   ?stats=1                                          contador de FPS
+ *   ?q=0|1|2                                          fuerza la calidad (0 = máxima: AO + resolución completa; 1 o 2 = mínima: sin AO, dpr 1). Sin ?q se adapta sola (quality.ts)
+ *   ?stats=1                                          contador de FPS (+ expone window.__vatio para perfilar)
+ *   ?merge=0                                          no fusiona la geometría estática (comparar con/sin fusión)
  *   ?hud=0                                            oculta el HUD (captura limpia de la escena)
  *   ?welcome=0                                        (lo lee la UI) salta la pantalla de bienvenida
  */
@@ -40,6 +41,7 @@ export function sceneParams() {
     flyT: num(q.get('flyT')),
     q: q.get('q') !== null && [0, 1, 2].includes(Number(q.get('q'))) ? (Number(q.get('q')) as 0 | 1 | 2) : null,
     stats: q.get('stats') === '1',
+    merge: q.get('merge') !== '0',
     hud: q.get('hud') !== '0',
   }
 }

@@ -33,7 +33,7 @@ npm run lint -w web              # oxlint
 | `?select=chiller-1` `?finding=<id>` `?tab=hallazgos` `?chat=1` `?left=0` | `Hud.tsx` | estado del HUD |
 | `?site=centro-civico&attention=0` | `Hud.tsx` | abre la piloto en modo exploración |
 | `?hudstate=loading\|error` | `Hud.tsx` → `hud/States.tsx` | fuerza esos estados |
-| `?intro=0` `?cam=roof\|yard\|floor-2\|building\|<id>` `?az= &el= &dist=` `?hl=a,b` `?hover=<id>` `?q=0\|1\|2` `?stats=1` `?hud=0` | `scene/params.ts` | solo escena 3D (cámara, calidad, FPS, ocultar HUD) |
+| `?intro=0` `?cam=roof\|yard\|floor-2\|building\|<id>` `?az= &el= &dist=` `?hl=a,b` `?hover=<id>` `?q=0\|1\|2` `?stats=1` `?merge=0` `?hud=0` | `scene/params.ts` | solo escena 3D. `?q=0` fuerza la calidad máxima y `?q=1\|2` la mínima (sin AO, 1×); sin `?q` se adapta sola. `?stats=1` muestra FPS, draw calls, nivel de calidad y expone `window.__vatio` para perfilar. `?merge=0` desactiva la fusión de geometría (para comparar) |
 | `?mockchat` | `ui/chat/client.ts` | chat con respuestas locales (`mockChat.ts`), sin servidor |
 | `?voicedemo=1` (+ `?phase`, `?mood`, `?card`, `?mic=err`) | `voice/VoiceButton.tsx`, `voice/VoiceStage.tsx` | QA del modo voz sin micrófono ni servidor de voz |
 | `?ask=<pregunta>` | `ui/chat/ChatDrawer.tsx` | abre el chat y envía esa pregunta a los 0,9 s |
@@ -92,7 +92,8 @@ main.tsx
 
 | Rol | Archivo | Qué hace |
 |---|---|---|
-| Raíz | `scene/Scene.tsx` | `<Canvas>`, cámara, calidad (`?q=`), `FrameGuard` (pausa el render si la pestaña está oculta, o 0,9 s después de que el unifilar tapa la escena con desenfoque), aplica `?hour/?select/?hl…`. |
+| Raíz | `scene/Scene.tsx` | `<Canvas frameloop="never">`, cámara, `FrameDriver` (bucle propio: tope de 90 fps y pausa total con la pestaña oculta, en el mapa o 0,9 s después de que el unifilar tapa la escena), `AdaptiveQuality`, `Precompile` (compila los shaders en reposo), aplica `?hour/?select/?hl…`. `App.tsx` carga este chunk aparte (`lazy`) y lo monta en reposo tras el mapa. |
+| Rendimiento | `scene/quality.ts`, `scene/merge.ts`, `scene/raycast.ts` | `quality.ts`: escalera de calidad (resolución → AO → resolución mínima) que baja si el cuadro se sostiene lento y **vuelve a subir** si sobra holgura; en GPU integradas de Intel arranca ya sin AO. `merge.ts`: fusiona las mallas estáticas idénticas de un `Part`/`StaticBatch` en una sola (de 526 a 312 draw calls en el pase principal, de 169 a 100 en sombras; el contorno de selección vuelve a dibujar toda la escena, así que gana lo mismo). |
 | Motor de estado | `scene/live.ts` | `Sim` (se ejecuta antes que todo, prioridad -100): cada frame calcula `live[id]` = kW suavizado a la hora del reloj, color de la rampa, atenuación/hover/selección/resaltado; y `env` (hora, atmósfera, precio). **Aquí se traducen los datos a visuales.** |
 | Geometría y posiciones | `scene/layout.ts` | Medidas del edificio (`W,D,H,FLOORS`), `PARTS` (caja, ancla de etiqueta y ángulo de cámara **por id de equipo**), `ZONES` (poses de cámara), `FLOWS` (cables animados). |
 | Cámara | `scene/CameraRig.tsx` | intro cinematográfica, `cameraRequest` → vuelos, órbita, reposo. |
@@ -117,6 +118,7 @@ main.tsx
 1. **Cada `id` de `shared/catalog.json` debe tener entrada en `PARTS`** (`scene/layout.ts`) y un objeto 3D con `<Part id="…">`. Un equipo nuevo en el catálogo sin `PARTS` queda sin cámara/etiqueta. Los pisos usan ids `light-1..light-4` (se generan en bucle al final de `layout.ts`).
 2. **Zonas válidas** (`ZONES`): `building, roof, yard, tech-room, floor-1…floor-4`. El agente y la voz las piden por nombre (`go_to_zone`, `UiAction.zone`). Si añades una zona, súmala también en `server/src/agent/tools.ts` (`zoneId`) y en el texto de `server/src/agent/prompt.ts`.
 3. La rampa de calor vive en `theme.ts` (`HEAT_STOPS`) y la reutilizan Legend, unifilar y `palette.ts`. Cambiarla recolorea 3D + unifilar + leyenda a la vez.
+4. **Fusión de geometría (`merge.ts`).** Dentro de un `<Part>` o de un `<StaticBatch>` las mallas opacas con el mismo material se funden en una al montar; las originales salen del grafo. Por eso: (a) una malla que **se mueve o cambia de material en `useFrame`** debe llevar `userData={{ noMerge: true }}` (ella o un ancestro): hoy el rotor de `Fan` y la lámpara del generador; (b) un material que anima otro código debe marcarse `material.userData.dynamic = true` (como `useTintMaterial`); (c) no se fusionan instanciadas, transparentes, multimaterial, invisibles ni shaders propios; (d) para ver el resultado sin fusión usa `?merge=0`. Si un objeto nuevo «desaparece» o no se anima, empieza por ahí. Verificado píxel a píxel con y sin fusión en 8 cámaras (≤ 0,04 % de píxeles con diferencia).
 
 **Cómo actualizar sin tocar otra vista:** edita solo `web/src/scene/**`. Si necesitas un dato nuevo, añádelo **al final** de `live.ts` leyendo `useDataset.getState()`; no importes componentes de `ui/`.
 
@@ -142,7 +144,7 @@ main.tsx
 **Acoplamientos con el HUD (importante):** `Unifilar.tsx` importa constantes de layout de otros archivos para no taparse con los paneles:
 `CHAT_W, EDGE, LEFT_W` ← `ui/hud/model.ts`; `EQUIP_PANEL_W` ← `ui/hud/EquipmentPanel.tsx`; `useHud` ← `ui/hud/layout.ts`; `plainName/plainShort/plainDescription/technicalTag` ← `ui/plainNames.ts`. Si cambias el ancho de un panel del HUD, el unifilar se reacomoda: verifícalo.
 
-**Efecto lateral conocido:** con `view==='unifilar'`, `Hud.tsx::useAutoCollapse` pliega el panel izquierdo y `Scene.tsx::FrameGuard` pausa el render 3D. No lo rompas al editar la vista.
+**Efecto lateral conocido:** con `view==='unifilar'`, `Hud.tsx::useAutoCollapse` pliega el panel izquierdo y `Scene.tsx::FrameDriver` pausa el render 3D. No lo rompas al editar la vista.
 
 **Cómo actualizar sin tocar otra vista:** edita solo `ui/unifilar/**`. Para renombrar un equipo en el diagrama edita `ui/plainNames.ts` (compartido con `EquipmentPanel` y `ChatDrawer`: el cambio también se verá ahí, y es lo deseado).
 

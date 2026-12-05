@@ -4,7 +4,7 @@ import { Fan } from './Fan'
 import { useGlassMaterial } from './Glass'
 import { useIntroDrop, useTintMaterial } from './hooks'
 import { FLOORS, MACHINE_ROOM, PARTS, ROOF_Y } from './layout'
-import { Part, glow, noRaycast } from './Part'
+import { Part, StaticBatch, glow, noRaycast } from './Part'
 import { finsTexture } from './textures'
 
 const STEEL = '#c1ccd6'
@@ -262,6 +262,7 @@ function MachineRoom() {
   }, [slots, cz])
   return (
     <group position={[0, ROOF_Y, 0]}>
+      <StaticBatch>
       {/* base y cubierta */}
       <mesh position={[cx, 0.06, cz]} receiveShadow>
         <boxGeometry args={[w + 0.4, 0.12, d + 0.4]} />
@@ -300,6 +301,7 @@ function MachineRoom() {
       <mesh material={glass} position={[cx, h / 2, z1 + 0.04]} raycast={noRaycast} renderOrder={5}>
         <boxGeometry args={[w, h, 0.04]} />
       </mesh>
+      </StaticBatch>
     </group>
   )
 }
@@ -344,9 +346,9 @@ function Piping() {
     [y0, y1],
   )
   return (
-    <group>
+    <StaticBatch>
       {segs.map((s, i) => <Pipe key={i} a={s.a} b={s.b} color={s.c} y={s.y} r={s.y === y0 ? 0.16 : 0.12} />)}
-    </group>
+    </StaticBatch>
   )
 }
 

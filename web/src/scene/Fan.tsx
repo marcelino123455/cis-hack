@@ -6,6 +6,8 @@ import { getLive } from './live'
 import { glow } from './Part'
 import { grilleTexture } from './textures'
 
+const NO_MERGE = { noMerge: true }
+
 /** Rotor de 6 palas (geometría fusionada, compartida por todos los ventiladores). */
 let _rotor: ReturnType<typeof mergeGeometries> | null = null
 function rotorGeometry() {
@@ -59,7 +61,7 @@ export function Fan({ id, r = 0.9, speed = 18, housing = true }: { id: string; r
         <circleGeometry args={[r, 40]} />
         <meshStandardMaterial color="#9fb0bf" emissive="#ffffff" userData={glow(1.5)} toneMapped={false} />
       </mesh>
-      <group ref={rot} position={[0, 0.08, 0]} scale={r / 0.8}>
+      <group ref={rot} position={[0, 0.08, 0]} scale={r / 0.8} userData={NO_MERGE}>
         <mesh geometry={rotor}>
           <meshStandardMaterial color="#aebdcb" roughness={0.5} metalness={0.7} />
         </mesh>

@@ -34,11 +34,23 @@ export interface LiveItem {
 }
 
 export const live: Record<string, LiveItem> = {}
+/** Ids de `live` en orden de creación: se recorren cada cuadro sin reservar un array nuevo (Object.keys). */
+const liveIds: string[] = []
 export function getLive(id: string): LiveItem {
-  return (live[id] ??= {
-    kw: 0, act: 0, t: 0, cost: 0, color: heatColor(0), dim: 0, hov: 0, sel: 0, hl: 0, alert: 0, known: false, measured: false,
-  })
+  let L = live[id]
+  if (!L) {
+    L = live[id] = {
+      kw: 0, act: 0, t: 0, cost: 0, color: heatColor(0), dim: 0, hov: 0, sel: 0, hl: 0, alert: 0, known: false, measured: false,
+    }
+    liveIds.push(id)
+  }
+  return L
 }
+
+/** prefers-reduced-motion: se consulta una vez y se mantiene con un listener (antes: matchMedia() en cada cuadro). */
+const reducedQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+let reducedMotion = Boolean(reducedQuery?.matches)
+reducedQuery?.addEventListener?.('change', (e) => { reducedMotion = e.matches })
 
 /** Estado global de la escena (hora, atmósfera, pulso…). */
 export const env = {
@@ -62,7 +74,7 @@ export const env = {
   /** 0..1 suavizado del modo atención (para atenuar luces, flujos y bordes sin saltos) */
   attentionMix: 0,
   /** preferencia del sistema prefers-reduced-motion */
-  reducedMotion: typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  reducedMotion,
   /** focos rojos cacheados por lista de hallazgos */
   attentionFoci: [] as AttentionFocus[],
 }
@@ -73,6 +85,12 @@ let seriesKey: Profiles | undefined
 let seriesRefKey: Profiles | undefined
 let seriesById: Record<string, Series> = {}
 let findingsKey: unknown
+let seriesIds: string[] = []
+let hlKey: string[] | undefined
+let hlSet = new Set<string>()
+let factsMonth: string | null | undefined
+let factsKey: unknown
+let activeFacts: { marginalPENperKwh?: number } | undefined
 let attentionPartSet = new Set<string>()
 let attentionByPart = new Map<string, AttentionFocus>()
 
@@ -157,9 +175,13 @@ export function Sim() {
     const snap = env.frames < 4 ? 1000 : 1   // primeros frames: sin transiciones (capturas y carga inicial)
     env.hour = ui.hour
     env.metric = ui.metric
-    env.reducedMotion = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    env.reducedMotion = reducedMotion
     env.pulse = env.reducedMotion ? 0.65 : 0.5 + 0.5 * Math.sin(env.time * 3.6)
-    const activeFacts = ui.month ? ds.monthFacts.find((f) => f.month === ui.month) : undefined
+    if (ui.month !== factsMonth || ds.monthFacts !== factsKey) {
+      factsMonth = ui.month
+      factsKey = ds.monthFacts
+      activeFacts = ui.month ? ds.monthFacts.find((f) => f.month === ui.month) : undefined
+    }
     env.price = activeFacts?.marginalPENperKwh ?? ds.summary?.money.marginalPricePerKwhPEN ?? 0.22
 
     if (ds.findings !== findingsKey) {
@@ -183,6 +205,7 @@ export function Sim() {
       seriesKey = ds.profiles
       seriesRefKey = ds.profilesAll
       seriesById = buildSeries(ds.profiles, ds.byId, ds.profilesAll)
+      seriesIds = Object.keys(seriesById)
     }
 
     const focusIds = ui.highlightIds.length ? ui.highlightIds : ui.selectedId ? [ui.selectedId] : []
@@ -200,10 +223,11 @@ export function Sim() {
         env.chain = chain
       }
     }
-    const hlSet = new Set(ui.highlightIds)
+    if (ui.highlightIds !== hlKey) { hlKey = ui.highlightIds; hlSet = new Set(hlKey) }
     env.anyHl = hlSet.size > 0
     const focus = ui.selectedId !== null
-    for (const id of Object.keys(seriesById)) {
+    for (let i = 0; i < seriesIds.length; i++) {
+      const id = seriesIds[i]
       const s = seriesById[id]
       const L = getLive(id)
       const target = sample(ui.dayType === 'weekday' ? s.wd : s.we, ui.hour)
@@ -219,7 +243,8 @@ export function Sim() {
     const hoveredFocusPart = attentionNow && ui.hoveredFindingId
       ? env.attentionFoci.find((f) => f.finding.id === ui.hoveredFindingId)?.anchorId ?? null
       : null
-    for (const id of Object.keys(live)) {
+    for (let i = 0; i < liveIds.length; i++) {
+      const id = liveIds[i]
       const L = live[id]
       const hl = hlSet.has(id)
       const sel = ui.selectedId === id

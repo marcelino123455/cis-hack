@@ -7,7 +7,7 @@ import {
 } from 'three'
 import { YARD } from './layout'
 import { env } from './live'
-import { noRaycast } from './Part'
+import { StaticBatch, noRaycast } from './Part'
 import { SCENE_BG, SCENE_GROUND, SCENE_SKY, rng } from './palette'
 import { facadeTexture, windowsTexture } from './textures'
 
@@ -187,7 +187,7 @@ function Streets() {
     if (lampMat.current) lampMat.current.color.setRGB(1.0, 0.82, 0.55).multiplyScalar(0.45 + 0.5 * env.night)
   })
   return (
-    <group>
+    <StaticBatch>
       {/* calzada sur y acera */}
       <mesh position={[0, -0.03, 31]} receiveShadow raycast={noRaycast}>
         <boxGeometry args={[520, 0.06, 13]} />
@@ -219,7 +219,7 @@ function Streets() {
         <sphereGeometry args={[0.3, 10, 8]} />
         <meshBasicMaterial ref={lampMat} color="#ffd29a" toneMapped={false} />
       </instancedMesh>
-    </group>
+    </StaticBatch>
   )
 }
 

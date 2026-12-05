@@ -13,7 +13,9 @@ import {
 } from 'lucide-react'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
+import { EXPLAIN_SIMPLER } from '@shared/chatPrompts'
 import { findingTitle } from '@shared/findingCopy'
+import { Disclosure } from '../hud/kit'
 import { plainShort } from '../plainNames'
 import { useChatStore } from './chatStore'
 import type { ChatMessage, ChatToolChip } from './chatStore'
@@ -85,10 +87,24 @@ function ToolStatusLine({ tools }: { tools: ChatToolChip[] }): JSX.Element | nul
 /** Texto del asistente con los gráficos en su lugar: cada <grafico id="REF"/> se reemplaza por su gráfico.
  *  Los gráficos que el texto no ubica van al final. Mientras llega el texto, se oculta una etiqueta a medio escribir. */
 const CHART_TAG = /<grafico\s+id="([^"]+)"\s*\/?>/g
+
+// La frase compartida conserva todo el cálculo en el historial. En el chat se pliegan los importes de partida y llegada.
+function billAnswerDetails(content: string) {
+  const amounts = content.match(/(\bel recibo (?:subió|bajó) S\/[^\n(]+) \((S\/[^()]+ → S\/[^()]+)\)/)
+  if (!amounts || (content.match(/S\//g)?.length ?? 0) <= 3) return { text: content }
+  const summary = content.replace(amounts[0], amounts[1])
+  const mixed = summary.match(/(Mezcla de causas: [^\n.]+), potencia ([^\n.]+) y otros cargos ([^\n.]+)\./)
+  return {
+    text: mixed ? summary.replace(mixed[0], `${mixed[1]}.`) : summary,
+    totals: amounts[2],
+    otherChanges: mixed ? `Pico de potencia ${mixed[2]}. Peajes y otros cargos ${mixed[3]}.` : undefined,
+  }
+}
+
 function MessageBody({ message }: { message: ChatMessage }): JSX.Element {
   const streaming = Boolean(message.streaming)
   const charts = message.charts ?? []
-  const text = streaming ? message.content.replace(/<g[^>]*$/, '') : message.content
+  const { text, totals, otherChanges } = billAnswerDetails(streaming ? message.content.replace(/<g[^>]*$/, '') : message.content)
   const parts: (string | { ref: string })[] = []
   const placed = new Set<string>()
   let last = 0
@@ -105,6 +121,12 @@ function MessageBody({ message }: { message: ChatMessage }): JSX.Element {
         ? part.trim() && <ChatMarkdown key={i} content={part} streaming={streaming && i === parts.length - 1} />
         : <ChatChart key={part.ref} chart={charts.find((c) => c.ref === part.ref)!.chart} />)}
       {leftovers.map((c, i) => <ChatChart key={c.ref ?? `extra-${i}`} chart={c.chart} />)}
+      {totals && !streaming && (
+        <Disclosure label="Ver más detalle">
+          <p>Importe del recibo de cada mes</p>
+          <ChatMarkdown content={[totals, otherChanges].filter(Boolean).join('\n')} />
+        </Disclosure>
+      )}
     </>
   )
 }
@@ -112,6 +134,7 @@ function MessageBody({ message }: { message: ChatMessage }): JSX.Element {
 interface MessageItemProps {
   message: ChatMessage
   isLast: boolean
+  isLatestCompleted: boolean
   streamingGlobal: boolean
   onSuggestionClick: (question: string) => void
   onRetry: (failedAssistantId: string) => void
@@ -120,10 +143,12 @@ interface MessageItemProps {
 function MessageItem({
   message,
   isLast,
+  isLatestCompleted,
   streamingGlobal,
   onSuggestionClick,
   onRetry,
 }: MessageItemProps): JSX.Element {
+  const offlineMode = useDataset((s) => s.llm === 'offline')
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -145,6 +170,9 @@ function MessageItem({
   const thinkingLabel = message.tools.length === 0 ? 'Vatio está pensando…' : 'Vatio está analizando los datos…'
 
   const suggestions = message.suggestions.slice(0, 3)
+  const sources = message.completed && !message.error ? [
+    ...new Set(message.tools.flatMap(({ source, status }) => status === 'ok' && source ? [source] : [])),
+  ] : []
 
   return (
     <div className="mr-3 space-y-2 rounded-2xl rounded-bl-[6px] border border-line bg-panel-solid px-3.5 py-2.5">
@@ -182,6 +210,31 @@ function MessageItem({
             </div>
           </div>
         </div>
+      )}
+
+      {sources.length > 0 && (
+        <Disclosure label={`Ver fuentes (${sources.length})`}>
+          <ul className="list-disc space-y-1 pl-4 [overflow-wrap:anywhere]">
+            {sources.map((source) => <li key={source}>{source}</li>)}
+          </ul>
+          <p className="mt-2">
+            {sources.every((source) => /^(?:Recibos? de luz|Medidores? )/.test(source))
+              ? 'Las cifras salen de los recibos y medidores de tu tienda.'
+              : 'Estas son las fuentes que consultó Vatio para responder.'}
+          </p>
+        </Disclosure>
+      )}
+
+      {/* Sin modelo (modo local) no puede reformular: ofrecerlo sería prometer algo que no ocurre. */}
+      {isLatestCompleted && !offlineMode && (
+        <button
+          type="button"
+          disabled={streamingGlobal}
+          onClick={() => onSuggestionClick(EXPLAIN_SIMPLER)}
+          className="inline-flex min-h-9 max-w-full cursor-pointer items-center rounded-full px-2.5 py-1 text-left text-[13px] leading-snug text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {EXPLAIN_SIMPLER}
+        </button>
       )}
 
       {isLast && !message.streaming && suggestions.length > 0 && (
@@ -354,6 +407,7 @@ export function ChatDrawer(): JSX.Element {
   )
 
   const onMap = screen === 'map'
+  const latestCompletedId = messages.findLast(({ completed, error, content }) => completed && !error && content.trim())?.id
   const starterQuestions = onMap ? STARTER_QUESTIONS_MAP : STARTER_QUESTIONS_SITE
   const selectedEquipment = !onMap && selectedId ? byId[selectedId] : undefined
   const activeFinding = !onMap && activeFindingId
@@ -450,6 +504,7 @@ export function ChatDrawer(): JSX.Element {
                     key={msg.id}
                     message={msg}
                     isLast={idx === messages.length - 1}
+                    isLatestCompleted={msg.id === latestCompletedId}
                     streamingGlobal={streaming}
                     onSuggestionClick={(q) => void sendMessage(q)}
                     onRetry={handleRetry}
@@ -478,7 +533,7 @@ export function ChatDrawer(): JSX.Element {
                 onKeyDown={handleKeyDown}
                 placeholder="Pregúntale a Vatio…"
                 aria-label="Escribe tu pregunta para Vatio"
-                className="max-h-[120px] min-h-10 flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
+                className="max-h-[120px] min-h-10 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
               />
 
               {streaming ? (

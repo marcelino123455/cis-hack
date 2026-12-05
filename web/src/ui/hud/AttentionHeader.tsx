@@ -6,13 +6,14 @@
  *  - Honestidad y visibilidad del estado del sistema: aviso permanente en tiendas con `connected: false`.
  *  - Control y libertad: conmutador de 1 clic entre «modo atención» y «Ver todo el edificio».
  */
-import { useEffect, useRef } from 'react'
-import { Eye, Info, ListChecks, Target } from 'lucide-react'
+import { useEffect, useMemo, useRef } from 'react'
+import { Eye, Info, ListChecks, Play, Target } from 'lucide-react'
 import { siteById } from '@shared/sites'
 import { useDataset } from '../../data/useDataset'
-import { isAttentionActive } from '../../scene/attention'
+import { isAttentionActive, selectAttentionFoci } from '../../scene/attention'
 import { useUI } from '../../store'
 import { fmtPEN } from '../../theme'
+import { startBriefing, useBriefingOpen } from '../briefing'
 import { AnimatedNumber, cx, useViewport } from './kit'
 import { useHud } from './layout'
 import { EDGE, PANEL_TOP } from './model'
@@ -70,8 +71,14 @@ export function AttentionHeader() {
   const setLeftOpen = useHud((s) => s.setLeftOpen)
   const setTab = useHud((s) => s.setTab)
   const summary = useDataset((s) => s.summary)
-  const findingsCount = useDataset((s) => s.findings.length)
+  const findings = useDataset((s) => s.findings)
+  const findingsCount = findings.length
+  const fociSum = useMemo(() => {
+    const foci = selectAttentionFoci(findings)
+    return { count: foci.length, pen: foci.reduce((total, focus) => total + focus.annualPEN, 0) }
+  }, [findings])
   const demoOffset = useDemoBannerOffset()
+  const briefingOpen = useBriefingOpen()
   const { w } = useViewport()
 
   // Control y libertad: al salir de un detalle (Esc, «Volver a la tienda», cerrar el equipo) la cámara regresa a la vista general,
@@ -126,7 +133,7 @@ export function AttentionHeader() {
     <section
       aria-label="Resumen de ahorro de la tienda"
       className="pointer-events-none absolute z-[24]"
-      style={{ left: EDGE, right: narrow ? EDGE : undefined, top, maxWidth: narrow ? undefined : 480 }}
+      style={{ left: EDGE, right: narrow ? EDGE : undefined, top, maxWidth: narrow ? undefined : 680 }}
     >
       <div
         className="inline-block max-w-full rounded-2xl px-1 py-0.5"
@@ -148,7 +155,15 @@ export function AttentionHeader() {
         </h1>
         <p className={cx('mt-1.5 flex items-center gap-2 text-ink-2', narrow ? 'text-[14px]' : 'text-[15px]')}>
           <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-hot" aria-hidden="true" />
-          <span>Toca un punto rojo para ver qué hacer.</span>
+          {/* El titular suma TODO el ahorro directo, pero el 3D solo marca los mayores: si no cuadra, se dice cuánto suman los rojos. */}
+          {summary && fociSum.count > 0 && fociSum.pen < savingsBase - 0.5 ? (
+            <span>
+              {fociSum.count === 1 ? 'El punto rojo suma' : `Los ${fociSum.count} puntos rojos suman`}{' '}
+              <span className="num font-semibold text-ink">{fmtPEN(fociSum.pen)}</span>. Toca uno para ver qué hacer.
+            </span>
+          ) : (
+            <span>Toca un punto rojo para ver qué hacer.</span>
+          )}
         </p>
       </div>
 
@@ -177,6 +192,17 @@ export function AttentionHeader() {
           <Eye size={16} className="shrink-0" aria-hidden="true" />
           <span>{veryNarrow ? 'Edificio' : 'Ver edificio completo'}</span>
         </button>
+        {/* Para quien llega sin saber qué preguntar: el recorrido cuenta la historia solo, en 4 pasos. */}
+        {findingsCount > 0 && !briefingOpen && (
+          <button
+            type="button"
+            onClick={startBriefing}
+            className="hud-pill hud-pressable inline-flex h-11 items-center gap-2 rounded-[14px] border border-line bg-panel px-4 text-[14px] font-medium text-ink-2 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)] hover:bg-panel-solid hover:text-ink"
+          >
+            <Play size={15} className="shrink-0" aria-hidden="true" />
+            <span>{veryNarrow ? 'Resumen' : 'Resumen en 30 s'}</span>
+          </button>
+        )}
       </div>
     </section>
   )

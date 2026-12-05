@@ -51,7 +51,7 @@ test('se publica una versión completa al cambiar summary.json y se conserva la 
 test('salud, datos y simulación respetan el contrato HTTP', async () => {
   const app = createApp({ loadDataset: loadSample, liveClient: null, voice: createVoiceService({}) })
   const health = await app.request('/api/health')
-  assert.deepEqual(await health.json(), { ok: true, llm: 'offline', dataset: 'sample', voice: false })
+  assert.deepEqual(await health.json(), { ok: true, llm: 'offline', dataset: 'sample', store: 'sqlite', voice: false })
   const root = await app.request('/')
   assert.equal(root.status, 200)
   assert.match(await root.text(), /no la aplicación/)

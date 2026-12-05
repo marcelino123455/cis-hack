@@ -9,7 +9,7 @@ export type Panel = 'overview' | 'findings' | 'equipment' | 'simulator'
 export type Screen = 'map' | 'site'
 
 /** Parámetros de la URL que piden directamente una tienda (enlaces del tablero, capturas, pruebas): saltan el mapa. */
-const DEEP_LINK_PARAMS = ['site', 'select', 'finding', 'view', 'tab', 'welcome', 'intro', 'hudstate', 'left', 'playing']
+const DEEP_LINK_PARAMS = ['site', 'select', 'finding', 'view', 'tab', 'welcome', 'intro', 'hudstate', 'left', 'playing', 'briefing']
 function initialNav(): { screen: Screen; siteId: string } {
   if (typeof window === 'undefined') return { screen: 'map', siteId: PILOT_SITE_ID }
   const q = new URLSearchParams(window.location.search)

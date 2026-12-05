@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BarChart3, Box, Building2, Network, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import type { BiChartResponse, BiChartSpec } from '@shared/bi'
+import { measuredCostCopy } from '@shared/chartCopy'
 import type { Bill, Equipment, Summary } from '@shared/types'
 import { monthFacts, monthLongLabel, monthRangeDates, type MonthFacts } from '@shared/months'
 import { api } from '../data/api'
@@ -86,7 +87,8 @@ function Kpis({ summary: s, fact, bill }: { summary: Summary; fact?: MonthFacts;
 function ChartCard({ result, context, onEdit, onRemove, compact, title }: {
   result: BiChartResponse; context: NavContext; onEdit: () => void; onRemove?: () => void; compact?: boolean; title?: string
 }) {
-  const { chart } = result
+  // Corrige también el rótulo de los gráficos guardados en «Mi tablero» antes de que existiera el aviso de costo estimado.
+  const chart = measuredCostCopy(result.chart)
   // Los gráficos de hallazgos (fixed) no salen de las mediciones: sin enlaces a equipos ni edición.
   const equipmentHref = chart.fixed ? undefined : (id: string) => chartBuildingHref(chart, context, id)
   return (
@@ -344,7 +346,14 @@ export default function BiApp() {
           <section aria-label="Panorama de la tienda" className="bi-panorama">
             {details && (
               <div className="bi-panorama-top">
-                <MonthStory facts={details.facts} month={month} ready={!!monthly} onChange={changeMonth} />
+                <MonthStory
+                  facts={details.facts}
+                  bills={details.bills}
+                  fx={details.summary.money.fxPENperUSD}
+                  month={month}
+                  ready={!!monthly}
+                  onChange={changeMonth}
+                />
                 <div key={month ?? 'all'} className={cx('min-w-0', animateMonth && 'bi-period-enter')}>
                   <Kpis summary={details.summary} fact={fact} bill={bill} />
                 </div>

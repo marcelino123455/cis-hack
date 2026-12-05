@@ -138,11 +138,13 @@ export function buildModel(d: {
   for (const e of Object.values(byId)) if (e.parentId) (childrenOf[e.parentId] ??= []).push(e.id)
 
   // Cabeceras de cada grupo: equipos medidos cuyo padre no es del mismo grupo medido (evita sumar dos veces).
+  // Las llaves de transferencia (red normal / emergencia) no son cabecera: la sede mide TG-TR1 + TG-TR2 + TGE, igual
+  // que el pipeline y el servidor (MAIN_FEEDS). Si no, el total del mes no cuadra con el resumen ni con el chat.
   const headers: Record<MainGroup, string[]> = { hvac: [], lighting: [], emergency: [] }
   for (const e of Object.values(byId)) {
-    if (!e.measured || !(MAIN_GROUPS as string[]).includes(e.group)) continue
+    if (!e.measured || e.kind === 'transfer' || !(MAIN_GROUPS as string[]).includes(e.group)) continue
     const parent = e.parentId ? byId[e.parentId] : undefined
-    if (parent && parent.measured && parent.group === e.group) continue
+    if (parent && parent.measured && parent.kind !== 'transfer' && parent.group === e.group) continue
     headers[e.group as MainGroup].push(e.id)
   }
 
@@ -184,11 +186,10 @@ export function buildModel(d: {
     if (!m) return null
     return monthIdx >= 0 ? (m[monthIdx] ?? null) : m.reduce((a, b) => a + b, 0)
   }
+  // Costo variable estimado = kWh × precio marginal (el del mes elegido o el del periodo). Es la MISMA base que usa el chat
+  // (`get_equipment.estimatedVariableCostPEN`); el valor «todo incluido» del resumen (topEquipment.costPEN) prorratea el recibo
+  // completo y daba otra cifra para el mismo equipo según se eligiera o no un mes.
   const costPEN = (id: string) => {
-    if (monthIdx < 0) {
-      const top = summary.topEquipment.find((t) => t.id === id)
-      if (top) return top.costPEN
-    }
     const e = energyKwh(id)
     return e === null ? null : e * marginalPricePEN
   }

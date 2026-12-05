@@ -3,10 +3,12 @@ import { plainFinding } from '../../../shared/findingCopy.js'
 import { findSite, portfolio, SITES, siteById, siteFigures } from '../../../shared/sites.js'
 import { z } from 'zod'
 import type { ChatEvent, UiAction } from '../../../shared/types.js'
+import { bridgeSentence, buildBillBridge } from '../../../shared/billBridge.js'
 import { isMonthKey, MONTH_RE, monthLongLabel } from '../../../shared/months.js'
 import { datasetMonths, profilesForMonth, type Dataset } from '../dataset.js'
 import { HOUR_MS, clock, limaStart, sum } from '../series.js'
 import { actionLabels, simulate, simRequestSchema } from '../simulate.js'
+import { inspectCircuit } from './circuit.js'
 import { biSpecSchema, buildChart, buildFindingEvidenceChart, buildFindingsChart } from '../bi/charts.js'
 import type { BiChartSpec } from '../../../shared/bi.js'
 
@@ -18,18 +20,28 @@ function tool<S extends z.ZodType, R>(
   description: string,
   label: (data: Dataset, input: unknown) => string,
   execute: (ctx: ToolContext, args: z.output<S>) => R,
+  source?: (data: Dataset, args: z.output<S>) => string | undefined,
 ) {
-  return { schema, description, label, execute: (ctx: ToolContext, input: unknown) => {
-    const parsed = schema.safeParse(input)
-    if (!parsed.success) throw new Error('Revisa los parámetros de la herramienta.')
-    return execute(ctx, parsed.data)
-  } }
+  return {
+    schema, description, label,
+    source: source && ((data: Dataset, input: unknown) => {
+      const parsed = schema.safeParse(input)
+      if (parsed.success) return source(data, parsed.data)
+    }),
+    execute: (ctx: ToolContext, input: unknown) => {
+      const parsed = schema.safeParse(input)
+      if (!parsed.success) throw new Error('Revisa los parámetros de la herramienta.')
+      return execute(ctx, parsed.data)
+    },
+  }
 }
 
 const noArgs = z.strictObject({})
 const equipmentId = z.string().min(1).describe('ID del equipo en el catálogo.')
 const oneEquipment = z.strictObject({ equipmentId })
 const equipmentIds = z.array(equipmentId).min(1).max(8)
+/** Un tablero con todos sus circuitos (el del aire: 1 + 8) o una ruta completa desde la red no caben en 8: todo el catálogo cabe. */
+const highlightIds = z.array(equipmentId).min(1).max(23)
 const dayType = z.enum(['weekday', 'weekend']).describe('Día laborable o fin de semana.')
 const monthKey = z.string().regex(MONTH_RE).describe('Mes en formato AAAA-MM.')
 const hour = z.number().min(0).max(24)
@@ -61,6 +73,20 @@ function labelEquipment(prefix: string) {
   }
 }
 
+function meterSource(data: Dataset, { equipmentId }: { equipmentId: string }) {
+  const equipment = data.catalog.equipment.find(({ id }) => id === equipmentId)
+  if (!equipment?.measured) return undefined
+  if (equipment.kind === 'chiller') return `Medidor del ${equipment.name.replace(/^chiller/i, 'aire acondicionado')}`
+  if (equipment.kind === 'lighting') return `Medidor de las luces del piso ${equipment.floor}`
+  return labelEquipment('Medidor de')(data, { equipmentId })
+}
+
+function receiptSource(months: string[]) {
+  const names = [...new Set(months)].map((month) => monthLongLabel(month).toLowerCase())
+  const period = new Intl.ListFormat('es').format(names)
+  return `${names.length === 1 ? 'Recibo de luz' : 'Recibos de luz'}${period ? ` de ${period}` : ''}`
+}
+
 function equipmentStats(data: Dataset, id: string) {
   const { csvPoint: _csvPoint, rawUnit: _rawUnit, ...equipment } = lookup(data, id)
   const record = data.monthly.points[id]
@@ -82,6 +108,15 @@ function finding(data: Dataset, id: string) {
   return found
 }
 
+function billBridgeFields(data: Dataset, fromMonth: string, toMonth: string) {
+  const bridge = buildBillBridge(data.bills, fromMonth, toMonth, data.summary.money.fxPENperUSD)
+  if (!bridge) return {}
+  const { fromPEN, toPEN, steps, dominant } = bridge
+  return { puenteRecibo: { fromMonth, toMonth, fromPEN, toPEN, steps, dominant, frase: bridgeSentence(bridge) } }
+}
+
+const billBridgeGuide = ' Para explicar por qué cambió el RECIBO usa puenteRecibo. La diferencia de kWh por equipo explica qué equipos consumieron distinto, no el recibo.'
+
 export const portfolioNote = 'Cifras de demostración, salvo la tienda piloto (Centro Cívico), que usa datos de muestra reales.'
 export const exampleSiteNote = 'Cifras de demostración. El edificio que verás es la maqueta de la tienda piloto.'
 
@@ -101,7 +136,8 @@ export const definitions = {
           illustrative: figures.illustrative,
         })),
       }
-    }),
+    },
+    () => 'Mapa de tiendas'),
   open_site: tool(z.strictObject({ site: z.string().trim().min(1).max(180) }),
     'Abre una tienda nombrada por la persona y devuelve sus recomendaciones. Para una tienda ilustrativa se muestra la maqueta piloto.',
     () => 'Buscando la tienda en el mapa',
@@ -120,7 +156,8 @@ export const definitions = {
           }),
         }),
       }
-    }),
+    },
+    (_data, { site }) => findSite(site)?.connected ? 'Mapa de tiendas y recomendaciones de ahorro' : 'Mapa de tiendas'),
   show_portfolio: tool(z.strictObject({ siteIds: z.array(z.string().min(1)).max(SITES.length).optional() }),
     'Vuelve al mapa de tiendas. Usa los IDs del orden de pérdidas si la persona pide resaltarlas.',
     () => 'Mostrando el mapa de tiendas',
@@ -136,26 +173,61 @@ export const definitions = {
       site: data.catalog.site,
       equipment: data.catalog.equipment.map(({ csvPoint: _csvPoint, rawUnit: _rawUnit, ...entry }) => entry),
       topology: data.topology,
-    })),
+    }),
+    () => 'Diagrama eléctrico de la tienda'),
+  inspect_circuit: tool(z.strictObject({
+    mode: z.enum(['children', 'supply', 'outage', 'meters']).describe(
+      'children = qué equipos cuelgan de un tablero o equipo; supply = de dónde recibe energía; outage = qué pasa si ese equipo falla; meters = puntos de medición de la tienda.'),
+    equipment: z.string().trim().min(1).max(80).optional().describe(
+      'Equipo o tablero con las palabras de la persona («tablero de aire», «TR-2», «chiller 1», «generador») o su ID. Omítelo en meters.'),
+    show: z.boolean().optional().describe('true (por defecto): abre el diagrama unifilar y resalta lo consultado. false: solo consulta.'),
+  }),
+    'Consulta el diagrama unifilar con datos exactos y sin doble conteo: qué hay conectado en un tablero (children), de dónde recibe energía un equipo (supply), qué se queda sin luz y qué conserva respaldo si algo falla (outage) y cuáles son los puntos de medición (meters). Acepta el nombre en lenguaje natural o el ID, y devuelve una frase lista para la gerencia.',
+    (_data, input) => {
+      const mode = value(input, 'mode')
+      return mode === 'supply' ? 'Siguiendo de dónde recibe energía'
+        : mode === 'outage' ? 'Revisando qué pasaría si falla'
+        : mode === 'meters' ? 'Revisando los puntos de medición'
+        : 'Revisando qué hay conectado'
+    },
+    async ({ data, ui }, { mode, equipment, show = true }) => {
+      const result = inspectCircuit(data, mode, equipment)
+      if (show && result.ok && result.nodos.length) {
+        const name = result.equipo?.name ?? 'la tienda'
+        const label = mode === 'supply' ? `De dónde recibe energía: ${name}`
+          : mode === 'outage' ? `Si falla: ${name}`
+          : mode === 'meters' ? 'Puntos de medición'
+          : `Conectado a: ${name}`
+        await ui({ type: 'set_view', view: 'unifilar' })
+        await ui({ type: 'highlight', equipmentIds: result.nodos.slice(0, 23), label: label.slice(0, 100) })
+      }
+      return result
+    },
+    () => 'Diagrama eléctrico de la tienda'),
   get_summary: tool(noArgs,
     'Devuelve el gasto de la sede, el consumo por grupo, el horario estimado, la demanda, los ahorros en rango y la cobertura frente al recibo.',
     () => 'Revisando el gasto y el consumo de la tienda',
-    ({ data }) => data.summary),
+    ({ data }) => data.summary,
+    () => 'Recibos de luz y medidores de la tienda'),
   get_equipment: tool(oneEquipment,
     'Consulta el consumo del periodo, porcentaje de la energía medida, costo variable estimado, perfil típico y equipos conectados al punto. Los tableros incluyen sus circuitos.',
     labelEquipment('Revisando el consumo de'),
-    ({ data }, { equipmentId }) => equipmentStats(data, equipmentId)),
+    ({ data }, { equipmentId }) => equipmentStats(data, equipmentId),
+    (data, args) => meterSource(data, args) ?? 'Catálogo de equipos'),
   get_profile: tool(z.strictObject({ equipmentId, dayType, month: monthKey.optional() }),
     'Lee los 24 valores horarios de potencia (kW) para un día típico laborable o de fin de semana. Omite el mes para usar todo el periodo. Devuelve null si no hay perfil.',
     labelEquipment('Consultando el perfil horario de'),
     ({ data }, { equipmentId, dayType, month }) => ({
       equipment: lookup(data, equipmentId).name, dayType, month: month ?? null,
       kw: profilesForMonth(data, month)[equipmentId]?.[dayType] ?? null,
-    })),
+    }),
+    meterSource),
   compare_equipment: tool(z.strictObject({ equipmentIds: equipmentIds.min(2) }),
     'Compara dos o más equipos por consumo del periodo y costo variable estimado. Evita sumar tableros y sus hijos.',
     () => 'Comparando el consumo de los equipos',
-    ({ data }, { equipmentIds }) => equipmentIds.map((id) => equipmentStats(data, id))),
+    ({ data }, { equipmentIds }) => equipmentIds.map((id) => equipmentStats(data, id)),
+    (data, { equipmentIds }) => equipmentIds.some((equipmentId) => meterSource(data, { equipmentId }))
+      ? 'Medidores de los equipos comparados' : 'Catálogo de equipos'),
   get_bill: tool(z.strictObject({ month: monthKey.optional()
     .describe('Mes AAAA-MM. Omite el campo para ver todos los recibos.') }),
     'Consulta los recibos, sus cargos, demanda, exceso de energía reactiva y observaciones. Incluye sus monedas.',
@@ -164,36 +236,63 @@ export const definitions = {
       const bills = data.bills.filter((bill) => !month || bill.month === month)
       if (!bills.length) throw new Error('No hay recibos para ese periodo.')
       return bills.map(({ file: _file, ...bill }) => bill)
-    }),
+    },
+    (_data, { month }) => receiptSource(month ? [month] : [])),
   get_month_facts: tool(z.strictObject({ month: monthKey.optional() }),
-    'Lee lo que dice el recibo del mes indicado, o todos si omites el mes: total sin IGV (soles), energía facturada (MWh), precio de la energía (dólares por MWh), costo estimado por kWh evitado (soles), mayor pico de potencia (kW) y cuándo ocurrió, si está disponible. El recibo no explica por qué cambió el precio.',
+    'Lee lo que dice el recibo del mes indicado, o todos si omites el mes: total sin IGV (soles), energía facturada (MWh), precio de la energía (dólares por MWh), costo estimado por kWh evitado (soles), mayor pico de potencia (kW) y cuándo ocurrió, si está disponible. Incluye la comparación con el primer recibo cuando se indica otro mes.' + billBridgeGuide,
     (_data, input) => {
       const month = value(input, 'month')
       return isMonthKey(month) ? `Leyendo el recibo de ${monthLongLabel(month).toLowerCase()}` : 'Comparando los recibos por mes'
     },
-    ({ data }, { month }) => datasetMonths(data).facts.filter((fact) => !month || fact.month === month).map((fact) => {
-      const bill = data.bills.find((entry) => entry.month === fact.month)!
-      return {
-        month: fact.month,
-        monthName: monthLongLabel(fact.month),
-        billPEN: fact.billPEN,
-        energyMWh: fact.energyMWh,
-        energyPriceUSDperMWh: bill.energyPriceUSDperMWh ?? null,
-        marginalPENperKwh: fact.marginalPENperKwh,
-        maxDemandKw: fact.maxDemandKw,
-        maxDemandAt: (bill.maxDemandHpKw >= bill.maxDemandHfpKw ? bill.maxDemandHpAt : bill.maxDemandHfpAt) ?? null,
-      }
-    })),
+    ({ data }, { month }) => {
+      const { facts } = datasetMonths(data)
+      const firstMonth = facts[0]?.month
+      return facts.filter((fact) => !month || fact.month === month).map((fact) => {
+        const bill = data.bills.find((entry) => entry.month === fact.month)!
+        return {
+          month: fact.month,
+          monthName: monthLongLabel(fact.month),
+          billPEN: fact.billPEN,
+          energyMWh: fact.energyMWh,
+          energyPriceUSDperMWh: bill.energyPriceUSDperMWh ?? null,
+          marginalPENperKwh: fact.marginalPENperKwh,
+          maxDemandKw: fact.maxDemandKw,
+          maxDemandAt: (bill.maxDemandHpKw >= bill.maxDemandHfpKw ? bill.maxDemandHpAt : bill.maxDemandHfpAt) ?? null,
+          ...(month && firstMonth && month !== firstMonth ? billBridgeFields(data, firstMonth, month) : {}),
+        }
+      })
+    },
+    (data, { month }) => {
+      if (!month) return receiptSource([])
+      const firstMonth = datasetMonths(data).facts[0]?.month
+      if (!data.bills.some((bill) => bill.month === month)) return undefined
+      const comparison = firstMonth && firstMonth !== month && billBridgeFields(data, firstMonth, month).puenteRecibo
+      return receiptSource(comparison ? [comparison.fromMonth, comparison.toMonth] : [month])
+    }),
   compare_months: tool(z.strictObject({ monthA: monthKey, monthB: monthKey }),
-    'Compara dos meses con datos medidos por equipo: energía (kWh) y kWh por día de cada tablero general (aire, iluminación, emergencia) y de sus equipos, con la diferencia y el porcentaje, ordenados por cuánto explican el cambio. Incluye lo que dice el recibo de cada mes (MWh facturados, total en soles y precio de la energía). Úsala para explicar POR QUÉ un mes consumió más o menos que otro.',
+    'Compara dos meses con datos medidos por equipo: energía (kWh) y kWh por día de cada tablero general (aire, iluminación, emergencia) y de sus equipos, ordenados por cuánto cambió su consumo. Incluye lo que dice el recibo de cada mes (MWh facturados, total en soles y precio de la energía).' + billBridgeGuide,
     (_data, input) => {
       const a = value(input, 'monthA'), b = value(input, 'monthB')
       return isMonthKey(a) && isMonthKey(b) ? `Comparando ${monthLongLabel(a).toLowerCase()} con ${monthLongLabel(b).toLowerCase()}` : 'Comparando dos meses'
     },
     ({ data }, { monthA, monthB }) => {
       const ia = data.monthly.months.indexOf(monthA), ib = data.monthly.months.indexOf(monthB)
-      if (ia < 0 || ib < 0) throw new Error(`Solo hay mediciones de ${data.monthly.months.join(', ')}.`)
       const days = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()
+      const bill = (m: string) => {
+        const f = datasetMonths(data).facts.find((x) => x.month === m)
+        return f ? { month: m, billedMWh: f.energyMWh, billPEN: f.billPEN, energyPriceUSDperMWh: data.bills.find((x) => x.month === m)?.energyPriceUSDperMWh ?? null } : null
+      }
+      const recibos = { A: bill(monthA), B: bill(monthB) }
+      const bridge = billBridgeFields(data, monthA, monthB)
+      if (ia < 0 || ib < 0) {
+        if (!recibos.A || !recibos.B) throw new Error(`Solo hay mediciones de ${data.monthly.months.join(', ')}.`)
+        // Los recibos aún permiten explicar el cambio si algún mes carece de mediciones por equipo.
+        return {
+          monthA, monthB, daysA: days(monthA), daysB: days(monthB), recibos, ...bridge,
+          totalMedidoKwh: null, tablerosGenerales: [], equiposQueMasCambiaron: [],
+          nota: 'Faltan mediciones por equipo para alguno de los meses comparados.',
+        }
+      }
       const r = (v: number, d = 0) => Math.round(v * 10 ** d) / 10 ** d
       const row = (id: string) => {
         const p = data.monthly.points[id]
@@ -207,22 +306,24 @@ export const definitions = {
         .filter((e) => e.parentId && ['tg-tr2', 'tg-tr1', 'tge'].includes(e.parentId))
         .map((e) => row(e.id)).filter((x) => x !== null)
         .sort((x, y) => Math.abs(y.deltaKwh) - Math.abs(x.deltaKwh)).slice(0, 6)
-      const bill = (m: string) => {
-        const f = datasetMonths(data).facts.find((x) => x.month === m)
-        return f ? { month: m, billedMWh: f.energyMWh, billPEN: f.billPEN, energyPriceUSDperMWh: data.bills.find((x) => x.month === m)?.energyPriceUSDperMWh ?? null } : null
-      }
       const measuredA = heads.reduce((s, h) => s + h.kwhA, 0), measuredB = heads.reduce((s, h) => s + h.kwhB, 0)
       return {
         monthA, monthB, daysA: days(monthA), daysB: days(monthB),
         totalMedidoKwh: { A: r(measuredA), B: r(measuredB), delta: r(measuredB - measuredA), deltaPct: r((measuredB - measuredA) / measuredA * 100, 1) },
         tablerosGenerales: heads,
         equiposQueMasCambiaron: children,
-        recibos: { A: bill(monthA), B: bill(monthB) },
+        recibos,
+        ...bridge,
         nota: 'Los tableros generales ya incluyen a sus equipos: no los sumes con ellos. Lo medido cubre ~82 % de lo facturado.',
       }
+    },
+    (data, { monthA, monthB }) => {
+      const months = [monthA, monthB].filter((month) => data.bills.some((bill) => bill.month === month))
+      if (months.length === 2 && [monthA, monthB].some((month) => !data.monthly.months.includes(month))) return receiptSource(months)
+      return months.length ? `${receiptSource(months)} y medidores de la tienda` : 'Medidores de la tienda'
     }),
   forecast_month: tool(z.strictObject({ month: monthKey.describe('Mes a proyectar (AAAA-MM). Si ya hay recibo de ese mes, se usa solo la historia anterior y se compara con lo real.') }),
-    'Proyecta la energía facturada (MWh) de un mes con un método fijo y reproducible: tendencia lineal de los meses anteriores y promedio de los últimos 3 meses; devuelve ambos, un valor central y un rango, y el valor real con el error si ya existe. Úsala para cualquier pregunta de proyección o pronóstico.',
+    'Proyecta la energía facturada (MWh) de un mes con un método fijo y reproducible: ritmo diario del último mes por los días del mes a proyectar (valor central); la tendencia lineal y el promedio de 3 meses van como referencia y definen el rango. Devuelve también el valor real con el error si ya existe y la prueba del método sobre los meses anteriores. Úsala para cualquier pregunta de proyección o pronóstico.',
     (_data, input) => {
       const m = value(input, 'month')
       return isMonthKey(m) ? `Proyectando el consumo de ${monthLongLabel(m).toLowerCase()}` : 'Proyectando el consumo'
@@ -238,20 +339,33 @@ export const definitions = {
       const steps = (Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))) - (Number(history[n - 1].month.slice(0, 4)) * 12 + Number(history[n - 1].month.slice(5, 7)))
       const trend = my + slope * (n - 1 + steps - mx)
       const last3 = ys.slice(-3).reduce((a, b) => a + b, 0) / 3
-      const central = (trend + last3) / 2
+      const dim = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()
+      // Valor central: el ritmo diario del último mes por los días del mes a proyectar. Es el más fácil de explicar a una
+      // gerencia («al ritmo de agosto, setiembre consumiría…») y el que mejor acierta al probarlo contra los meses ya conocidos.
+      const lastMonth = history[n - 1]
+      const daily = lastMonth.energyMWh / dim(lastMonth.month) * dim(month)
+      const central = daily
       const actual = facts.find((f) => f.month === month)?.energyMWh ?? null
       const r1 = (v: number) => Math.round(v * 10) / 10
+      // Prueba del mismo método sobre los meses anteriores: cada mes proyectado con solo el mes previo.
+      const prueba = facts.flatMap((f, i) => i > 0 && f.month < month
+        ? [{ month: f.month, proyectadoMWh: r1(facts[i - 1].energyMWh / dim(facts[i - 1].month) * dim(f.month)), realMWh: r1(f.energyMWh),
+          errorPct: r1((facts[i - 1].energyMWh / dim(facts[i - 1].month) * dim(f.month) - f.energyMWh) / f.energyMWh * 100) }]
+        : [])
       return {
         month, unidad: 'MWh facturados en el recibo',
         mesesUsados: history.map((f) => ({ month: f.month, MWh: f.energyMWh })),
-        metodo: 'Promedio de dos métodos: (1) recta de tendencia de los meses usados; (2) promedio de los últimos 3 meses. El rango va del menor al mayor de los dos.',
+        metodo: `Ritmo diario del último mes (${r1(lastMonth.energyMWh / dim(lastMonth.month))} MWh por día en ${monthLongLabel(lastMonth.month).toLowerCase()}) por los ${dim(month)} días del mes proyectado. La tendencia lineal y el promedio de 3 meses van como referencia y definen el rango.`,
         tendenciaMWhPorMes: r1(slope),
-        proyeccionTendenciaMWh: r1(trend), proyeccionPromedio3MWh: r1(last3),
-        proyeccionCentralMWh: r1(central), rangoMWh: [r1(Math.min(trend, last3)), r1(Math.max(trend, last3))],
+        proyeccionRitmoDiarioMWh: r1(daily), proyeccionTendenciaMWh: r1(trend), proyeccionPromedio3MWh: r1(last3),
+        proyeccionCentralMWh: r1(central), rangoMWh: [r1(Math.min(trend, last3, daily)), r1(Math.max(trend, last3, daily))],
         realMWh: actual, errorPct: actual ? r1((central - actual) / actual * 100) : null,
+        pruebaEnMesesAnteriores: prueba,
+        errorMedioAbsolutoPct: prueba.length ? r1(prueba.reduce((s, p) => s + Math.abs(p.errorPct), 0) / prueba.length) : null,
         precioReferenciaPENporKwh: datasetMonths(data).facts.at(-1)?.marginalPENperKwh ?? null,
       }
-    }),
+    },
+    () => 'Recibos de luz del periodo histórico'),
   show_chart: tool(z.strictObject({
     finding: findingId.optional().describe('ID de un hallazgo: muestra su evidencia (hoy frente a lo propuesto, o el dato del recibo que lo resume).'),
     preset: z.enum(['hallazgos']).optional().describe('«hallazgos» = ahorro estimado de todos los hallazgos juntos (resumen).'),
@@ -266,24 +380,32 @@ export const definitions = {
       const ref = id ?? preset ?? `g${[...JSON.stringify(spec)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).slice(0, 5)}`
       await ui({ type: 'chart', chart, ref })
       return { ref, colocar: `<grafico id="${ref}"/>`, titulo: chart.spec.title, unidad: chart.unit, totales: chart.totals.slice(0, 8), valores: chart.labels.length <= 31 ? Object.fromEntries(chart.series.slice(0, 6).map((se) => [se.label, Object.fromEntries(chart.labels.map((l, i) => [l, se.values[i]]))])) : 'muchos puntos: usa los totales', nota: chart.note }
+    },
+    (_data, { finding, preset }) => {
+      if (finding === 'reactive-charge' || finding === 'energy-price-spike') return 'Recibos de luz'
+      if (finding === 'coverage-gap') return 'Recibos de luz y medidores de la tienda'
+      return preset || finding ? 'Análisis de las oportunidades de ahorro' : 'Medidores de los equipos del gráfico'
     }),
   list_findings: tool(z.strictObject({ limit: z.number().int().min(1).max(20).optional() }),
     'Enumera los hallazgos por prioridad con su rango de ahorro, esfuerzo y nivel de confianza.',
     () => 'Ordenando las oportunidades de ahorro',
     ({ data }, { limit }) => [...data.findings].sort((a, b) => a.rank - b.rank).slice(0, limit)
       .map(({ id, rank, title, category, equipmentIds, savings, effort, confidence }) =>
-        ({ id, rank, title, category, equipmentIds, savings, effort, confidence }))),
+        ({ id, rank, title, category, equipmentIds, savings, effort, confidence })),
+    () => 'Análisis de las oportunidades de ahorro'),
   get_finding: tool(z.strictObject({ findingId }),
     'Lee el detalle de un hallazgo: explicación, evidencias, acciones, supuestos y cálculo.',
     () => 'Revisando el detalle del hallazgo',
-    ({ data }, { findingId }) => finding(data, findingId)),
+    ({ data }, { findingId }) => finding(data, findingId),
+    () => 'Análisis de las oportunidades de ahorro'),
   simulate_saving: tool(simRequestSchema,
     'Calcula el ahorro anual sin IGV de un escenario. Usa hours con chiller_late_start, chiller_early_stop y lights_off_hours; percent de 0 a 100 con night_baseload_cut; kw con peak_shave; {} con power_factor_fix. El resultado es una estimación condicional, no un ahorro garantizado.',
     (_data, input) => {
       const result = simRequestSchema.safeParse(input)
       return result.success ? `Simulando qué pasa al ${actionLabels[result.data.action]}` : 'Revisando el escenario de ahorro'
     },
-    ({ data }, request) => simulate(data, request)),
+    ({ data }, request) => simulate(data, request),
+    (_data, { action }) => action === 'power_factor_fix' ? 'Simulador de ahorro y recibos de luz' : 'Simulador de ahorro'),
   query_period: tool(z.strictObject({
     equipmentId,
     startDate: z.iso.date().describe('Primera fecha AAAA-MM-DD, incluida, en Lima.'),
@@ -318,8 +440,68 @@ export const definitions = {
         peakKw = peakKw === null ? kw : Math.max(peakKw, kw)
       }
       const requestedHours = (upper - lower) / (24 * HOUR_MS) * (toHour - fromHour)
-      return { kwh: availableHours ? kwh : null, avgKw: availableHours ? kwh / availableHours : null, peakKw, availableHours, hoursInDataset, requestedHours }
-    }),
+      // Si la ventana es un mes calendario completo, el total «oficial» del mes (el del tablero, el HUD y el chat) estima las horas
+      // sin lectura; `kwh` solo suma las horas con lectura. Se entregan los dos, rotulados, para que no se mezclen entre respuestas.
+      const month = startDate.slice(0, 7)
+      const monthEnd = `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`
+      const fullMonth = startDate === `${month}-01` && endDate === monthEnd && fromHour === 0 && toHour === 24
+      const monthIndex = data.monthly.months.indexOf(month)
+      const monthlyKwh = fullMonth && monthIndex >= 0 ? data.monthly.points[equipmentId]?.kwh[monthIndex] : undefined
+      return {
+        kwh: availableHours ? kwh : null, avgKw: availableHours ? kwh / availableHours : null, peakKw, availableHours, hoursInDataset, requestedHours,
+        ...(monthlyKwh != null ? { totalMensualKwh: Math.round(monthlyKwh), nota: 'Para el mes completo cita totalMensualKwh (estima las horas sin lectura, es el que ve la gerencia en todo el producto). kwh solo suma las horas con lectura.' }
+          : availableHours < hoursInDataset ? { nota: 'kwh suma solo las horas con lectura; faltan lecturas en parte de la ventana: dilo.' } : {}),
+      }
+    },
+    meterSource),
+  find_readings: tool(z.strictObject({
+    equipmentId,
+    startDate: z.iso.date().describe('Primera fecha AAAA-MM-DD, incluida, en Lima.'),
+    endDate: z.iso.date().describe('Última fecha AAAA-MM-DD, incluida, en Lima.'),
+    fromHour: hour.optional().describe('Hora inicial diaria, incluida (0 al omitirla). «A las 3 de la madrugada» = fromHour 3 y toHour 4.'),
+    toHour: hour.optional().describe('Hora final diaria, excluida (24 al omitirla).'),
+    aboveKw: z.number().min(0).optional().describe('Solo horas con potencia MAYOR que este umbral en kW. «Pasó de 25 kW» o «superó 25 kW» = aboveKw 25.'),
+    belowKw: z.number().min(0).optional().describe('Solo horas con potencia MENOR que este umbral en kW.'),
+    limit: z.number().int().min(1).max(50).optional().describe('Máximo de horas a listar (30 por defecto, en orden cronológico).'),
+  }),
+    'Lista las horas concretas (fecha, hora de Lima y kW) en que un equipo superó o no llegó a un umbral de potencia, dentro de un rango de fechas y una franja diaria. Úsala para «¿qué días…?», «¿cuándo pasó de X kW?», «¿cuántas veces…?». Devuelve cuántas horas cumplen, las fechas distintas, el listado y cuántas lecturas faltan.',
+    labelEquipment('Buscando cuándo ocurrió en'),
+    ({ data }, { equipmentId, startDate, endDate, fromHour = 0, toHour = 24, aboveKw, belowKw, limit = 30 }) => {
+      const equipment = lookup(data, equipmentId)
+      if (startDate > endDate || fromHour >= toHour) throw new Error('El inicio debe ir antes del fin.')
+      if (aboveKw === undefined && belowKw === undefined) throw new Error('Indica un umbral de potencia (aboveKw o belowKw); para totales usa query_period.')
+      const series = data.hourly.kw[equipmentId]
+      const start = limaStart(data.hourly)
+      const lower = Date.parse(startDate)
+      const upper = Date.parse(endDate) + 24 * HOUR_MS
+      const r1 = (v: number) => Math.round(v * 10) / 10
+      const matches: { fecha: string; hora: string; kw: number }[] = []
+      let withReading = 0, withoutReading = 0
+      for (let index = 0; index < data.hourly.hours; index++) {
+        const time = start + index * HOUR_MS
+        if (time < lower || time >= upper) continue
+        const date = new Date(time)
+        const hour = date.getUTCHours()
+        if (hour < fromHour || hour >= toHour) continue
+        const kw = series?.[index]
+        if (kw == null) { withoutReading++; continue }
+        withReading++
+        if ((aboveKw === undefined || kw > aboveKw) && (belowKw === undefined || kw < belowKw)) {
+          matches.push({ fecha: date.toISOString().slice(0, 10), hora: `${String(hour).padStart(2, '0')}:00`, kw: r1(kw) })
+        }
+      }
+      return {
+        equipo: equipment.name,
+        criterio: { desde: startDate, hasta: endDate, franjaHoras: [fromHour, toHour], ...(aboveKw !== undefined ? { mayorQueKw: aboveKw } : {}), ...(belowKw !== undefined ? { menorQueKw: belowKw } : {}) },
+        horasQueCumplen: matches.length,
+        horasConLectura: withReading,
+        horasSinLectura: withoutReading,
+        fechasDistintas: [...new Set(matches.map((m) => m.fecha))],
+        listado: matches.slice(0, limit),
+        ...(matches.length > limit ? { sinListar: matches.length - limit } : {}),
+      }
+    },
+    meterSource),
   focus_equipment: tool(oneEquipment,
     'Mueve la cámara y selecciona el equipo indicado.',
     labelEquipment('Acercando la cámara a'),
@@ -328,9 +510,9 @@ export const definitions = {
       await ui({ type: 'focus', equipmentId })
     }),
   highlight_equipment: tool(z.strictObject({
-    equipmentIds, label: z.string().max(100).optional().describe('Etiqueta breve de lo resaltado en la maqueta.'),
+    equipmentIds: highlightIds, label: z.string().max(100).optional().describe('Etiqueta breve de lo resaltado en la maqueta.'),
   }),
-    'Resalta en la maqueta hasta ocho equipos por ID.',
+    'Resalta en la maqueta (y en el unifilar) varios equipos por ID, hasta 23: p. ej. un tablero con todos sus circuitos o la ruta desde la red.',
     () => 'Resaltando los equipos en la maqueta',
     async ({ data, ui }, args) => {
       args.equipmentIds.forEach((id) => lookup(data, id))
@@ -420,7 +602,8 @@ export function createToolRunner(data: Dataset, emit: Emit, signal: AbortSignal)
   async function invoke(name: string, input: unknown, id = `vatio-${++counter}`) {
     signal.throwIfAborted()
     const def = Object.hasOwn(definitions, name) ? definitions[name as ToolName] : undefined
-    await emit({ type: 'tool_start', id, name, label: def?.label(data, input) ?? 'Revisando la consulta' })
+    const source = def?.source?.(data, input)
+    await emit({ type: 'tool_start', id, name, label: def?.label(data, input) ?? 'Revisando la consulta', ...(source ? { source } : {}) })
     try {
       if (!def) throw new Error('La herramienta solicitada no está disponible.')
       const value = await def.execute({

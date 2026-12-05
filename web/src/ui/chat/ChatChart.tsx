@@ -5,6 +5,8 @@ import { Check, LayoutDashboard, Pencil, Plus } from 'lucide-react'
 import type { BiChart as Chart, BiChartResponse } from '@shared/bi'
 import { BiChart } from '../../bi/BiChart'
 import '../../bi/bi.css'
+import { Disclosure } from '../hud/kit'
+import { measuredCostCopy } from '@shared/chartCopy'
 import { ChartEditorModal } from './ChartEditorModal'
 
 const STORE_KEY = 'vatio-bi-tablero'
@@ -21,7 +23,8 @@ function readSaved(): Saved[] {
 const sameChart = (a: Chart, b: Chart) =>
   a.spec.title === b.spec.title && JSON.stringify(a.spec) === JSON.stringify(b.spec) && a.labels.join('|') === b.labels.join('|')
 
-export function ChatChart({ chart }: { chart: Chart }) {
+export function ChatChart({ chart: input }: { chart: Chart }) {
+  const chart = measuredCostCopy(input)
   const [saved, setSaved] = useState(() => readSaved().some((s) => sameChart(s.chart, chart)))
   const [error, setError] = useState(false)
   const [editing, setEditing] = useState<{ key: string; item: BiChartResponse } | null>(null)
@@ -52,6 +55,11 @@ export function ChatChart({ chart }: { chart: Chart }) {
     <figure className="mt-1 rounded-xl border border-line bg-white/60 p-3" aria-label={chart.spec.title}>
       <figcaption className="mb-2 text-[14px] font-medium leading-snug text-ink">{chart.spec.title}</figcaption>
       <BiChart chart={chart} height={190} />
+      {chart.spec.metric === 'pen' && !chart.fixed && (
+        <div className="mt-2">
+          <Disclosure label="Ver más detalle"><p>{chart.note}</p></Disclosure>
+        </div>
+      )}
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         {saved ? (
           <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-2" role="status">

@@ -50,6 +50,8 @@ const LIVE_TIMEOUT_MS = Number(process.env.VATIO_LIVE_TIMEOUT_MS) || 45_000   //
 /** Un turno por voz encadena más consultas (y cada una se escucha): se le da más margen. */
 const LIVE_VOICE_TIMEOUT_MS = 40_000
 const LIVE_RETRY_MS = 30_000
+/** Fallos seguidos del agente en vivo antes de descansar LIVE_RETRY_MS: un fallo aislado solo manda esa pregunta al respaldo. */
+const LIVE_MAX_FAILURES = 2
 
 export function createApp(options: AppOptions = {}) {
   const app = new Hono()
@@ -85,6 +87,7 @@ export function createApp(options: AppOptions = {}) {
     limitSessions: Number(process.env.VATIO_VOZ_LIMITE_SESIONES) || 800,
   })
   let degradedUntil = 0
+  let liveFailures = 0
   const llm = () => liveClient && Date.now() >= degradedUntil && !spend.exceeded() ? 'anthropic' : 'offline'
 
   if (process.env.NODE_ENV !== 'production') app.use('/api/*', cors())
@@ -104,7 +107,9 @@ export function createApp(options: AppOptions = {}) {
 
   app.get('/api/health', (c) => {
     try {
-      return c.json({ ok: true, llm: llm(), dataset: loadDataset().source, voice: voice.enabled })
+      // `store`: de dónde salen las cifras en este momento: la base de datos SQLite (vatio.sqlite) o, de respaldo, los JSON.
+      const { source, store } = loadDataset()
+      return c.json({ ok: true, llm: llm(), dataset: source, store, voice: voice.enabled })
     } catch {
       return c.json({ ok: false, llm: llm(), error: 'No pudimos cargar los datos de la tienda.' }, 503)
     }
@@ -149,11 +154,15 @@ export function createApp(options: AppOptions = {}) {
             await streamLive(liveClient, model, data, source, request.data, emit, liveSignal,
               (usage) => spend.record(model, usage as Parameters<SpendTracker['record']>[1]))
             answered = true
+            liveFailures = 0
           } catch (error) {
             signal.throwIfAborted()
-            // Diagnóstico para quien opera el servidor: solo el mensaje del fallo (nunca claves ni el contenido de la charla).
-            console.warn(`Vatio · el agente en vivo falló y se pasa a modo sin conexión ${LIVE_RETRY_MS / 1000} s: ${error instanceof Error ? error.message.slice(0, 300) : 'error desconocido'}`)
-            degradedUntil = Date.now() + LIVE_RETRY_MS
+            // Un timeout o un 5xx aislado no debe tumbar el chat para las preguntas siguientes: solo tras LIVE_MAX_FAILURES
+            // fallos seguidos se descansa LIVE_RETRY_MS. Diagnóstico: solo el mensaje del fallo (nunca claves ni la charla).
+            liveFailures += 1
+            const rest = liveFailures >= LIVE_MAX_FAILURES
+            console.warn(`Vatio · el agente en vivo falló (${liveFailures} seguido${liveFailures > 1 ? 's' : ''}); esta pregunta pasa al respaldo${rest ? ` y el chat descansa ${LIVE_RETRY_MS / 1000} s` : ''}: ${error instanceof Error ? error.message.slice(0, 300) : 'error desconocido'}`)
+            if (rest) degradedUntil = Date.now() + LIVE_RETRY_MS
             if (hasText) throw error
           }
         }

@@ -54,6 +54,7 @@ Reglas:
 - Un tablero (tg-tr1 iluminación, tg-tr2 aire acondicionado, tge emergencia) ya incluye a sus hijos: no los mezcles con sus hijos si piden totales.
 - Si piden "la tienda" o "todo el edificio", usa tg-tr2, tg-tr1 y tge.
 - metric: kwh para consumo/energía, kw para potencia/demanda/picos, pen para soles/costo/plata.
+- pen muestra el costo estimado de la energía medida de los equipos. Reserva «importe del recibo» para el total facturado, que este gráfico no muestra.
 - groupBy: month para tendencias de meses, day para días, hour solo para periodos cortos (≤ 2 semanas), hourOfDay para "a qué hora"/perfil/día típico, equipment para rankings o "cuál consume más".
 - Hora punta = fromHour 18, toHour 23. Noche/tienda cerrada = fromHour 0, toHour 7. Las fechas deben estar dentro del rango.
 - «Gasta/consume más energía», «cuál consume más» → metric kwh (no kw). kw solo si piden potencia, demanda o picos.

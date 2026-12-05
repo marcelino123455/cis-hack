@@ -9,13 +9,14 @@ import { api } from '../../data/api'
 import { biApi } from '../../bi/api'
 import { Analyzer } from '../../bi/Analyzer'
 import { readNavContext } from '../../nav'
+import { measuredCostCopy } from '@shared/chartCopy'
 
 const STORE_KEY = 'vatio-bi-tablero'
 
 function store(item: BiChartResponse, key: string) {
   try {
     const list: (BiChartResponse & { key: string })[] = JSON.parse(localStorage.getItem(STORE_KEY) ?? '[]')
-    const next = { ...item, key }
+    const next = { ...item, chart: measuredCostCopy(item.chart), key }
     const index = list.findIndex((s) => s.key === key)
     if (index >= 0) list[index] = next; else list.push(next)
     localStorage.setItem(STORE_KEY, JSON.stringify(list))

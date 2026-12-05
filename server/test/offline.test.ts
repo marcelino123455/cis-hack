@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { bridgeSentence, buildBillBridge } from '../../shared/billBridge.js'
+import { EXPLAIN_SIMPLER } from '../../shared/chatPrompts.js'
 import { monthFacts } from '../../shared/months.js'
 import type { ChatEvent, UiAction } from '../../shared/types.js'
 import { createApp } from '../src/app.js'
@@ -14,6 +16,7 @@ const bills = [...data.bills].sort((a, b) => a.month.localeCompare(b.month))
 const latest = bills.at(-1)!
 const facts = monthFacts(bills, data.summary.money.fxPENperUSD)
 const coverage = number(data.summary.energy.coverageVsBillPct, 1)
+const comparison = (from: string, to: string) => bridgeSentence(buildBillBridge(data.bills, from, to, data.summary.money.fxPENperUSD)!)
 
 const intents: { question: string; tool?: string; expected: string; action?: UiAction['type'] }[] = [
   { question: '¿Dónde se va la plata?', tool: 'get_summary', expected: soles(data.summary.money.avgMonthlyBillPEN), action: 'highlight' },
@@ -61,7 +64,7 @@ test('el SSE offline emite cámara, texto, seguimientos y done para la interfaz'
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('Content-Type'), 'text/event-stream')
   const events = decodeEvents(await response.text())
-  assert.deepEqual(events[0], { type: 'tool_start', id: 'vatio-1', name: 'get_equipment', label: 'Revisando el consumo del equipo de aire acondicionado 1' })
+  assert.deepEqual(events[0], { type: 'tool_start', id: 'vatio-1', name: 'get_equipment', label: 'Revisando el consumo del equipo de aire acondicionado 1', source: 'Medidor del aire acondicionado 1' })
   assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'focus' && event.action.equipmentId === 'chiller-1'))
   assert.ok(events.some((event) => event.type === 'text'))
   assert.equal(events.at(-2)?.type, 'suggestions')
@@ -85,16 +88,17 @@ for (const { question, month, explainsPrice, comparesAir } of monthlyCases) {
     const events = decodeEvents(await response.text())
     const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
     const amount = facts.find((fact) => fact.month === month)!.billPEN
-    assert.ok(text.includes(soles(amount)), text)
-    assert.equal(text.match(/S\//g)?.length, 1)
+    if (explainsPrice) {
+      assert.ok(text.startsWith(comparison(bills[0].month, month)), text)
+      assert.match(text, /El recibo no indica por qué cambió el precio/)
+      assert.match(text, /Pide a Compras/)
+    } else {
+      assert.ok(text.includes(soles(amount)), text)
+      assert.equal(text.match(/S\//g)?.length, 1)
+    }
     assert.ok(text.split(/\s+/).length <= 75, text)
     assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'set_month' && event.action.month === month))
     assert.ok(!events.some((event) => event.type === 'error'))
-    if (explainsPrice) {
-      assert.match(text, /el consumo casi no cambió/)
-      assert.match(text, /El precio de la energía subió/)
-      assert.match(text, /Los recibos no indican el motivo/)
-    }
     if (comparesAir) {
       assert.equal(events.filter((event) => event.type === 'tool_start' && event.name === 'get_profile').length, 2)
       assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'highlight'
@@ -108,9 +112,41 @@ test('el chat sin conexión usa el mes que se ve y respeta la selección al expl
   const response = await app.request('/api/chat', post(chatRequest('¿Por qué subió el recibo?', { month: '2026-07' })))
   const events = decodeEvents(await response.text())
   const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
-  assert.match(text, /En julio el recibo/)
+  assert.ok(text.startsWith(comparison('2026-04', '2026-07')), text)
   assert.ok(!events.some((event) => event.type === 'ui' && event.action.type === 'set_month'))
   assert.equal((await app.request('/api/chat', post(chatRequest('Hola', { month: '2026-13' })))).status, 400)
+})
+
+test('sin un mes visible explica el último recibo frente al primero sin cambiar la vista Todo', async () => {
+  const app = createApp({ loadDataset: loadSample, liveClient: null, offlinePace: 0 })
+  const response = await app.request('/api/chat', post(chatRequest('¿Por qué cambió el recibo?', { month: null })))
+  const events = decodeEvents(await response.text())
+  const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+  assert.ok(text.startsWith(comparison('2026-04', '2026-09')), text)
+  const sources = events.flatMap((event) => event.type === 'tool_start' && event.source ? [event.source] : [])
+  assert.deepEqual(sources, ['Recibos de luz de abril y setiembre'])
+  assert.ok(!events.some((event) => event.type === 'ui' && event.action.type === 'set_month'))
+})
+
+test('una comparación explícita del recibo toma el mes de referencia pedido', async () => {
+  const events: ChatEvent[] = []
+  const request = chatRequest('¿Por qué subió el recibo en setiembre respecto a julio?', { month: '2026-09' })
+  await streamOffline(data, request, (event) => { events.push(event) }, new AbortController().signal, 0)
+  const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+  assert.ok(text.startsWith(comparison('2026-07', '2026-09')), text)
+})
+
+test('el pedido de simplificar ofrece una pregunta guía sin inventar una reformulación ni consultar fuentes', async () => {
+  const events: ChatEvent[] = []
+  const request = chatRequest(EXPLAIN_SIMPLER, { view: 'building' })
+  request.messages.unshift({ role: 'assistant', content: 'Subió el precio.' })
+  await streamOffline(data, request, (event) => { events.push(event) }, new AbortController().signal, 0)
+  const text = events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+  assert.match(text, /^Sin conexión no puedo reformular la respuesta/)
+  const suggestions = events.at(-1)
+  assert.ok(suggestions?.type === 'suggestions' && text.includes(suggestions.items[0]))
+  assert.ok(!events.some((event) => event.type === 'tool_start'))
+  assert.ok(text.split(/\s+/).length <= 20)
 })
 
 test('el aire de noche usa el perfil del mes visible y resalta los chillers', async () => {

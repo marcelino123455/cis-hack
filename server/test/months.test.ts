@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { bridgeSentence, buildBillBridge } from '../../shared/billBridge.js'
 import { buildMonthProfiles, monthFacts } from '../../shared/months.js'
 import { createToolRunner } from '../src/agent/tools.js'
 import { dataRoot } from '../src/dataset.js'
@@ -58,6 +59,41 @@ test('get_month_facts devuelve el total sin IGV y la hora del pico que correspon
   assert.equal(fact.maxDemandKw, Math.max(bill.maxDemandHpKw, bill.maxDemandHfpKw))
   assert.equal(fact.maxDemandAt, bill.maxDemandHfpAt)
   assert.deepEqual(await call('get_month_facts', { month: '2026-10' }), [])
+})
+
+test('el desglose del agente cierra en soles y coincide entre comparación y hechos del mes', async () => {
+  const { call } = createToolRunner(data, () => {}, new AbortController().signal)
+  const monthA = '2026-04', monthB = '2026-09'
+  const bridge = buildBillBridge(data.bills, monthA, monthB, data.summary.money.fxPENperUSD)!
+  const comparison = await call('compare_months', { monthA, monthB })
+  const [fact] = await call('get_month_facts', { month: monthB })
+  assert.ok(comparison.puenteRecibo)
+  assert.deepEqual(fact.puenteRecibo, comparison.puenteRecibo)
+  const { fromPEN, toPEN, dominant, steps, frase } = comparison.puenteRecibo
+  assert.equal(fromPEN, 75_946)
+  assert.equal(toPEN, 144_261)
+  assert.deepEqual(steps.map(({ deltaPEN }) => deltaPEN), [-1_536, 65_549, 646, 3_656])
+  assert.equal(steps.reduce((sum, { deltaPEN }) => sum + deltaPEN, 0), toPEN - fromPEN)
+  assert.equal(dominant, 'precio')
+  assert.equal(frase, bridgeSentence(bridge))
+  assert.equal((await call('get_month_facts', { month: monthA }))[0].puenteRecibo, undefined)
+})
+
+test('las herramientas omiten el desglose si un recibo carece de subtotales', async () => {
+  const monthA = '2026-04', monthB = '2026-09'
+  const bills = data.bills.map((bill) => bill.month === monthB ? { ...bill, lines: [] } : bill)
+  const { call } = createToolRunner({ ...data, bills }, () => {}, new AbortController().signal)
+  assert.equal((await call('compare_months', { monthA, monthB })).puenteRecibo, undefined)
+  assert.equal((await call('get_month_facts', { month: monthB }))[0].puenteRecibo, undefined)
+})
+
+test('la comparación de recibos funciona sin mediciones de algún mes', async () => {
+  const monthA = '2026-04', monthB = '2026-09'
+  const dataset = { ...data, monthly: { ...data.monthly, months: [] } }
+  const { call } = createToolRunner(dataset, () => {}, new AbortController().signal)
+  const result = await call('compare_months', { monthA, monthB })
+  assert.ok(result.puenteRecibo)
+  assert.equal(result.totalMedidoKwh, null)
 })
 
 test('la demanda máxima de cada mes va con la hora de ESA demanda (no con la de hora punta)', () => {

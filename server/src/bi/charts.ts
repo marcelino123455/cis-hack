@@ -1,9 +1,11 @@
 /** Construye un gráfico del BI a partir del dataset (serie horaria + catálogo + precio marginal). */
 import { z } from 'zod'
 import type { BiChart, BiChartSpec, BiSeries } from '../../../shared/bi.js'
+import { fmtSoles } from '../../../shared/billBridge.js'
 import { monthShortLabel } from '../../../shared/months.js'
 import { datasetMonths, type Dataset } from '../dataset.js'
 import { HOUR_MS, limaStart } from '../series.js'
+import { measuredCostCopy } from '../../../shared/chartCopy.js'
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD')
 
@@ -45,14 +47,13 @@ export function buildFindingsChart(data: Dataset): BiChart {
   const total = rows.reduce((s, f) => s + f.savings.annualPEN.base, 0)
   const low = rows.reduce((s, f) => s + f.savings.annualPEN.low, 0)
   const high = rows.reduce((s, f) => s + f.savings.annualPEN.high, 0)
-  const soles = (v: number) => `S/ ${Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`
   return {
     spec: { title: 'Ahorro estimado por hallazgo (al año)', equipmentIds: ids.length ? ids : ['tg-tr2'], metric: 'pen', groupBy: 'equipment' },
     kind: 'bar', unit: 'S/',
     labels: rows.map((f) => f.title),
     series: [{ id: 'ahorro', label: 'Ahorro anual estimado', group: 'supply', values: rows.map((f) => f.savings.annualPEN.base) }],
     totals: rows.map((f) => ({ id: f.id, label: f.title, value: f.savings.annualPEN.base })),
-    note: `${rows[0].title} es la oportunidad más grande. Sumando ${rows.length} hallazgos: ${soles(total)} al año (entre ${soles(low)} y ${soles(high)}), sin IGV y sin restar la inversión.`,
+    note: `${rows[0].title} es la oportunidad más grande. Sumando ${rows.length} hallazgos: ${fmtSoles(total)} al año (entre ${fmtSoles(low)} y ${fmtSoles(high)}), sin IGV y sin restar la inversión.`,
     fixed: true,
   }
 }
@@ -241,13 +242,13 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
     const [i, f] = Math.abs(v).toFixed(d).split('.')
     return (v < 0 ? '−' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (f && Number(f) ? ',' + f : '')
   }
-  const fmt = (v: number) => unit === 'S/' ? `S/ ${num(v, 0)}`
+  const fmt = (v: number) => unit === 'S/' ? fmtSoles(v)
     : unit === 'kWh' && v >= 10_000 ? `${num(v / 1000, 1)} MWh` : `${num(v, v < 10 ? 1 : 0)} ${unit}`
   // Titular en lenguaje de gerencia: nombre corto, verbo según la métrica y peso sobre el total.
   const short = (s: string) => s.replace('Tablero general de aire acondicionado', 'El aire acondicionado')
     .replace('Tablero general de iluminación', 'La iluminación').replace('Tablero general de emergencia', 'El tablero de emergencia')
     .replace('Iluminación · Piso', 'La iluminación del piso').replace('Bombas de agua helada · ', 'Las bombas ')
-    .replace(/^Chiller/, 'El chiller').replace('Unidad manejadora', 'La unidad manejadora').replace('Ventilación', 'La ventilación')
+    .replace(/^Chiller/, 'El aire acondicionado').replace('Unidad manejadora de aire', 'El ventilador de aire').replace('Ventilación', 'La ventilación')
   const sorted = [...raw].sort((a, b) => b.total - a.total)
   const top = sorted[0]
   const sum = raw.reduce((a, r) => a + r.total, 0)
@@ -264,13 +265,13 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
   const lowCoverage = raw.filter((r) => r.coverage < 0.9)
   if (lowCoverage.length) note += ` Faltan lecturas en ${lowCoverage.map((r) => r.label).join(', ')}.`
   if (prices) {
-    note += ' Costo de la energía estimado a precio de cada mes, sin IGV.'
+    note += ' Se estimó a precio de cada mes, sin IGV.'
     if (usedAveragePrice) note += ' Para los meses sin recibo se usó el precio promedio del periodo.'
   }
 
-  return {
+  return measuredCostCopy({
     spec: { ...spec, startDate, endDate },
     kind: groupBy === 'month' || groupBy === 'equipment' ? 'bar' : 'line',
     unit, labels, series, totals, note,
-  }
+  })
 }

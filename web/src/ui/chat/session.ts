@@ -43,7 +43,7 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
 
   if (!options.skipUserAdd) store.addUserMessage(content)
   const history: ChatRequest['messages'] = useChatStore.getState().messages
-    .filter((m) => m.content.trim().length > 0 && !m.error)
+    .filter((m) => m.content.trim().length > 0 && (m.role === 'user' || m.completed))
     .map((m) => ({ role: m.role, content: m.content }))
   const ui = useUI.getState()
   const request: ChatRequest = {
@@ -65,6 +65,7 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
 
   let finished = false
   const handleEvent = (event: ChatEvent) => {
+    if (current.signal.aborted) return
     const s = useChatStore.getState()
     switch (event.type) {
       case 'text':
@@ -72,7 +73,7 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
         hooks?.onText?.(event.delta)
         break
       case 'tool_start':
-        s.upsertToolStart(assistantId, { id: event.id, name: event.name, label: event.label })
+        s.upsertToolStart(assistantId, { id: event.id, name: event.name, label: event.label, source: event.source })
         hooks?.onTool?.()
         break
       case 'tool_end':
@@ -93,9 +94,10 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
         hooks?.onEnd?.('error', event.message)
         break
       case 'done':
-        if (!finished) hooks?.onEnd?.('done')
+        if (finished) break
         finished = true
-        s.finishAssistantMessage(assistantId)
+        s.finishAssistantMessage(assistantId, true)
+        hooks?.onEnd?.('done')
         break
       default: {
         const exhaustive: never = event
@@ -107,12 +109,11 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
   try {
     await streamChat({ request, signal: current.signal, onEvent: handleEvent })
     if (!finished) {
-      useChatStore.getState().finishAssistantMessage(assistantId)
-      hooks?.onEnd?.('done')
+      if (controller === current) useChatStore.getState().finishAssistantMessage(assistantId)
+      hooks?.onEnd?.('aborted')
     }
   } catch (err) {
     if (current.signal.aborted) {
-      useChatStore.getState().finishAssistantMessage(assistantId)
       hooks?.onEnd?.('aborted')
     } else {
       const message = err instanceof ChatClientError

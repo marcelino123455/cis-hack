@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { monthLongLabel } from '@shared/months'
 import { PILOT_SITE_ID, SITES } from '@shared/sites'
+import { selectAttentionFoci } from '../scene/attention'
 import { selectMonth, useDataset } from '../data/useDataset'
 import { useUI } from '../store'
 import { fmtPEN } from '../theme'
@@ -75,7 +76,8 @@ function buildSteps(): Step[] {
     {
       at: 14,
       caption: () => {
-        const sv = data().summary?.savings.annualPEN.base
+        // Suma de los tres focos que se ven en la maqueta (no el total de las cinco recomendaciones operativas).
+        const sv = selectAttentionFoci(data().findings).reduce((total, focus) => total + focus.annualPEN, 0)
         return sv
           ? `Los 3 puntos rojos muestran dónde ahorrar hasta ${fmtPEN(sv)} al año.`
           : 'Los 3 puntos rojos señalan dónde se pierde más dinero.'

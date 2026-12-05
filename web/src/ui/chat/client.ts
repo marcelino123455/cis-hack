@@ -167,8 +167,14 @@ export async function streamChat({ request, signal, onEvent }: StreamChatOptions
     buffer += decoder.decode().replace(/\r\n/g, '\n')
     if (buffer.trim().length > 0) {
       const event = parseSseBlock(buffer)
-      if (event) onEvent(event)
+      if (event) {
+        onEvent(event)
+        if (event.type === 'done') return
+      }
     }
+    if (signal?.aborted) return
+    // Un corte de red puede cerrar el flujo sin confirmar que llegó la respuesta completa.
+    throw new Error('Cierre del flujo sin confirmación.')
   } catch (err) {
     if (isAbortError(err)) return
     throw new ChatClientError(

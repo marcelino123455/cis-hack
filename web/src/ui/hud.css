@@ -209,3 +209,39 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ───────── Cascada del recibo (BillBridgeChart) ───────── */
+.vatio-bridge {
+  min-width: 0;
+}
+.vatio-bridge-head {
+  margin-bottom: 14px;
+}
+.vatio-bridge .vatio-bridge-title {
+  color: var(--color-ink);
+  font-size: clamp(16px, 1.55vw, 18px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.vatio-bridge-sub {
+  margin-top: 6px;
+  color: var(--color-ink-2);
+  font-size: 14px;
+  line-height: 1.48;
+}
+.vatio-bridge-plot {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  min-height: 260px;
+}
+.vatio-bridge-note {
+  margin-top: 8px;
+  color: var(--color-ink-3);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.vatio-bridge-context {
+  margin-top: 14px;
+}

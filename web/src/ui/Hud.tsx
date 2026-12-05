@@ -15,6 +15,7 @@ import { Legend } from './hud/Legend'
 import { ErrorState } from './hud/States'
 import { closeFinding, showFinding } from './hud/Findings'
 import { useHud } from './hud/layout'
+import { BriefingPlayer } from './briefing'
 import { DemoTour } from './demo'
 import { VoiceStage } from '../voice/VoiceStage'
 import { useVoice } from '../voice/voiceStore'
@@ -224,6 +225,7 @@ export function Hud() {
         <VoiceStage />
         <ErrorState />
         <DemoTour />
+        <BriefingPlayer />
       </div>
     </MotionConfig>
   )

@@ -62,7 +62,9 @@ test('Anthropic encadena tool_use, tool_result y texto final que se traduce a SS
   assert.equal(data.id, 'chiller-1')
   assert.equal(data.csvPoint, undefined)
   assert.ok(data.periodKwh > 0)
-  assert.deepEqual(events[0], { type: 'tool_start', id: 'tool-01', name: 'get_equipment', label: 'Revisando el consumo del equipo de aire acondicionado 1' })
+  assert.deepEqual(events[0], { type: 'tool_start', id: 'tool-01', name: 'get_equipment', label: 'Revisando el consumo del equipo de aire acondicionado 1', source: 'Medidor del aire acondicionado 1' })
+  const camera = events.find((event) => event.type === 'tool_start' && event.name === 'focus_equipment')
+  assert.ok(camera && !('source' in camera))
   assert.ok(events.some((event) => event.type === 'tool_end' && event.id === 'tool-03' && !event.ok))
   assert.ok(events.some((event) => event.type === 'ui' && event.action.type === 'focus'))
   assert.equal(events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('').trimEnd(), reply)
@@ -70,7 +72,7 @@ test('Anthropic encadena tool_use, tool_result y texto final que se traduce a SS
   assert.deepEqual(events.at(-1), { type: 'done' })
 })
 
-test('si la API falla antes del texto, se responde localmente y salud informa offline', async () => {
+test('si la API falla antes del texto, esa pregunta se responde localmente; solo tras dos fallos seguidos salud informa offline', async () => {
   const client: LiveClient = { messages: { stream() { throw new Error('Error del proveedor simulado') } } }
   const app = createApp({ loadDataset: loadSample, liveClient: client, offlinePace: 0 })
   const response = await app.request('/api/chat', post(chatRequest('¿Cuánto cubren las mediciones?')))
@@ -78,8 +80,28 @@ test('si la API falla antes del texto, se responde localmente y salud informa of
   assert.equal(events[0].type, 'tool_start')
   assert.equal(events.some((event) => event.type === 'error'), false)
   assert.deepEqual(events.at(-1), { type: 'done' })
-  const health = await app.request('/api/health')
-  assert.equal((await health.json()).llm, 'offline')
+  // Un fallo aislado (un timeout, un 5xx) no tumba el chat en vivo para las preguntas siguientes…
+  assert.notEqual((await (await app.request('/api/health')).json()).llm, 'offline')
+  // …pero dos seguidos sí lo dejan descansar un rato.
+  await (await app.request('/api/chat', post(chatRequest('¿Y el mes de mayor consumo?')))).text()
+  assert.equal((await (await app.request('/api/health')).json()).llm, 'offline')
+})
+
+test('un fallo aislado no impide que la pregunta siguiente use el modelo', async () => {
+  let calls = 0
+  const client: LiveClient = { messages: { stream(): ReturnType<LiveClient['messages']['stream']> {
+    calls += 1
+    if (calls === 1) throw new Error('Tiempo de espera simulado')
+    return {
+      async *[Symbol.asyncIterator]() { yield textDelta('Respuesta del modelo.') },
+      async finalMessage() { return { content: [{ type: 'text', text: 'Respuesta del modelo.', citations: null }], stop_reason: 'end_turn' } as never },
+    }
+  } } }
+  const app = createApp({ loadDataset: loadSample, liveClient: client, offlinePace: 0 })
+  await (await app.request('/api/chat', post(chatRequest('Primera pregunta')))).text()
+  const second = decodeEvents(await (await app.request('/api/chat', post(chatRequest('Segunda pregunta')))).text())
+  assert.equal(calls, 2)
+  assert.ok(second.some((event) => event.type === 'text' && event.delta.includes('Respuesta del modelo.')))
 })
 
 test('una caída tras recibir texto emite un error legible y un cierre', async () => {

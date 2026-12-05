@@ -1,8 +1,11 @@
 import { setTimeout } from 'node:timers/promises'
 import { z } from 'zod'
 import type { ChatRequest, Equipment, Finding, SimRequest } from '../../../shared/types.js'
+import { fmtSoles, fmtSolesSigned, type BillBridge } from '../../../shared/billBridge.js'
+import { isExplainSimpler } from '../../../shared/chatPrompts.js'
 import { findSite, siteById } from '../../../shared/sites.js'
 import { monthLongLabel, monthRangeDates } from '../../../shared/months.js'
+import { datasetMonths } from '../dataset.js'
 import type { Dataset } from '../dataset.js'
 import { MAIN_FEEDS, clock, number, soles } from '../series.js'
 import { createToolRunner, type Emit } from './tools.js'
@@ -83,6 +86,22 @@ export const suggestionsFor = (view?: NonNullable<ChatRequest['context']>['view'
 export const defaultSuggestions = ['¿Dónde se va la plata?', '¿Cómo ahorro más rápido?', '¿Qué pasa de noche?']
 type Reply = { text: string; suggestions: string[] }
 
+function billExplanation(bridge: Pick<BillBridge, 'dominant' | 'steps' | 'toMonth' | 'toPEN'> & { frase: string }, voice?: boolean) {
+  const cause = bridge.steps.find(({ cause }) => cause === bridge.dominant)
+  const next = bridge.dominant === 'precio' ? 'El recibo no indica por qué cambió el precio. Pide a Compras revisarlo.'
+    : bridge.dominant === 'consumo' ? 'Pide a Operaciones revisar los horarios de los equipos.'
+      : bridge.dominant === 'potencia' ? 'Pide a Operaciones revisar qué equipos se encienden a la vez.'
+        : bridge.dominant === 'cargos' ? 'Pide a Compras revisar los otros cargos.'
+          : ''
+  if (!voice) return `${bridge.frase} ${next}`.trim()
+  if (cause) {
+    const subject = `${cause.cause === 'cargos' ? 'Los' : 'El'} ${cause.label.toLowerCase()}`
+    return `${subject} ${cause.cause === 'cargos' ? 'explican' : 'explica'} la mayor parte del cambio (${fmtSolesSigned(cause.deltaPEN)}). ${next}`.trim()
+  }
+  return `En ${monthName(bridge.toMonth)}, el recibo fue de ${fmtSoles(bridge.toPEN)}. ${bridge.dominant === 'estable'
+    ? 'Casi no cambió.' : 'Influyeron varios factores. Pide a Compras y Operaciones revisarlos.'}`
+}
+
 export async function planOffline(
   data: Dataset, request: ChatRequest, emit: Emit, signal: AbortSignal,
 ): Promise<Reply> {
@@ -90,6 +109,10 @@ export async function planOffline(
   const latest = request.messages.findLast((message) => message.role === 'user')?.content ?? ''
   const text = normalize(latest)
   const onMap = request.context?.view === 'map'
+  if (isExplainSimpler(latest)) {
+    const suggestions = suggestionsFor(request.context?.view)
+    return { text: `Sin conexión no puedo reformular la respuesta. Prueba esta pregunta: «${suggestions[0]}»`, suggestions }
+  }
   const namedSite = findSite(latest)
   const currentSite = siteById(request.context?.siteId)
   const showMap = /\bmapa\b|(?:todas|lista de) las tiendas|toda la cadena/.test(text) && !namedSite
@@ -191,7 +214,8 @@ export async function planOffline(
 
   const comparesMonths = months.length >= 2 && /compar|diferencia|versus|\bvs\b|frente|entre/.test(text)
   const billQuestion = /recibos?|factura|precio (?:de la luz|de la energia)/.test(text) && !/cobert|cuanto (?:de lo que )?(?:explica|cubre)|miden|medicion/.test(text)
-  const explainsBill = billQuestion && /sub|aument|dispar|encarec|duplic|anomali|mas caro|precio/.test(text) && !/reactiv|factor de potencia/.test(text)
+  const explainsBill = billQuestion && /sub|aument|dispar|encarec|duplic|anomali|mas caro|precio|cambio|cambia|bajo|baja|diferencia/.test(text)
+    && !/reactiv|factor de potencia|cargo extra|recargo/.test(text)
   const showsMonth = /\b(muestra|muestrame|ver|pon|ponme|cambia|cambiame|selecciona|abre)\b/.test(text)
   const showsAll = showsMonth && /\b(todo el periodo|todos los meses)\b/.test(text)
   const talksAir = /\baire\b|chillers?|chilers?|enfriador/.test(text)
@@ -209,7 +233,37 @@ export async function planOffline(
     return { text: 'Ahora ves el día típico de todo el periodo.', suggestions: monthSuggestions }
   }
 
-  if (comparesMonths || explainsBill || (showsMonth && month && !simulationRequested && !findingQuestion && !mentioned.length && !/perfil|unifilar|diagrama/.test(text))) {
+  if (explainsBill || (comparesMonths && (billQuestion || (!talksAir && !mentioned.length && !/consum/.test(text))))) {
+    const { facts } = datasetMonths(data)
+    const explicitComparison = months.length >= 2
+    const targetFirst = explicitComparison && !/^compar/.test(text) && /\b(?:respecto a|frente a|comparad[oa] con)\b/.test(text)
+    const targetMonth = explicitComparison ? months[targetFirst ? 0 : 1] : month ?? visibleMonth ?? facts.at(-1)?.month
+    const baselineMonth = explicitComparison ? months[targetFirst ? 1 : 0] : facts[0]?.month
+    const target = facts.find((fact) => fact.month === targetMonth)
+    if (!target) return {
+      text: targetMonth ? `No tengo un recibo de ${monthName(targetMonth)} en los datos disponibles.` : 'Todavía no tengo recibos para esta tienda.',
+      suggestions: monthSuggestions,
+    }
+    if (explicitComparison && !facts.some((fact) => fact.month === baselineMonth)) return {
+      text: `No tengo un recibo de ${monthName(baselineMonth!)} para la comparación.`,
+      suggestions: monthSuggestions,
+    }
+    if (month && target.month !== visibleMonth) await call('set_month', { month: target.month })
+    if (baselineMonth === target.month) {
+      await call('get_bill', { month: target.month })
+      return { text: `El recibo de ${monthName(target.month)} fue de ${fmtSoles(target.billPEN)}. Es el mes de referencia de esta comparación.`, suggestions: monthSuggestions }
+    }
+    const bridge = baselineMonth && baselineMonth !== facts[0]?.month
+      ? (await call('compare_months', { monthA: baselineMonth, monthB: target.month })).puenteRecibo
+      : (await call('get_month_facts', { month: target.month }))[0]?.puenteRecibo
+    return {
+      text: bridge ? billExplanation(bridge, request.voice)
+        : `El recibo de ${monthName(target.month)} fue de ${fmtSoles(target.billPEN)}. Falta el desglose para explicar el cambio.`,
+      suggestions: monthSuggestions,
+    }
+  }
+
+  if (comparesMonths || (showsMonth && month && !simulationRequested && !findingQuestion && !mentioned.length && !/perfil|unifilar|diagrama/.test(text))) {
     const bills = await call('get_month_facts', {})
     const targetMonth = comparesMonths ? months[1] : month ?? visibleMonth ?? bills.at(-1)?.month
     const target = bills.find((entry) => entry.month === targetMonth)
@@ -217,9 +271,7 @@ export async function planOffline(
       text: targetMonth ? `No tengo un recibo de ${monthName(targetMonth)} en los datos disponibles.` : 'Todavía no tengo recibos para esta tienda.',
       suggestions: monthSuggestions,
     }
-    const previous = bills.filter((entry) => entry.month < target.month)
-    const baseline = comparesMonths ? bills.find((entry) => entry.month === month)
-      : previous.find((entry) => (entry.energyPriceUSDperMWh ?? Infinity) < (target.energyPriceUSDperMWh ?? 0) * 0.8) ?? previous.at(-1)
+    const baseline = comparesMonths ? bills.find((entry) => entry.month === month) : undefined
     if (comparesMonths && !baseline) return { text: `No tengo un recibo de ${monthName(month)} para la comparación.`, suggestions: monthSuggestions }
     if (visibleMonth !== target.month || showsMonth) await call('set_month', { month: target.month })
 
@@ -242,21 +294,13 @@ export async function planOffline(
       }
     }
     await highlightAir()
-    if (!baseline || (!explainsBill && !comparesMonths)) {
-      return { text: `${amount} Pide a compras compararlo con el mes anterior.`, suggestions: monthSuggestions }
+    if (baseline) {
+      const delta = baseline.energyMWh > 0 ? target.energyMWh / baseline.energyMWh - 1 : null
+      const change = delta === null ? 'faltan datos para comparar el consumo'
+        : Math.abs(delta) <= 0.12 ? 'el consumo casi no cambió' : `el consumo ${delta < 0 ? 'bajó' : 'subió'}`
+      return { text: `Frente a ${monthName(baseline.month)}, ${change} en ${monthName(target.month)}.`, suggestions: monthSuggestions }
     }
-    const useDelta = baseline.energyMWh > 0 ? target.energyMWh / baseline.energyMWh - 1 : null
-    const billDelta = baseline.billPEN > 0 ? target.billPEN / baseline.billPEN - 1 : null
-    const priceIncreased = target.energyPriceUSDperMWh != null && baseline.energyPriceUSDperMWh != null
-      && target.energyPriceUSDperMWh > baseline.energyPriceUSDperMWh
-    const use = useDelta === null ? 'faltan datos de uso'
-      : Math.abs(useDelta) <= 0.12 ? 'el consumo casi no cambió' : `el consumo ${useDelta < 0 ? 'bajó' : 'subió'}`
-    const cost = billDelta === null ? '' : billDelta === 0 ? ' y el total se mantuvo' : ` y el total ${billDelta < 0 ? 'bajó' : 'subió'}`
-    const priceChanged = target.energyPriceUSDperMWh != null && baseline.energyPriceUSDperMWh != null
-      && target.energyPriceUSDperMWh !== baseline.energyPriceUSDperMWh
-    const price = priceIncreased ? ' El precio de la energía subió.' : priceChanged ? ' El precio de la energía bajó.' : ''
-    const next = priceChanged ? ' Los recibos no indican el motivo. Pide a compras consultarlo.' : ''
-    return { text: request.voice && priceChanged ? `${amount} ${price.trim()} Los recibos no indican el motivo. Pide a compras consultarlo.` : `${amount} Frente a ${monthName(baseline.month)}, ${use}${cost}.${price}${next}`, suggestions: monthSuggestions }
+    return { text: `${amount} Pide a Compras compararlo con el mes anterior.`, suggestions: monthSuggestions }
   }
 
   const namedFinding = data.findings.find((entry) => mentions(text, entry.title))
@@ -442,8 +486,8 @@ export async function planOffline(
   }
 
   if (/luces|iluminacion/.test(text) && !mentioned.length) {
-    const entry = data.findings.find(({ id }) => id === 'night-lights')
-    if (entry) {
+    if (data.findings.some(({ id }) => id === 'night-lights')) {
+      const entry = await call('get_finding', { findingId: 'night-lights' })
       await showFinding(entry, entry.chart?.highlightHours?.[0])
       return { text: `${entry.title}. ${savingFor(entry.savings.annualPEN.base)} ${entry.actions[0]}`, suggestions: defaultSuggestions }
     }

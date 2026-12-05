@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Eye, MessageCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Eye, MessageCircle } from 'lucide-react'
+import { findingCheck, findingOrderText } from '@shared/findingCopy'
+import { siteById } from '@shared/sites'
 import type { Confidence, Effort, Finding, FindingChart } from '@shared/types'
 import { useUI } from '../../store'
 import { useDataset } from '../../data/useDataset'
@@ -239,13 +242,71 @@ function TechnicalDetails({ finding, m }: { finding: Finding; m: Model }) {
   )
 }
 
+async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Cae al respaldo con textarea temporal (p. ej. sin permiso del navegador o HTTP).
+    }
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.top = '-9999px'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(area)
+    return ok
+  } catch {
+    return false
+  }
+}
+
 export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
   const sorted = sortFindings(useDataset((s) => s.findings))
   const openedFromAttention = useHud((s) => s.openedFromAttention)
+  const siteId = useUI((s) => s.siteId)
+  const [copied, setCopied] = useState(false)
+  const copyTimer = useRef<number | null>(null)
+
   const index = sorted.findIndex((f) => f.id === finding.id)
   const previous = sorted[index - 1]
   const next = sorted[index + 1]
   const copy = findingCopy(finding)
+  const checkText = findingCheck(finding.id)
+  const site = siteById(siteId)
+  // En tiendas de demostración conservamos el aviso también al copiar la orden para Operaciones.
+  const siteLabel = site
+    ? (site.connected ? site.name : `${site.name} (demostración)`)
+    : m.summary.site.name
+
+  useEffect(() => {
+    setCopied(false)
+    if (copyTimer.current !== null) {
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = null
+    }
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+    }
+  }, [finding.id])
+
+  const handleCopyOrder = async () => {
+    const ok = await copyText(findingOrderText(finding, siteLabel))
+    if (!ok) return
+    setCopied(true)
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+    copyTimer.current = window.setTimeout(() => {
+      setCopied(false)
+      copyTimer.current = null
+    }, 2000)
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -272,6 +333,28 @@ export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
             <section>
               <h3 className="text-[15px] font-semibold text-ink">Qué hacer</h3>
               <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{copy.actions[0]}</p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyOrder}
+                  className={cx(
+                    'hud-pressable -ml-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-medium hover:bg-ink/[0.05]',
+                    copied ? 'text-save' : 'text-volt-dim hover:text-ink',
+                  )}
+                >
+                  {copied
+                    ? <Check size={15} aria-hidden="true" className="shrink-0" />
+                    : <Copy size={15} aria-hidden="true" className="shrink-0" />}
+                  <span>{copied ? 'Copiado' : 'Copiar orden para Operaciones'}</span>
+                </button>
+                <span className="sr-only" aria-live="polite">{copied ? 'Copiado al portapapeles' : ''}</span>
+              </div>
+            </section>
+          )}
+          {checkText && (
+            <section>
+              <h3 className="text-[15px] font-semibold text-ink">Cómo lo comprobaremos</h3>
+              <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{checkText}</p>
             </section>
           )}
           {finding.chart && <FindingComparison id={finding.id} chart={finding.chart} />}

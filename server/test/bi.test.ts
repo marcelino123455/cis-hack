@@ -3,7 +3,8 @@ import { monthFacts, monthRangeDates } from '../../shared/months.js'
 import { test } from 'node:test'
 import { Hono } from 'hono'
 import type { BiChartResponse } from '../../shared/bi.js'
-import { buildChart } from '../src/bi/charts.js'
+import { buildChart, buildFindingEvidenceChart } from '../src/bi/charts.js'
+import { measuredCostCopy } from '../../shared/chartCopy.js'
 import type { BiClient } from '../src/bi/planner.js'
 import { registerBi } from '../src/bi/routes.js'
 import { planWithRules } from '../src/bi/rules.js'
@@ -54,6 +55,25 @@ test('el costo usa el precio del recibo de cada mes y suma esos costos para todo
   })
   assert.equal(costs.totals[0].value, Math.round(expected.reduce((total, cost) => total + cost, 0)))
   assert.match(costs.note, /a precio de cada mes, sin IGV/)
+})
+
+test('los gráficos en soles de equipos distinguen el costo estimado del importe del recibo', () => {
+  const title = 'Costo estimado de la energía medida'
+  const note = 'Es lo que cuesta la energía que miden los medidores (≈ 82 % del recibo), no el total del recibo.'
+  const spec = planWithRules(data, '¿Cuánto cuestan las luces por mes?')
+  assert.equal(spec.title, title)
+  const chart = buildChart(data, { ...spec, title: 'Importe del recibo' })
+  assert.equal(chart.spec.title, title)
+  assert.ok(chart.series.every(({ label }) => label.startsWith(title)))
+  assert.ok(chart.note.includes(note))
+  const ranking = buildChart(data, { ...spec, groupBy: 'equipment' })
+  assert.equal(ranking.series[0].label, title)
+  const saved = measuredCostCopy({ ...chart, spec: { ...chart.spec, title: 'Gasto' }, note: 'Estimación antigua.' })
+  assert.equal(saved.spec.title, title)
+  assert.equal(saved.note, `Estimación antigua. ${note}`)
+  const billed = buildFindingEvidenceChart(data, 'reactive-charge')
+  assert.equal(measuredCostCopy(billed), billed)
+  assert.equal(billed.series[0].label, 'Recargo en el recibo')
 })
 
 test('un mes sin lecturas responde con un estado legible', () => {

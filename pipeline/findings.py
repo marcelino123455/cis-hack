@@ -158,6 +158,8 @@ def f_late_stop(f: Facts, p: Prices) -> dict:
     for i in ["chiller-1", "pump-primary", "pump-secondary", "hvac-sub", "ahu-1", "ahu-2"]:
         x = f.filled(i)
         comp[i] = float(np.mean([x[(MONTH == m) & (HOUR == 21)].mean() for m in (4, 5)]))
+    # Las mismas bombas a las 21:00 en abr–jun (antes del cambio), calculadas y no escritas a mano.
+    ref_pumps = sum(float(np.mean([f.filled(i)[(MONTH == m) & (HOUR == 21)].mean() for m in (0, 1, 2)])) for i in ("pump-primary", "pump-secondary"))
     c1 = f.M["chiller-1"]
     after = lambda ms: float(np.mean(np.nanmean(c1[np.isin(DAY_MONTH, ms)][:, 21 * 60 + 30:21 * 60 + 45], axis=1) > 20) * 100)
     stop = f.hvac_stop_minutes()
@@ -186,7 +188,7 @@ def f_late_stop(f: Facts, p: Prices) -> dict:
         "confidence": "media",
         "evidence": [
             {"label": "Potencia del aire de 21:00 a 22:00", "value": f"{sp(ref)} kW (abr–jun) · {sp(jul)} kW (jul) · {sp(now_)} kW (ago–set)"},
-            {"label": "Bombas de agua helada a las 21:00 (ago–set)", "value": f"{sp(comp['pump-primary'] + comp['pump-secondary'])} kW (antes ≈ 1 kW)"},
+            {"label": "Bombas de agua helada a las 21:00 (ago–set)", "value": f"{sp(comp['pump-primary'] + comp['pump-secondary'])} kW (antes ≈ {sp(ref_pumps, 1)} kW)"},
             {"label": "Chiller 1 prendido pasadas las 21:30", "value": f"{sp(after([0, 1, 2, 3]))} % de los días hasta julio · {sp(after([4, 5]))} % en ago–set"},
             {"label": "Hora de cierre de la tienda", "value": "22:00"},
             {"label": "Energía evitable por día", "value": f"{sp(avoid)} kWh"},

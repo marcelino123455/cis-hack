@@ -95,10 +95,10 @@ test('el chat de muestra abre Jockey Plaza, vuelve al mapa y resalta las tres pr
 
 test('las respuestas y recomendaciones de muestra usan español cotidiano y una cifra en soles como máximo', async () => {
   for (const question of [
-    '¿Cuánto fue el recibo de julio?', '¿Por qué subió el recibo en julio?', '¿Qué pasa con el aire acondicionado?',
+    '¿Cuánto fue el recibo de julio?', '¿Qué pasa con el aire acondicionado?',
     '¿Qué pasa con las luces?', '¿Qué pasó con el aire de noche?', '¿Y si prendo el aire acondicionado más tarde?',
     '¿Qué es la hora punta?', '¿Cuánto margen queda en el contrato?', '¿Por qué hay un cargo extra en el recibo?',
-    '¿Por qué subió el precio de la luz?', '¿Qué tienda pierde más?', 'Muéstrame Cajamarca',
+    '¿Qué tienda pierde más?', 'Muéstrame Cajamarca',
     '¿Qué debería hacer primero?', 'Muéstrame el diagrama eléctrico', 'Compara el Chiller 1 y el Chiller 2',
   ]) {
     const reply = await planOffline(data, chatRequest(question), () => {}, signal)

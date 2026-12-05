@@ -4,7 +4,7 @@
     cd pipeline && uv run build.py --anonymize    # data/sample/ (anonimizado, apto para el repo MIT)
     cd pipeline && uv run build.py --phase A      # solo series (catalog, hourly, profiles, monthly, topology)
 
-``summary.json`` se escribe SIEMPRE al final y de forma atómica: el servidor y Vite sirven data/processed en cuanto existe.
+``summary.json`` se escribe al final de los JSON y de forma atómica; después se publica ``vatio.sqlite``.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import analysis
 import bills as billmod
 import core
 import export_series
+from export_sqlite import export_sqlite
 import findings as findmod
 import prices as pricemod
 import summary as summod
@@ -79,7 +80,8 @@ def main() -> None:
     write_json(out / "findings.json", fs)
     write_json(out / "quality.json", quality, indent=2)
     write_json(out / "meta.json", meta, indent=2)
-    write_json(out / "summary.json", summary)        # SIEMPRE el último
+    write_json(out / "summary.json", summary)        # Marcador de publicación de los JSON.
+    export_sqlite(out)
     print(f"Fase C lista ({time.time() - t0:.1f}s) → {out}")
     print(f"  ahorro anual base S/ {summary['savings']['annualPEN']['base']:,} (rango {summary['savings']['annualPEN']['low']:,}–{summary['savings']['annualPEN']['high']:,}), {len(fs)} hallazgos")
 

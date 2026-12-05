@@ -7,6 +7,7 @@ export interface ChatToolChip {
   id: string
   name: string
   label: string
+  source?: string
   status: ToolStatus
 }
 
@@ -18,6 +19,7 @@ export interface ChatMessage {
   suggestions: string[]
   error?: string
   streaming?: boolean
+  completed?: boolean
   /** Gráficos del tablero que el agente mostró en esta respuesta. */
   charts?: { ref?: string; chart: BiChart }[]
   createdAt: number
@@ -30,12 +32,12 @@ interface ChatState {
   addUserMessage: (content: string) => string
   startAssistantMessage: () => string
   appendDelta: (messageId: string, delta: string) => void
-  upsertToolStart: (messageId: string, tool: { id: string; name: string; label: string }) => void
+  upsertToolStart: (messageId: string, tool: Omit<ChatToolChip, 'status'>) => void
   finishTool: (messageId: string, toolId: string, ok: boolean) => void
   setSuggestions: (messageId: string, items: string[]) => void
   addChart: (messageId: string, chart: BiChart, ref?: string) => void
   setMessageError: (messageId: string, error: string) => void
-  finishAssistantMessage: (messageId: string) => void
+  finishAssistantMessage: (messageId: string, completed?: boolean) => void
   removeMessage: (messageId: string) => void
   setStreaming: (streaming: boolean) => void
   clear: () => void
@@ -103,10 +105,10 @@ export const useChatStore = create<ChatState>((set) => ({
         const tools: ChatToolChip[] = exists
           ? m.tools.map((t) =>
               t.id === tool.id
-                ? { ...t, name: tool.name, label: tool.label, status: 'running' }
+                ? { ...tool, status: 'running' }
                 : t,
             )
-          : [...m.tools, { id: tool.id, name: tool.name, label: tool.label, status: 'running' }]
+          : [...m.tools, { ...tool, status: 'running' }]
         return { ...m, tools }
       }),
     }))
@@ -162,14 +164,15 @@ export const useChatStore = create<ChatState>((set) => ({
     }))
   },
 
-  finishAssistantMessage: (messageId) => {
+  finishAssistantMessage: (messageId, completed = false) => {
     set((s) => ({
       messages: s.messages.map((m) =>
         m.id === messageId
           ? {
               ...m,
               streaming: false,
-              tools: m.tools.map((t) => (t.status === 'running' ? { ...t, status: 'ok' } : t)),
+              completed,
+              tools: m.tools.filter((t) => t.status !== 'running'),
             }
           : m,
       ),

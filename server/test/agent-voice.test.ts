@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Message, MessageStreamParams, RawMessageStreamEvent, ToolUseBlock } from '@anthropic-ai/sdk/resources/messages/messages'
 import type { UiAction, VoiceCard } from '../../shared/types.js'
+import { EXPLAIN_SIMPLER } from '../../shared/chatPrompts.js'
 import { reasoningParams, type LiveClient } from '../src/agent/live.js'
 import { systemBlocks } from '../src/agent/prompt.js'
 import { toolsForMode, type ToolName } from '../src/agent/tools.js'
@@ -88,7 +89,7 @@ for (const mode of ['voz', 'texto'] as const) {
     assert.equal(params.max_tokens, 4000)   // holgado: si el modelo piensa, nunca debe quedarse sin texto
     assert.deepEqual(params.output_config, { effort: 'low' })   // el modelo por defecto (Sonnet 5.5) acepta esfuerzo bajo
     assert.ok(Array.isArray(params.system))
-    assert.equal(params.system.length, voice ? 2 : 1)
+    assert.equal(params.system.length, 2)   // reglas + (voz: reglas de voz y equipos | texto: índice del catálogo)
     assert.ok(params.tools)
     assert.equal(params.tools.some((tool) => 'name' in tool && tool.name === 'show_figures'), voice)
 
@@ -99,6 +100,38 @@ for (const mode of ['voz', 'texto'] as const) {
     assert.equal(text.includes('te habla por voz'), voice)
     assert.equal(text.includes('Diego'), voice)
     assert.match(text, /La persona está viendo Julio \(2026-07\)/)
+  })
+
+  test(`el modo ${mode} transmite las fuentes de los recibos`, async () => {
+    const { client } = fakeModel({
+      type: 'tool_use', id: 'recibo', caller: { type: 'direct' },
+      name: 'get_month_facts', input: { month: '2026-09' },
+    })
+    const request = { ...chatRequest('¿Por qué cambió el recibo?'), voice: mode === 'voz' }
+    const response = await chatApp(client).request('/api/chat', post(request))
+    const source = decodeEvents(await response.text())
+      .flatMap((event) => event.type === 'tool_start' && event.source ? [event.source] : [])
+    assert.deepEqual(source, ['Recibos de luz de abril y setiembre'])
+  })
+
+  test(`el modo ${mode} reconoce el pedido de simplificar y conserva la respuesta anterior`, async () => {
+    const { client, calls } = fakeModel()
+    const request = {
+      voice: mode === 'voz',
+      messages: [
+        { role: 'user', content: '¿Por qué cambió el recibo?' },
+        { role: 'assistant', content: 'Subió el precio de la energía.' },
+        { role: 'user', content: EXPLAIN_SIMPLER },
+      ],
+    }
+    const response = await chatApp(client).request('/api/chat', post(request))
+    await response.text()
+    assert.deepEqual(calls[0].messages.at(-2), request.messages.at(-2))
+    const last = JSON.stringify(calls[0].messages.at(-1))
+    assert.ok(last.includes(EXPLAIN_SIMPLER))
+    assert.match(last, /analogía cotidiana/)
+    assert.ok(last.includes(`Máximo ${request.voice ? 20 : 30} palabras`))
+    assert.match(last, /solo cifras ya mencionadas/)
   })
 }
 

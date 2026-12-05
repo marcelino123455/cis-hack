@@ -12,6 +12,7 @@ import { BiChart, BiTable, shortName } from './BiChart'
 import { BuildingLink, chartBuildingHref, highlightFor } from './buildingLink'
 import { monthLongLabel, monthRangeDates, monthShortLabel } from '@shared/months'
 import type { NavContext } from '../nav'
+import { MEASURED_COST_TITLE, measuredCostCopy } from '@shared/chartCopy'
 
 const METRICS: { value: BiMetric; label: string }[] = [{ value: 'kwh', label: 'Energía' }, { value: 'kw', label: 'Uso instantáneo' }, { value: 'pen', label: 'Soles' }]
 const GROUPS: { value: BiGroupBy; label: string }[] = [
@@ -29,7 +30,7 @@ const PRESETS: { value: string; label: string; ids: string[] }[] = [
   { value: 'hvac', label: 'Equipos de aire', ids: ['chiller-1', 'chiller-2', 'pump-primary', 'pump-secondary', 'ahu-1', 'ahu-2'] },
   { value: 'emergency', label: 'Emergencia', ids: ['tge', 'td-fe'] },
 ]
-const METRIC_TXT: Record<BiMetric, string> = { kwh: 'energía', kw: 'uso instantáneo', pen: 'soles' }
+const METRIC_TXT: Record<BiMetric, string> = { kwh: 'energía', kw: 'uso instantáneo', pen: MEASURED_COST_TITLE.toLowerCase() }
 const GROUP_TXT: Record<BiGroupBy, string> = { month: 'por mes', day: 'por día', hour: 'por hora', hourOfDay: 'como día típico', equipment: 'por equipo' }
 
 const firstSentence = (s: string) => (s.match(/^[^.]*\.(\s|$)/)?.[0] ?? s).trim()
@@ -46,7 +47,7 @@ function describeChange(prev: BiChartSpec | undefined, next: BiChartSpec, names:
   const eq = (ids: string[]) => ids.map((id) => shortName(names[id] ?? id)).join(', ')
   if (!prev) return `Muestro ${METRIC_TXT[next.metric]} ${GROUP_TXT[next.groupBy]} de ${eq(next.equipmentIds)}, en ${periodTxt(next)}.`
   const out: string[] = []
-  if (prev.metric !== next.metric) out.push(`ahora en ${METRIC_TXT[next.metric]}`)
+  if (prev.metric !== next.metric) out.push(next.metric === 'pen' ? `ahora muestro el ${METRIC_TXT.pen}` : `ahora muestro ${METRIC_TXT[next.metric]}`)
   if (prev.groupBy !== next.groupBy) out.push(GROUP_TXT[next.groupBy])
   if (prev.equipmentIds.join() !== next.equipmentIds.join()) out.push(`equipos: ${eq(next.equipmentIds)}`)
   if (periodTxt(prev) !== periodTxt(next)) out.push(`periodo: ${periodTxt(next)}`)
@@ -98,6 +99,7 @@ export function Analyzer({
   const [saved, setSaved] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const spec = value?.chart.spec
+  const chart = value && measuredCostCopy(value.chart)
   const names = Object.fromEntries(equipment.map((e) => [e.id, e.name]))
   const uid = () => crypto.randomUUID()
 
@@ -263,20 +265,20 @@ export function Analyzer({
         {/* Deja espacio para los ejes cuando se abren los ajustes. */}
         <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5">
-          {loading ? <p role="status" className="bi-status">Cargando el gráfico…</p> : value ? (<>
-            <h3 className="bi-analyzer-title">{value.chart.spec.title}</h3>
-            <p className="mt-1 text-[13px] text-ink-3">{periodTxt(value.chart.spec)}</p>
+          {loading ? <p role="status" className="bi-status">Cargando el gráfico…</p> : chart ? (<>
+            <h3 className="bi-analyzer-title">{chart.spec.title}</h3>
+            <p className="mt-1 text-[13px] text-ink-3">{periodTxt(chart.spec)}</p>
             <div className={cx('mt-3', busy && 'opacity-50')}>
-              <BiChart chart={value.chart} height={288} highlightLabel={highlightFor(context.month ?? null)} equipmentHref={equipmentHref} />
+              <BiChart chart={chart} height={288} highlightLabel={highlightFor(context.month ?? null)} equipmentHref={equipmentHref} />
             </div>
             <div className="mt-4">
-              <Disclosure label="Ver cifras y detalle">
-                <p className="mb-2">{value.chart.note}</p>
-                <BiTable chart={value.chart} equipmentHref={equipmentHref} />
+              <Disclosure label="Ver más detalle">
+                <p className="mb-2">{chart.note}</p>
+                <BiTable chart={chart} equipmentHref={equipmentHref} />
               </Disclosure>
             </div>
             <footer className="mt-3 flex border-t border-line pt-3">
-              <BuildingLink chart={value.chart} context={context} />
+              <BuildingLink chart={chart} context={context} />
             </footer>
           </>) : <p role="status" className="bi-status">{loadError || 'Pídele un gráfico a Vatio para empezar.'}</p>}
         </div>

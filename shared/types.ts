@@ -270,7 +270,9 @@ export interface VoiceCard {
 
 export type ChatEvent =
   | { type: 'text'; delta: string }
-  | { type: 'tool_start'; id: string; name: string; label: string }     // label legible: 'Consultando el perfil del Chiller 1'
+  // label legible mientras corre: 'Consultando el perfil del Chiller 1'.
+  // source (opcional): QUÉ se consultó, como sustantivo y sin jerga, para «Ver fuentes»: 'Recibos de luz de abril y setiembre'.
+  | { type: 'tool_start'; id: string; name: string; label: string; source?: string }
   | { type: 'tool_end'; id: string; ok: boolean }
   | { type: 'ui'; action: UiAction }
   | { type: 'suggestions'; items: string[] }                            // preguntas de seguimiento

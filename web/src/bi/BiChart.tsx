@@ -5,6 +5,7 @@ import type { BiChart as Chart } from '@shared/bi'
 import { fmtNum, fmtPEN } from '../theme'
 import { niceMax, useElementWidth } from '../ui/hud/kit'
 import { tickIndices } from './ticks'
+import { MEASURED_COST_TITLE } from '@shared/chartCopy'
 
 const SERIES_COLORS = [
   'var(--color-volt)', 'var(--color-zeia-blue)', 'var(--color-cool)',
@@ -27,6 +28,7 @@ const axis = (v: number, unit: string) => {
 
 /** Nombre corto para etiquetas directas. */
 export const shortName = (label: string) => label
+  .replace(`${MEASURED_COST_TITLE} · `, '')
   .replace('Tablero general de aire acondicionado', 'Aire acondicionado')
   .replace('Tablero general de iluminación', 'Iluminación')
   .replace('Tablero general de emergencia', 'Emergencia')

@@ -220,6 +220,13 @@ Módulo independiente (se carga con `lazy`). Se puede **quitar entero** sin afec
 
 El BI **sigue sin usar `useDataset`**: comparte con el edificio solo el contrato (`shared/months.ts`, `shared/bi.ts`) y `web/src/nav.ts`.
 
+### 2.5c Explicar el recibo y respuesta confiable (2026-12-05)
+- **Cascada del recibo:** cálculo en `shared/billBridge.ts` (`buildBillBridge`, `bridgeSentence`, `bridgeHeadline`); hook `useBillBridge` en `web/src/data/useDataset.ts`; gráfico `web/src/bi/BillBridgeChart.tsx` (usado por `MonthStory.tsx`, `/bi`); `MiniBridge` en `web/src/ui/hud/Overview.tsx` (Resumen del edificio, tres filas + «Ver cómo se calcula →»).
+- **Chat:** «Ver fuentes (N)» y chip «Explícamelo más simple» en `web/src/ui/chat/ChatDrawer.tsx` (`source` viaja en `tool_start`, guardado en `chatStore.ts`); la frase del chip vive en `shared/chatPrompts.ts`.
+- **Ficha de recomendación:** «Cómo lo comprobaremos» y «Copiar orden para Operaciones» en `web/src/ui/hud/Findings.tsx` (textos en `shared/findingCopy.ts`).
+- **Resumen en 30 s:** `web/src/ui/briefing.tsx` (store propio, botón en `hud/AttentionHeader.tsx`, montado en `ui/Hud.tsx`). `?briefing=N` lo abre en el paso N.
+- **Rótulo de costo estimado:** `shared/chartCopy.ts`, aplicado en `BiChart.tsx`, `Analyzer.tsx`, `BiApp.tsx` (`ChartCard`), `ChatChart.tsx` y `ChartEditorModal.tsx`.
+
 ### 2.5 Capas transversales (no son vistas, pero comparten estado con ellas)
 
 **Chat — `web/src/ui/chat/**`**

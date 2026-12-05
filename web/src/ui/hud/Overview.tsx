@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
+import { bridgeHeadline, fmtSolesSigned, type BillBridge } from '@shared/billBridge'
 import { monthLongLabel, type MonthFacts } from '@shared/months'
 import { useUI } from '../../store'
-import { useDataset, useMonthFacts } from '../../data/useDataset'
+import { useBillBridge, useDataset, useMonthFacts } from '../../data/useDataset'
 import { hrefToBi } from '../../nav'
 import { fmtKw, fmtNum, fmtPEN } from '../../theme'
 import { AnimatedNumber, Disclosure, cx } from './kit'
@@ -197,20 +198,80 @@ function monthSummarySentence(facts: MonthFacts, all: MonthFacts[]): { text: str
   }
 }
 
+function MiniBridge({ bridge }: { bridge: BillBridge }) {
+  const [consumo, precio, potencia, cargos] = bridge.steps
+  const otrosPEN = potencia.deltaPEN + cargos.deltaPEN
+  const rows = [
+    {
+      key: 'precio',
+      label: 'Precio de la energía',
+      delta: precio.deltaPEN,
+      dominant: bridge.dominant === 'precio',
+    },
+    {
+      key: 'consumo',
+      label: 'Consumo',
+      delta: consumo.deltaPEN,
+      dominant: bridge.dominant === 'consumo',
+    },
+    {
+      key: 'otros',
+      label: 'Otros',
+      delta: otrosPEN,
+      dominant: bridge.dominant === 'potencia' || bridge.dominant === 'cargos',
+    },
+  ]
+
+  return (
+    <dl className="mt-2.5 divide-y divide-line border-t border-line pt-1">
+      {rows.map((row) => {
+        const down = row.delta < 0
+        const dotClass = down
+          ? 'bg-volt'
+          : row.dominant && row.delta > 0
+            ? 'bg-hot'
+            : 'bg-ink-3/50'
+        const valClass = down
+          ? 'text-volt font-semibold'
+          : row.dominant && row.delta > 0
+            ? 'text-hot font-semibold'
+            : 'text-ink font-medium'
+        return (
+          <div key={row.key} className="flex items-center justify-between gap-2 py-1.5 text-[13.5px]">
+            <dt className="flex min-w-0 items-center gap-2 text-ink-2">
+              <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', dotClass)} />
+              <span className="truncate">{row.label}</span>
+            </dt>
+            <dd className={cx('num shrink-0 whitespace-nowrap', valClass)}>
+              {fmtSolesSigned(row.delta)}
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
+  )
+}
+
 function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
   const setTab = useHud((s) => s.setTab)
+  const siteId = useUI((s) => s.siteId)
+  const dayType = useUI((s) => s.dayType)
   const allFacts = useDataset((s) => s.monthFacts)
   const dataFinding = useDataset((s) => s.findings.find((f) => f.category === 'datos'))
   const flashRef = useMonthFlashRef<HTMLDivElement>(facts.month)
 
   const base = allFacts[0]
   const isFirst = !base || facts.month === base.month
+  const bridge = useBillBridge(base?.month, facts.month)
   const monthName = monthLongLabel(facts.month).toLowerCase()
   const baseName = base ? monthLongLabel(base.month).toLowerCase() : 'abril'
   const billRatio = !isFirst && base.billPEN > 0 ? facts.billPEN / base.billPEN : 1
   const priceRatio = !isFirst && base.energyPriceUSDperMWh > 0 ? facts.energyPriceUSDperMWh / base.energyPriceUSDperMWh : 1
   const peakMoment = formatPeakMoment(facts.maxDemandAt, facts.month)
-  const synthesis = monthSummarySentence(facts, allFacts)
+  const synthesis = !isFirst && bridge
+    ? { text: bridgeHeadline(bridge), priceSpike: bridge.dominant === 'precio' }
+    : monthSummarySentence(facts, allFacts)
+  const biHref = hrefToBi({ siteId, month: facts.month, dayType })
 
   const billComparison = isFirst
     ? 'Primer mes registrado'
@@ -276,18 +337,18 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
               : 'border-line bg-panel-solid shadow-[0_2px_10px_-4px_rgb(31_41_46/0.06)]',
           )}
         >
-          <p>{synthesis.text}</p>
+          <p className="text-ink">{synthesis.text}</p>
+          {!isFirst && bridge && <MiniBridge bridge={bridge} />}
           <a
-            href="/bi"
+            href={biHref}
             onClick={(ev) => {
               if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return
               ev.preventDefault()
-              const ui = useUI.getState()
-              window.location.assign(hrefToBi({ siteId: ui.siteId, month: facts.month, dayType: ui.dayType }))
+              window.location.assign(biHref)
             }}
-            className="hud-pressable group mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-md text-[14px] font-medium text-volt-dim hover:text-ink"
+            className="hud-pressable group mt-1.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-md text-[14px] font-medium text-volt-dim hover:text-ink"
           >
-            <span>Comparar en el tablero</span>
+            <span>{!isFirst && bridge ? 'Ver cómo se calcula' : 'Comparar en el tablero'}</span>
             <ArrowRight size={15} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5" />
           </a>
         </div>

@@ -5,6 +5,7 @@ import type { BiChartSpec, BiGroupBy, BiMetric } from '../../../shared/bi.js'
 import { monthRangeDates } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
 import { dataRange } from './charts.js'
+import { MEASURED_COST_TITLE } from '../../../shared/chartCopy.js'
 
 const MONTHS: Record<string, string> = {
   enero: '01', febrero: '02', marzo: '03', abril: '04', mayo: '05', junio: '06', julio: '07',
@@ -12,11 +13,12 @@ const MONTHS: Record<string, string> = {
 }
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
-const METRIC_WORD: Record<BiMetric, string> = { kw: 'Potencia', kwh: 'Consumo', pen: 'Costo estimado' }
+const METRIC_WORD = { kw: 'Potencia', kwh: 'Consumo' }
 const GROUP_WORD: Record<BiGroupBy, string> = { hour: 'por hora', day: 'por día', month: 'por mes', hourOfDay: 'en un día típico', equipment: 'por equipo' }
 
 /** Título legible a partir del spec. */
 export function titleFor(spec: Omit<BiChartSpec, 'title'>): string {
+  if (spec.metric === 'pen') return MEASURED_COST_TITLE
   const parts = [`${METRIC_WORD[spec.metric]} ${GROUP_WORD[spec.groupBy]}`]
   if (spec.fromHour === 18 && spec.toHour === 23) parts.push('en las horas de mayor tarifa')
   else if (spec.fromHour === 0 && spec.toHour === 7) parts.push('de madrugada')

@@ -6,7 +6,7 @@ import { siteById } from '../../../shared/sites.js'
 import { monthLongLabel } from '../../../shared/months.js'
 import type { Dataset } from '../dataset.js'
 import { suggestionsFor } from './offline.js'
-import { FOLLOWUP_MARKER, systemBlocks } from './prompt.js'
+import { FOLLOWUP_MARKER, simplificationInstruction, systemBlocks } from './prompt.js'
 import { createToolRunner, toolsForMode, type Emit } from './tools.js'
 
 type MessageStream = AsyncIterable<RawMessageStreamEvent> & {
@@ -29,6 +29,14 @@ export function reasoningParams(model: string) {
   return /(?:haiku|sonnet|opus|fable|mythos)-5/.test(model) ? { output_config: { effort: 'low' as const } } : {}
 }
 
+/**
+ * Las cifras que cita el agente salen de las herramientas: sin azar al redactar se evita que redondee o intercambie
+ * valores entre turnos. Los modelos de la familia 5 piensan por defecto y no se tocan (ver reasoningParams).
+ */
+export function samplingParams(model: string) {
+  return /(?:haiku|sonnet|opus|fable|mythos)-5/.test(model) ? {} : { temperature: 0 }
+}
+
 /** Techo de tokens de salida: holgado a propósito (solo se paga lo que se usa) para que pensar nunca deje la respuesta sin texto. */
 const MAX_OUTPUT_TOKENS = 4000
 
@@ -37,6 +45,7 @@ function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): Mes
   const firstUser = recent.findIndex(({ role }) => role === 'user')
   const messages: MessageParam[] = recent.slice(firstUser).map(({ role, content }) => ({ role, content }))
   const last = messages.at(-1)!
+  const simplification = simplificationInstruction(String(last.content), request.voice)
   const month = request.context?.month
   const period = month ? `${monthLongLabel(month)} (${month})` : 'todo el periodo'
   const site = siteById(request.context?.siteId)
@@ -46,6 +55,7 @@ function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): Mes
     { type: 'text', text: String(last.content) },
     { type: 'text', text: `Contexto de la maqueta: ${JSON.stringify(request.context ?? {})}. La persona está viendo ${period}. Conjunto de datos: ${source === 'sample' ? 'muestra' : 'procesado'}. ${location}${
       request.voice ? ` La persona te habla por voz.${request.userName ? ` Se llama ${request.userName}.` : ''}` : ''}` },
+    ...(simplification ? [{ type: 'text' as const, text: simplification }] : []),
   ]
   return messages
 }
@@ -135,6 +145,7 @@ export async function streamLive(
       model,
       max_tokens: MAX_OUTPUT_TOKENS,
       ...reasoningParams(model),
+      ...samplingParams(model),
       system: systemBlocks(request.voice, data.catalog.equipment),
       tools: toolsForMode(request.voice),
       messages: [...messages],

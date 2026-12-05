@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import { create } from 'zustand'
 import type { Bill, Catalog, Equipment, Finding, HourlyData, Monthly, Profiles, Summary, Topology } from '@shared/types'
+import { buildBillBridge, type BillBridge } from '@shared/billBridge'
 import { plainFinding } from '@shared/findingCopy'
 import { buildMonthProfiles, monthFacts, type MonthFacts } from '@shared/months'
 import { useUI } from '../store'
@@ -86,4 +88,23 @@ export function useMonthFacts(): MonthFacts | undefined {
   const month = useUI((s) => s.month)
   const facts = useDataset((s) => s.monthFacts)
   return month ? facts.find((f) => f.month === month) : undefined
+}
+
+/**
+ * Cascada en soles entre dos meses con recibo (por defecto: primer mes → mes elegido, o último mes si está en «Todo»).
+ * Devuelve null si ambos meses coinciden o si faltan los recibos/subtotales.
+ */
+export function useBillBridge(fromMonth?: string, toMonth?: string): BillBridge | null {
+  const uiMonth = useUI((s) => s.month)
+  const bills = useDataset((s) => s.bills)
+  const facts = useDataset((s) => s.monthFacts)
+  const fx = useDataset((s) => s.summary?.money.fxPENperUSD)
+
+  return useMemo(() => {
+    if (!bills.length || fx === undefined) return null
+    const from = fromMonth ?? facts[0]?.month
+    const to = toMonth ?? (uiMonth ?? facts.at(-1)?.month)
+    if (!from || !to || from === to) return null
+    return buildBillBridge(bills, from, to, fx)
+  }, [bills, facts, fx, fromMonth, toMonth, uiMonth])
 }

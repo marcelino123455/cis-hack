@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadEnvFile } from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { AnthropicBedrock, AnthropicBedrock } from '@anthropic-ai/bedrock-sdk'
+import { AnthropicBedrock, AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
 
 const serverDir = fileURLToPath(new URL('../', import.meta.url))
 if (existsSync(join(serverDir, '.env'))) loadEnvFile(join(serverDir, '.env'))
@@ -28,7 +28,7 @@ const [PIN, POUT] = model.includes('haiku-4-5') ? [1, 5] : model.includes('haiku
 // IDs con perfil de inferencia (us./global.) o versión (:0) van por bedrock-runtime; el resto, por Mantle.
 const runtimeId = /^(us|eu|apac|global)\.|:\d+$/.test(model)
 const opts = { apiKey: process.env.AWS_BEARER_TOKEN_BEDROCK, awsRegion: region, maxRetries: 0 }
-const client = runtimeId ? new AnthropicBedrock(opts) : new AnthropicBedrock(opts)
+const client = runtimeId ? new AnthropicBedrock(opts) : new AnthropicBedrockMantle(opts)
 const PROMPT = 'Escribe un informe técnico muy extenso (al menos 3000 palabras) sobre eficiencia energética en tiendas por ' +
   'departamento: iluminación, chillers, bombas, tarifas en hora punta, energía reactiva y mantenimiento. Usa secciones numeradas.'
 

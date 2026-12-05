@@ -18,6 +18,7 @@ import { findingTitle } from '@shared/findingCopy'
 import { Disclosure } from '../hud/kit'
 import { plainShort } from '../plainNames'
 import { useChatStore } from './chatStore'
+import { useVoice } from '../../voice/voiceStore'
 import type { ChatMessage, ChatToolChip } from './chatStore'
 import { abortChat, chatBusy, sendChat } from './session'
 import { ChatChart } from './ChatChart'
@@ -84,9 +85,8 @@ function ToolStatusLine({ tools }: { tools: ChatToolChip[] }): JSX.Element | nul
   )
 }
 
-/** Texto del asistente con los gráficos en su lugar: cada <grafico id="REF"/> se reemplaza por su gráfico.
- *  Los gráficos que el texto no ubica van al final. Mientras llega el texto, se oculta una etiqueta a medio escribir. */
-const CHART_TAG = /<grafico\s+id="([^"]+)"\s*\/?>/g
+/** Etiqueta del gráfico. Acepta también las variantes que a veces escribe el modelo: [[grafico:id]] o [grafico:id]. */
+const CHART_TAG = /<grafico\s+id="([^"]+)"\s*\/?>|\[\[?\s*grafico\s*[:=]\s*"?([\w-]+)"?\s*\]\]?/gi
 
 // La frase compartida conserva todo el cálculo en el historial. En el chat se pliegan los importes de partida y llegada.
 function billAnswerDetails(content: string) {
@@ -101,20 +101,24 @@ function billAnswerDetails(content: string) {
   }
 }
 
+/** Texto del asistente con los gráficos en su lugar: cada <grafico id="REF"/> se reemplaza por su gráfico.
+ *  Los gráficos que el texto no ubica van al final. Mientras llega el texto, se oculta una etiqueta a medio escribir. */
 function MessageBody({ message }: { message: ChatMessage }): JSX.Element {
   const streaming = Boolean(message.streaming)
   const charts = message.charts ?? []
-  const { text, totals, otherChanges } = billAnswerDetails(streaming ? message.content.replace(/<g[^>]*$/, '') : message.content)
+  const { text, totals, otherChanges } = billAnswerDetails(streaming ? message.content.replace(/(<g[^>]*|\[\[?\s*g[^\]]*)$/i, '') : message.content)
   const parts: (string | { ref: string })[] = []
   const placed = new Set<string>()
   let last = 0
   for (const m of text.matchAll(CHART_TAG)) {
     parts.push(text.slice(last, m.index))
-    if (charts.some((c) => c.ref === m[1]) && !placed.has(m[1])) { parts.push({ ref: m[1] }); placed.add(m[1]) }
+    const ref = m[1] ?? m[2]
+    if (charts.some((c) => c.ref === ref) && !placed.has(ref)) { parts.push({ ref }); placed.add(ref) }
     last = (m.index ?? 0) + m[0].length
   }
   parts.push(text.slice(last))
-  const leftovers = charts.filter((c) => !c.ref || !placed.has(c.ref))
+  // Mientras se escribe, un gráfico espera a que llegue su etiqueta en el texto (así nunca aparece antes que su párrafo).
+  const leftovers = streaming ? [] : charts.filter((c) => !c.ref || !placed.has(c.ref))
   return (
     <>
       {parts.map((part, i) => typeof part === 'string'
@@ -264,6 +268,8 @@ export function ChatDrawer(): JSX.Element {
   const reducedMotion = useReducedMotion()
   const screen = useUI((s) => s.screen)
   const chatOpen = useUI((s) => s.chatOpen)
+  // En modo voz el chat escrito se oculta: su columna la usan los gráficos que Vatio va explicando.
+  const voiceActive = useVoice((s) => s.active)
   const setChatOpen = useUI((s) => s.setChatOpen)
   const selectedId = useUI((s) => s.selectedId)
   const activeFindingId = useUI((s) => s.activeFindingId)
@@ -416,7 +422,7 @@ export function ChatDrawer(): JSX.Element {
 
   return (
     <AnimatePresence>
-      {chatOpen && (
+      {chatOpen && !voiceActive && (
         <motion.aside
           key="vatio-chat-drawer"
           aria-label="Asesor de energía Vatio"

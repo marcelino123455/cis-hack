@@ -5,6 +5,7 @@ import { useUI } from '../store'
 import { selectMonth, useDataset } from '../data/useDataset'
 import { readNavContext, writeMonthToUrl } from '../nav'
 import { ChatDrawer } from './chat/ChatDrawer'
+import { ChartSlides } from '../voice/ChartSlides'
 import { UnifilarView } from './unifilar/Unifilar'
 import { TopBar } from './hud/TopBar'
 import { AttentionHeader, DemoSiteBanner } from './hud/AttentionHeader'
@@ -209,6 +210,7 @@ export function Hud() {
   }), [])
 
   const onSite = screen === 'site'
+  const voiceActive = useVoice((s) => s.active)
 
   return (
     <MotionConfig reducedMotion="user">
@@ -220,9 +222,10 @@ export function Hud() {
         {onSite && <Legend />}
         {onSite && <LeftPanel />}
         {onSite && <EquipmentPanel />}
-        {onSite && <Dock />}
+        {onSite && !voiceActive && <Dock />}  {/* en modo voz el reloj se oculta: ese espacio es de la voz */}
         <ChatDrawer />
         <VoiceStage />
+        <ChartSlides />
         <ErrorState />
         <DemoTour />
         <BriefingPlayer />

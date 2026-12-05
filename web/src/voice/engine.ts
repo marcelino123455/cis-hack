@@ -15,6 +15,7 @@ import { createConductor, type Conductor } from './conductor'
 import { cancelListening, listen, ListenError, prepareSession, releaseMic } from './listener'
 import { drainUtterance, fetchUtterance, schedulePcm, setSpeakerMuted, stopSpeaking } from './speaker'
 import { useVoice } from './voiceStore'
+import { useUI } from '../store'
 
 const get = () => useVoice.getState()
 const set = (patch: Parameters<ReturnType<typeof get>['set']>[0]) => get().set(patch)
@@ -86,8 +87,17 @@ function newConductor() {
     muted: () => !speaks(),
     onCaption: (caption) => set({ caption }),
     onFirstSpeech: () => set({ phase: 'speaking' }),
-    onAction: applyUiAction,
-    onVoiceError: (message) => set({ error: message, status: { ...(get().status as VoiceStatus), tts: false, reason: message } }),
+    onAction: (action) => {
+      if (action.type !== 'chart') { applyUiAction(action); return }
+      // Nueva diapositiva: se agrega (o reemplaza si ya estaba) y pasa a verse mientras Vatio la explica.
+      const charts = get().charts.filter((c) => c.spec.title !== action.chart.spec.title)
+      charts.push(action.chart)
+      set({ charts, chartIndex: charts.length - 1 })
+      // Reserva la columna derecha (la cámara y la burbuja de voz se corren a la izquierda).
+      if (!useUI.getState().chatOpen) useUI.getState().setChatOpen(true)
+    },
+    // Si la voz falla a mitad de respuesta, no se muestra error: el texto sigue en subtítulos y la próxima respuesta vuelve a intentar con voz.
+    onVoiceError: (message) => { console.warn('[voz]', message) },
   })
   conductor = c
   return c
@@ -104,7 +114,7 @@ async function say(text: string) {
 
 /** Envía la pregunta al agente y devuelve cuando Vatio terminó de hablar. */
 async function converse(text: string) {
-  set({ heard: text, interim: '', phase: 'thinking', caption: '', suggestions: [], mood: 'curious', error: null })
+  set({ heard: text, interim: '', phase: 'thinking', caption: '', suggestions: [], mood: 'curious', error: null, charts: [], chartIndex: 0 })
   if (chatBusy()) abortChat()   // si el chat escrito estaba respondiendo, la voz toma el turno
   const c = newConductor()
   const fillerTimer = setTimeout(() => { if (!c.cancelled && !c.spoken) playFiller() }, FILLER_AFTER_MS)

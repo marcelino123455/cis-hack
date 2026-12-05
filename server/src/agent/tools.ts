@@ -9,7 +9,7 @@ import { datasetMonths, profilesForMonth, type Dataset } from '../dataset.js'
 import { HOUR_MS, clock, limaStart, sum } from '../series.js'
 import { actionLabels, simulate, simRequestSchema } from '../simulate.js'
 import { inspectCircuit } from './circuit.js'
-import { biSpecSchema, buildChart, buildFindingEvidenceChart, buildFindingsChart } from '../bi/charts.js'
+import { biSpecSchema, buildChart, buildFindingEvidenceChart, buildFindingsChart, buildForecastChart, forecastMonth } from '../bi/charts.js'
 import type { BiChartSpec } from '../../../shared/bi.js'
 
 export type Emit = (event: ChatEvent) => void | Promise<void>
@@ -329,53 +329,38 @@ export const definitions = {
       return isMonthKey(m) ? `Proyectando el consumo de ${monthLongLabel(m).toLowerCase()}` : 'Proyectando el consumo'
     },
     ({ data }, { month }) => {
+      const f = forecastMonth(data, month)
+      const last = f.lastMonth.energyMWh
       const facts = datasetMonths(data).facts
-      const history = facts.filter((f) => f.month < month)
-      if (history.length < 3) throw new Error('Se necesitan al menos 3 meses anteriores para proyectar.')
-      const ys = history.map((f) => f.energyMWh)
-      const n = ys.length, xs = ys.map((_, i) => i)
-      const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n
-      const slope = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0)
-      const steps = (Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))) - (Number(history[n - 1].month.slice(0, 4)) * 12 + Number(history[n - 1].month.slice(5, 7)))
-      const trend = my + slope * (n - 1 + steps - mx)
-      const last3 = ys.slice(-3).reduce((a, b) => a + b, 0) / 3
-      const dim = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()
-      // Valor central: el ritmo diario del último mes por los días del mes a proyectar. Es el más fácil de explicar a una
-      // gerencia («al ritmo de agosto, setiembre consumiría…») y el que mejor acierta al probarlo contra los meses ya conocidos.
-      const lastMonth = history[n - 1]
-      const daily = lastMonth.energyMWh / dim(lastMonth.month) * dim(month)
-      const central = daily
-      const actual = facts.find((f) => f.month === month)?.energyMWh ?? null
-      const r1 = (v: number) => Math.round(v * 10) / 10
-      // Prueba del mismo método sobre los meses anteriores: cada mes proyectado con solo el mes previo.
-      const prueba = facts.flatMap((f, i) => i > 0 && f.month < month
-        ? [{ month: f.month, proyectadoMWh: r1(facts[i - 1].energyMWh / dim(facts[i - 1].month) * dim(f.month)), realMWh: r1(f.energyMWh),
-          errorPct: r1((facts[i - 1].energyMWh / dim(facts[i - 1].month) * dim(f.month) - f.energyMWh) / f.energyMWh * 100) }]
-        : [])
+      const price = facts.at(-1)?.marginalPENperKwh ?? null
       return {
         month, unidad: 'MWh facturados en el recibo',
-        mesesUsados: history.map((f) => ({ month: f.month, MWh: f.energyMWh })),
-        metodo: `Ritmo diario del último mes (${r1(lastMonth.energyMWh / dim(lastMonth.month))} MWh por día en ${monthLongLabel(lastMonth.month).toLowerCase()}) por los ${dim(month)} días del mes proyectado. La tendencia lineal y el promedio de 3 meses van como referencia y definen el rango.`,
-        tendenciaMWhPorMes: r1(slope),
-        proyeccionRitmoDiarioMWh: r1(daily), proyeccionTendenciaMWh: r1(trend), proyeccionPromedio3MWh: r1(last3),
-        proyeccionCentralMWh: r1(central), rangoMWh: [r1(Math.min(trend, last3, daily)), r1(Math.max(trend, last3, daily))],
-        realMWh: actual, errorPct: actual ? r1((central - actual) / actual * 100) : null,
-        pruebaEnMesesAnteriores: prueba,
-        errorMedioAbsolutoPct: prueba.length ? r1(prueba.reduce((s, p) => s + Math.abs(p.errorPct), 0) / prueba.length) : null,
-        precioReferenciaPENporKwh: datasetMonths(data).facts.at(-1)?.marginalPENperKwh ?? null,
+        mesesUsados: f.history.map((h) => ({ month: h.month, MWh: h.energyMWh })),
+        metodo: `Ritmo diario del último mes (${f.perDay} MWh por día en ${monthLongLabel(f.lastMonth.month).toLowerCase()}) por los ${f.days} días del mes proyectado. La tendencia lineal y el promedio de 3 meses van como referencia y definen el rango.`,
+        tendenciaMWhPorMes: f.slope,
+        proyeccionRitmoDiarioMWh: f.daily, proyeccionTendenciaMWh: f.trend, proyeccionPromedio3MWh: f.last3,
+        proyeccionCentralMWh: f.central, rangoMWh: f.range,
+        realMWh: f.actual, errorPct: f.errorPct,
+        pruebaEnMesesAnteriores: f.prueba,
+        errorMedioAbsolutoPct: f.errorMedioAbsolutoPct,
+        ultimoMesReal: { month: f.lastMonth.month, MWh: last },
+        lectura: f.central > last && f.slope < 0
+          ? `La tendencia baja (${f.slope} MWh/mes), pero el valor central sale del ritmo diario de ${f.lastMonth.month} y ${month} tiene ${f.days} días frente a ${f.lastDays}; por eso queda algo por encima del último mes (${last} MWh). Explícalo así para que no parezca contradictorio.`
+          : null,
+        precio: price ? { PENporKwh: price, queEs: `Precio marginal de la energía en el último recibo (${facts.at(-1)!.month}), sin IGV. Es el MISMO precio que usan los gráficos en soles; no uses otro.` } : null,
       }
     },
     () => 'Recibos de luz del periodo histórico'),
   show_chart: tool(z.strictObject({
     finding: findingId.optional().describe('ID de un hallazgo: muestra su evidencia (hoy frente a lo propuesto, o el dato del recibo que lo resume).'),
-    preset: z.enum(['hallazgos']).optional().describe('«hallazgos» = ahorro estimado de todos los hallazgos juntos (resumen).'),
+    preset: z.enum(['hallazgos', 'proyeccion']).optional().describe('«hallazgos» = ahorro estimado de todos los hallazgos juntos (resumen). «proyeccion» = recibos reales por mes + validación del último mes + proyección del mes siguiente.'),
     spec: biSpecSchema.optional().describe('Gráfico de mediciones: equipos, métrica, agrupación, fechas y horario. Úsalo para comparaciones, tendencias y rankings de consumo.'),
   }),
-    'Muestra un gráfico dentro de tu respuesta del chat; la persona puede añadirlo a «Mi tablero». Pasa UNO de: finding (evidencia de un hallazgo), preset «hallazgos» o spec (mediciones). Devuelve ref, totales y una nota. Escribe <grafico id="REF"/> en una línea propia donde quieras que aparezca.',
-    (_data, input) => value(input, 'preset') ? 'Armando el gráfico de hallazgos' : 'Armando el gráfico',
+    'Muestra un gráfico dentro de tu respuesta del chat; la persona puede añadirlo a «Mi tablero». Pasa UNO de: finding (evidencia de un hallazgo), preset «hallazgos» o «proyeccion», o spec (mediciones). Devuelve ref, totales y una nota. Escribe <grafico id="REF"/> en una línea propia donde quieras que aparezca.',
+    (_data, input) => value(input, 'preset') === 'proyeccion' ? 'Armando el gráfico de la proyección' : value(input, 'preset') ? 'Armando el gráfico de hallazgos' : 'Armando el gráfico',
     async ({ data, ui }, { finding: id, preset, spec }) => {
       if ([id, preset, spec].filter(Boolean).length !== 1) throw new Error('Indica solo uno: finding, preset o spec.')
-      const chart = id ? buildFindingEvidenceChart(data, id) : preset ? buildFindingsChart(data) : buildChart(data, spec as BiChartSpec)
+      const chart = id ? buildFindingEvidenceChart(data, id) : preset === 'proyeccion' ? buildForecastChart(data) : preset ? buildFindingsChart(data) : buildChart(data, spec as BiChartSpec)
       // ref estable y corto para ubicar el gráfico en el texto con <grafico id="REF"/>
       const ref = id ?? preset ?? `g${[...JSON.stringify(spec)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).slice(0, 5)}`
       await ui({ type: 'chart', chart, ref })
@@ -577,7 +562,7 @@ export const definitions = {
 /** Herramientas que solo tienen sentido en la conversación por voz. */
 const voiceOnly = new Set<string>(['show_figures'])
 /** Herramientas que solo tienen sentido por escrito (el gráfico se dibuja en el chat). */
-const textOnly = new Set<string>(['show_chart'])
+const textOnly = new Set<string>([])
 
 export type ToolName = keyof typeof definitions
 

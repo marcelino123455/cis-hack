@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import type { BiChart, BiChartSpec, BiSeries } from '../../../shared/bi.js'
 import { fmtSoles } from '../../../shared/billBridge.js'
-import { monthShortLabel } from '../../../shared/months.js'
+import { monthLongLabel, monthShortLabel } from '../../../shared/months.js'
 import { datasetMonths, type Dataset } from '../dataset.js'
 import { HOUR_MS, limaStart } from '../series.js'
 import { measuredCostCopy } from '../../../shared/chartCopy.js'
@@ -84,7 +84,7 @@ export function buildFindingEvidenceChart(data: Dataset, findingId: string): BiC
       spec: { ...base, title, groupBy: 'hourOfDay', fromHour: from, toHour: to },
       kind: 'line', unit, labels: hours.map(hh), series,
       totals: series.map((s) => ({ id: s.id, label: s.label, value: r1(s.values.reduce<number>((a, v) => a + (v ?? 0), 0)) })),
-      note: `${f.headline}. La diferencia entre las dos líneas (≈ ${r1(gap)} ${unit}·h al día) es lo que se ahorra.`,
+      note: `${f.headline.replace(/\.$/, '')}. La diferencia entre las dos líneas (≈ ${r1(gap)} ${unit}·h al día) es lo que se ahorra.`,
       bands: [{ from: hh(band.from), to: hh(band.to), label: band.label }],
       fixed: true,
     }
@@ -100,7 +100,7 @@ export function buildFindingEvidenceChart(data: Dataset, findingId: string): BiC
       ...c, stacked: true, fixed: true,
       bands: [{ from: '18h', to: '19h', label: 'Hora del cobro' }],
       refLine: { value: r1(peak - cut), label: `Meta: −${cut} kW` },
-      note: `${f.headline}. Aire, ventiladores y luces suman ${r1(peak)} kW a la vez; bajar ${cut} kW en esa hora rebaja el cobro de todo el mes.`,
+      note: `${f.headline.replace(/\.$/, '')}. Aire, ventiladores y luces suman ${r1(peak)} kW a la vez; bajar ${cut} kW en esa hora rebaja el cobro de todo el mes.`,
     }
   }
   if (f.id === 'reactive-charge') {
@@ -109,7 +109,7 @@ export function buildFindingEvidenceChart(data: Dataset, findingId: string): BiC
       spec: { ...base, title: 'Recargo pagado cada mes por energía reactiva', metric: 'pen', groupBy: 'month' }, kind: 'bar', unit: 'S/',
       labels: months, series: [{ id: 'recargo', label: 'Recargo en el recibo', group: 'emergency', values }],
       totals: [{ id: 'recargo', label: 'Recargo en 6 meses', value: values.reduce((a, v) => a + v, 0) }],
-      note: `${f.headline}. Se paga todos los meses; con los condensadores funcionando bien, estas barras bajarían a cero.`,
+      note: `${f.headline.replace(/\.$/, '')}. Se paga todos los meses; con los condensadores funcionando bien, estas barras bajarían a cero.`,
       refLine: { value: 0, label: 'Meta: S/ 0' }, fixed: true,
     }
   }
@@ -117,13 +117,13 @@ export function buildFindingEvidenceChart(data: Dataset, findingId: string): BiC
   if (f.id === 'hvac-late-stop' && f.chart?.series?.length) return profileWindow(17, 24, { from: 21, to: 21, label: 'Hora de más' }, 'El aire sigue prendido al cerrar')
   if (f.id === 'night-lights') {
     const c = buildChart(data, { title: 'Luces prendidas de madrugada (0:00–8:00), por piso', equipmentIds: ['light-1', 'light-2', 'light-3', 'light-4'].filter((id) => data.hourly.kw[id]), metric: 'kwh', groupBy: 'month', fromHour: 0, toHour: 8 })
-    return { ...c, stacked: true, fixed: true, note: `${f.headline}. Cada color es un piso: el que más ocupa la barra es el que más se queda prendido.` }
+    return { ...c, stacked: true, fixed: true, note: `${f.headline.replace(/\.$/, '')}. Cada color es un piso: el que más ocupa la barra es el que más se queda prendido.` }
   }
   if (f.id === 'energy-price-spike') {
     return {
       spec: { ...base, groupBy: 'month' }, kind: 'bar', unit: 'US$/MWh', labels: months,
       series: [{ id: 'precio', label: 'Precio de la energía facturado', group: 'emergency', values: facts.map((m) => r1(data.bills.find((b) => b.month === m.month)?.energyPriceUSDperMWh ?? 0)) }],
-      totals: [], note: `${f.headline}. Precio de la energía en el recibo de cada mes.`, fixed: true,
+      totals: [], note: `${f.headline.replace(/\.$/, '')}. Precio de la energía en el recibo de cada mes.`, fixed: true,
     }
   }
   if (f.id === 'coverage-gap') {
@@ -134,11 +134,79 @@ export function buildFindingEvidenceChart(data: Dataset, findingId: string): BiC
         { id: 'medido', label: 'Medido por los sensores', group: 'hvac', values: measured },
         { id: 'sin-medir', label: 'Pagado sin medir', group: 'emergency', values: facts.map((m, i) => r1(Math.max(0, m.energyMWh - measured[i]))) },
       ],
-      totals: [], note: `${f.headline}. La parte de arriba de cada barra se paga sin saber en qué se usa.`, fixed: true,
+      totals: [], note: `${f.headline.replace(/\.$/, '')}. La parte de arriba de cada barra se paga sin saber en qué se usa.`, fixed: true,
     }
   }
   if (f.chart?.series?.length) return profileWindow(0, 24, { from: f.chart.highlightHours?.[0] ?? 0, to: Math.max(0, (f.chart.highlightHours?.[1] ?? 24) - 1), label: 'Diferencia' }, base.title)
   throw new Error('Este hallazgo no tiene un gráfico que lo resuma.')
+}
+
+const addMonths = (m: string, k: number) => { const t = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + k; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}` }
+
+const daysIn = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()
+
+/** Proyección de la energía facturada (MWh) de un mes. Valor central: el ritmo diario del último mes conocido por los
+ *  días del mes proyectado (fácil de explicar a una gerencia, y el que mejor acierta al probarlo contra los meses ya
+ *  conocidos). La recta de tendencia y el promedio de los últimos 3 meses van como referencia y definen el rango.
+ *  Si el mes ya tiene recibo, solo usa la historia previa (validación). Única fuente para el chat, la voz y el gráfico. */
+export function forecastMonth(data: Dataset, month: string) {
+  const facts = datasetMonths(data).facts
+  const history = facts.filter((f) => f.month < month)
+  if (history.length < 3) throw new Error('Se necesitan al menos 3 meses anteriores para proyectar.')
+  const ys = history.map((f) => f.energyMWh)
+  const n = ys.length, xs = ys.map((_, i) => i)
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n
+  const slope = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0)
+  const idx = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7))
+  const trend = my + slope * (n - 1 + idx(month) - idx(history[n - 1].month) - mx)
+  const last3 = ys.slice(-3).reduce((a, b) => a + b, 0) / 3
+  const lastMonth = history[n - 1]
+  const perDay = lastMonth.energyMWh / daysIn(lastMonth.month)
+  const daily = perDay * daysIn(month)
+  const central = daily
+  const actual = facts.find((f) => f.month === month)?.energyMWh ?? null
+  const r1 = (v: number) => Math.round(v * 10) / 10
+  // Prueba del mismo método sobre los meses anteriores: cada mes proyectado con solo el mes previo.
+  const prueba = facts.flatMap((f, i) => {
+    if (i === 0 || f.month >= month) return []
+    const projected = facts[i - 1].energyMWh / daysIn(facts[i - 1].month) * daysIn(f.month)
+    return [{ month: f.month, proyectadoMWh: r1(projected), realMWh: r1(f.energyMWh), errorPct: r1((projected - f.energyMWh) / f.energyMWh * 100) }]
+  })
+  return {
+    month, history, slope: r1(slope), trend: r1(trend), last3: r1(last3), daily: r1(daily), central: r1(central),
+    range: [r1(Math.min(trend, last3, daily)), r1(Math.max(trend, last3, daily))] as [number, number],
+    perDay: r1(perDay), days: daysIn(month), lastDays: daysIn(lastMonth.month),
+    lastMonth, actual, errorPct: actual ? r1((central - actual) / actual * 100) : null,
+    prueba, errorMedioAbsolutoPct: prueba.length ? r1(prueba.reduce((s, p) => s + Math.abs(p.errorPct), 0) / prueba.length) : null,
+  }
+}
+
+/** Gráfico de proyección: recibos reales por mes, el último mes validado (proyectado vs real) y el mes siguiente proyectado. */
+export function buildForecastChart(data: Dataset): BiChart {
+  const facts = datasetMonths(data).facts
+  const last = facts.at(-1)!.month
+  const next = addMonths(last, 1)
+  const check = forecastMonth(data, last)
+  const fc = forecastMonth(data, next)
+  const labels = [...facts.map((f) => monthShortLabel(f.month)), `${monthShortLabel(next)} (proy.)`]
+  const fmt = (v: number) => v.toFixed(1).replace('.', ',')
+  return {
+    spec: { title: `Consumo facturado por mes y proyección de ${monthLongLabel(next).toLowerCase()}`.slice(0, 90), equipmentIds: ['tg-tr2', 'tg-tr1', 'tge'], metric: 'kwh', groupBy: 'month' },
+    kind: 'bar', unit: 'MWh', labels,
+    series: [
+      { id: 'real', label: 'Real (recibo)', group: 'hvac', values: [...facts.map((f) => Math.round(f.energyMWh * 10) / 10), null] },
+      { id: 'proyectado', label: 'Proyectado', group: 'emergency', values: [...facts.map((f) => f.month === last ? check.central : null), fc.central] },
+    ],
+    totals: [
+      { id: 'proyeccion', label: `Proyección ${monthShortLabel(next)}`, value: fc.central },
+      { id: 'validacion', label: `Proyectado ${monthShortLabel(last)} (validación)`, value: check.central },
+      { id: 'real-ultimo', label: `Real ${monthShortLabel(last)}`, value: Math.round(check.actual! * 10) / 10 },
+    ],
+    note: `${monthLongLabel(next)}: unos ${fmt(fc.central)} MWh (entre ${fmt(fc.range[0])} y ${fmt(fc.range[1])}). Para validar el método se proyectó ${monthLongLabel(last).toLowerCase()} sin mirar su recibo: ${fmt(check.central)} MWh frente a ${fmt(check.actual!)} reales (error ${fmt(Math.abs(check.errorPct!))} %).`,
+    bands: [{ from: labels.at(-1)!, to: labels.at(-1)!, label: 'Proyección' }],
+    yMin: Math.floor(Math.min(...facts.map((f) => f.energyMWh), fc.range[0]) * 0.85 / 10) * 10,
+    fixed: true,
+  }
 }
 
 export function dataRange(data: Dataset) {
@@ -248,7 +316,7 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
   const short = (s: string) => s.replace('Tablero general de aire acondicionado', 'El aire acondicionado')
     .replace('Tablero general de iluminación', 'La iluminación').replace('Tablero general de emergencia', 'El tablero de emergencia')
     .replace('Iluminación · Piso', 'La iluminación del piso').replace('Bombas de agua helada · ', 'Las bombas ')
-    .replace(/^Chiller/, 'El aire acondicionado').replace('Unidad manejadora de aire', 'El ventilador de aire').replace('Ventilación', 'La ventilación')
+    .replace(/^Chiller/, 'El enfriador').replace('Unidad manejadora de aire', 'El ventilador de aire').replace('Ventilación', 'La ventilación')
   const sorted = [...raw].sort((a, b) => b.total - a.total)
   const top = sorted[0]
   const sum = raw.reduce((a, r) => a + r.total, 0)
@@ -256,7 +324,8 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
   const peakIdx = top.values.reduce<number>((best, v, i, arr) => (v != null && (best < 0 || v > (arr[best] ?? -1)) ? i : best), -1)
   const verb = spec.metric === 'pen' ? 'cuesta' : averages ? 'pide' : 'consume'
   if (raw.length > 1) {
-    note += `${short(top.label)} encabeza la comparación con ${fmt(top.total)}${averages ? ' en promedio' : `, el ${share} % de lo mostrado`}.`
+    const span = spec.fromHour != null || spec.toHour != null ? ` entre las ${String(fromHour).padStart(2, '0')}:00 y las ${String(toHour).padStart(2, '0')}:00` : ''
+    note += `${short(top.label)} encabeza la comparación con ${fmt(top.total)}${averages ? ` en promedio${span}` : `, el ${share} % de lo mostrado`}.`
     if (groupBy === 'hourOfDay' && peakIdx >= 0) note += ` Su momento más alto es a las ${keys[peakIdx].padStart(2, '0')}:00.`
   } else {
     note += `${short(top.label)} ${verb} ${fmt(top.total)}${averages ? ' de potencia en promedio' : ' en el periodo'}.`

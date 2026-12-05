@@ -1,7 +1,7 @@
 /** Gráfico del tablero dentro de una respuesta del chat, con «Añadir a mi tablero».
  *  Guarda en la misma lista que usa /bi («Mi tablero», localStorage `vatio-bi-tablero`). */
 import { useState } from 'react'
-import { Check, LayoutDashboard, Pencil, Plus } from 'lucide-react'
+import { BarChart3, Check, LayoutDashboard, LineChart, Pencil, Plus } from 'lucide-react'
 import type { BiChart as Chart, BiChartResponse } from '@shared/bi'
 import { BiChart } from '../../bi/BiChart'
 import '../../bi/bi.css'
@@ -23,8 +23,12 @@ function readSaved(): Saved[] {
 const sameChart = (a: Chart, b: Chart) =>
   a.spec.title === b.spec.title && JSON.stringify(a.spec) === JSON.stringify(b.spec) && a.labels.join('|') === b.labels.join('|')
 
-export function ChatChart({ chart: input }: { chart: Chart }) {
-  const chart = measuredCostCopy(input)
+export function ChatChart({ chart: original }: { chart: Chart }) {
+  const base = measuredCostCopy(original)
+  // Mismo dato, otra forma: la persona elige líneas o barras (el ranking por equipo no cambia).
+  const [kind, setKind] = useState(base.kind)
+  const chart = kind === base.kind ? base : { ...base, kind }
+  const canSwitch = base.spec.groupBy !== 'equipment'
   const [saved, setSaved] = useState(() => readSaved().some((s) => sameChart(s.chart, chart)))
   const [error, setError] = useState(false)
   const [editing, setEditing] = useState<{ key: string; item: BiChartResponse } | null>(null)
@@ -53,7 +57,19 @@ export function ChatChart({ chart: input }: { chart: Chart }) {
 
   return (
     <figure className="mt-1 rounded-xl border border-line bg-white/60 p-3" aria-label={chart.spec.title}>
-      <figcaption className="mb-2 text-[14px] font-medium leading-snug text-ink">{chart.spec.title}</figcaption>
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <figcaption className="text-[14px] font-medium leading-snug text-ink">{chart.spec.title}</figcaption>
+        {canSwitch && (
+          <div className="flex shrink-0 rounded-[10px] border border-line p-0.5" role="group" aria-label="Tipo de gráfico">
+            {([['line', 'Líneas', LineChart], ['bar', 'Barras', BarChart3]] as const).map(([k, label, Icon]) => (
+              <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} title={label}
+                className={`inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[13px] ${kind === k ? 'bg-ink/8 text-ink' : 'text-ink-2 hover:text-ink'}`}>
+                <Icon size={14} aria-hidden="true" /> {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <BiChart chart={chart} height={190} />
       {chart.spec.metric === 'pen' && !chart.fixed && (
         <div className="mt-2">

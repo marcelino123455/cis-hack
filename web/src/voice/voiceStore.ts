@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { VoiceCard } from '@shared/types'
+import type { BiChart } from '@shared/bi'
 import type { VoiceStatus } from '@shared/voice'
 
 /** Qué está haciendo Vatio ahora mismo. La mascota y el escenario de voz se dibujan a partir de esto. */
@@ -34,6 +35,9 @@ export interface VoiceState extends Saved {
   caption: string
   /** Tarjeta con cifras clave que acompaña lo que dice Vatio. */
   card: VoiceCard | null
+  /** Gráficos que Vatio mostró en esta respuesta (diapositivas) y cuál se ve. */
+  charts: BiChart[]
+  chartIndex: number
   /** Micrófono abierto (false = la persona escribe en vez de hablar). */
   micOn: boolean
   /** Mensaje en lenguaje llano (micrófono bloqueado, voz no disponible…). */
@@ -55,6 +59,8 @@ export const useVoice = create<VoiceState>((set, get) => ({
   heard: '',
   caption: '',
   card: null,
+  charts: [],
+  chartIndex: 0,
   micOn: true,
   error: null,
   suggestions: [],

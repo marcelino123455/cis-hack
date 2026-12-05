@@ -56,6 +56,8 @@ Reglas:
 - metric: kwh para consumo/energía, kw para potencia/demanda/picos, pen para soles/costo/plata.
 - pen muestra el costo estimado de la energía medida de los equipos. Reserva «importe del recibo» para el total facturado, que este gráfico no muestra.
 - groupBy: month para tendencias de meses, day para días, hour solo para periodos cortos (≤ 2 semanas), hourOfDay para "a qué hora"/perfil/día típico, equipment para rankings o "cuál consume más".
+- toHour es EXCLUIDA: «de 20 a 22 horas» o «hasta las 22» incluye la hora 22 → fromHour 20, toHour 23. Un perfil por hora (hourOfDay) necesita al menos 2 horas.
+- Si el gráfico actual ya muestra lo pedido, conserva sus equipos y métrica; cambia solo lo que se pide.
 - Hora punta = fromHour 18, toHour 23. Noche/tienda cerrada = fromHour 0, toHour 7. Las fechas deben estar dentro del rango.
 - «Gasta/consume más energía», «cuál consume más» → metric kwh (no kw). kw solo si piden potencia, demanda o picos.
 - title: corto, claro, sin jerga y SIEMPRE coherente con el gráfico final: si cambias la métrica, la agrupación o el periodo, reescribe el título (no dejes «día típico» si ahora es por mes, ni «potencia» si ahora es energía).

@@ -67,6 +67,7 @@ export function ChartEditorModal({ initial, storeKey, onClose }: { initial: BiCh
           <Analyzer value={value} onValue={accept} editingSaved revision={revision}
             loading={false} loadError="" context={context}
             onSave={() => store(value, storeKey)} onNew={reset}
+            startMessage="Este es el gráfico tal como salió en el chat. Pídeme cambios; siempre puedes volver a esta versión."
             equipment={equipment} ia={ia} />
         </div>
       </div>

@@ -438,8 +438,7 @@ export const ATTENTION_CSS = /* css */ `
   pointer-events: auto;
   border-radius: 16px;
   background: var(--color-panel-solid);
-  border: 1px solid rgb(220 38 38 / 0.35);
-  border-left: 3px solid var(--color-hot);
+  border: 1px solid var(--color-line);
   box-shadow: 0 8px 24px rgb(31 41 46 / 0.18);
   color: var(--color-ink);
   transition: opacity 180ms var(--ease-out) var(--stagger, 0ms), border-color 160ms ease;
@@ -451,7 +450,7 @@ export const ATTENTION_CSS = /* css */ `
   outline: 2px solid var(--color-volt);
   outline-offset: 2px;
 }
-.vatio-att-card:is(:hover, [data-active="true"]) { border-color: var(--color-hot); }
+.vatio-att-card:is(:hover, [data-active="true"]) { border-color: var(--color-line-strong); }
 .vatio-att-card:hover .vatio-att-arrow { transform: translateX(3px); }
 .vatio-att-title {
   font-size: 16px;

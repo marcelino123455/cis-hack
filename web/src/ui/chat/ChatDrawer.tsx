@@ -18,6 +18,7 @@ import { plainShort } from '../plainNames'
 import { useChatStore } from './chatStore'
 import type { ChatMessage, ChatToolChip } from './chatStore'
 import { abortChat, chatBusy, sendChat } from './session'
+import { ChatChart } from './ChatChart'
 import { ChatMarkdown } from './markdown'
 
 const STARTER_QUESTIONS_SITE: readonly string[] = [
@@ -81,6 +82,33 @@ function ToolStatusLine({ tools }: { tools: ChatToolChip[] }): JSX.Element | nul
   )
 }
 
+/** Texto del asistente con los gráficos en su lugar: cada <grafico id="REF"/> se reemplaza por su gráfico.
+ *  Los gráficos que el texto no ubica van al final. Mientras llega el texto, se oculta una etiqueta a medio escribir. */
+const CHART_TAG = /<grafico\s+id="([^"]+)"\s*\/?>/g
+function MessageBody({ message }: { message: ChatMessage }): JSX.Element {
+  const streaming = Boolean(message.streaming)
+  const charts = message.charts ?? []
+  const text = streaming ? message.content.replace(/<g[^>]*$/, '') : message.content
+  const parts: (string | { ref: string })[] = []
+  const placed = new Set<string>()
+  let last = 0
+  for (const m of text.matchAll(CHART_TAG)) {
+    parts.push(text.slice(last, m.index))
+    if (charts.some((c) => c.ref === m[1]) && !placed.has(m[1])) { parts.push({ ref: m[1] }); placed.add(m[1]) }
+    last = (m.index ?? 0) + m[0].length
+  }
+  parts.push(text.slice(last))
+  const leftovers = charts.filter((c) => !c.ref || !placed.has(c.ref))
+  return (
+    <>
+      {parts.map((part, i) => typeof part === 'string'
+        ? part.trim() && <ChatMarkdown key={i} content={part} streaming={streaming && i === parts.length - 1} />
+        : <ChatChart key={part.ref} chart={charts.find((c) => c.ref === part.ref)!.chart} />)}
+      {leftovers.map((c, i) => <ChatChart key={c.ref ?? `extra-${i}`} chart={c.chart} />)}
+    </>
+  )
+}
+
 interface MessageItemProps {
   message: ChatMessage
   isLast: boolean
@@ -106,11 +134,15 @@ function MessageItem({
     )
   }
 
+  // Mientras no llega texto y no hay una consulta en curso, se avisa qué está haciendo Vatio
+  // (antes de consultar: pensando; después de consultar: analizando lo que leyó). Evita la burbuja vacía.
+  const toolRunning = message.tools.some((t) => t.status === 'running')
   const showThinking =
     Boolean(message.streaming) &&
     message.content.length === 0 &&
-    message.tools.length === 0 &&
+    !toolRunning &&
     !message.error
+  const thinkingLabel = message.tools.length === 0 ? 'Vatio está pensando…' : 'Vatio está analizando los datos…'
 
   const suggestions = message.suggestions.slice(0, 3)
 
@@ -119,14 +151,14 @@ function MessageItem({
       <ToolStatusLine tools={message.tools} />
 
       {showThinking && (
-        <div className="inline-flex items-center gap-1.5 text-[14px] text-ink-3">
+        <div role="status" className="inline-flex items-center gap-1.5 text-[14px] text-ink-3">
           <LoaderCircle className="h-3 w-3 animate-spin text-volt" aria-hidden="true" />
-          <span>Consultando datos…</span>
+          <span>{thinkingLabel}</span>
         </div>
       )}
 
       {(message.content.length > 0 || (message.streaming && !showThinking)) && (
-        <ChatMarkdown content={message.content} streaming={Boolean(message.streaming)} />
+        <MessageBody message={message} />
       )}
 
       {message.error && (

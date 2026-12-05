@@ -251,6 +251,8 @@ export type UiAction =
   | { type: 'overview' }
   /** Pone o pausa el reloj de la maqueta (opcionalmente desde una hora). */
   | { type: 'play'; playing: boolean; fromHour?: number }
+  /** Muestra un gráfico del tablero dentro de la respuesta del chat (se puede añadir a «Mi tablero»). */
+  | { type: 'chart'; chart: import('./bi.js').BiChart; ref?: string }
   /** Muestra una tarjeta con 1–3 cifras clave mientras Vatio habla. */
   | { type: 'card'; card: VoiceCard }
   | { type: 'clear_card' }

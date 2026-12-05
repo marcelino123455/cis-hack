@@ -1,0 +1,82 @@
+/** Gráfico del tablero dentro de una respuesta del chat, con «Añadir a mi tablero».
+ *  Guarda en la misma lista que usa /bi («Mi tablero», localStorage `vatio-bi-tablero`). */
+import { useState } from 'react'
+import { Check, LayoutDashboard, Pencil, Plus } from 'lucide-react'
+import type { BiChart as Chart, BiChartResponse } from '@shared/bi'
+import { BiChart } from '../../bi/BiChart'
+import '../../bi/bi.css'
+import { ChartEditorModal } from './ChartEditorModal'
+
+const STORE_KEY = 'vatio-bi-tablero'
+type Saved = BiChartResponse & { key: string }
+
+function readSaved(): Saved[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(STORE_KEY) ?? '[]')
+    return Array.isArray(value) ? (value as Saved[]) : []
+  } catch { return [] }
+}
+
+/** Mismo gráfico = mismo título, spec y etiquetas (evita duplicados en «Mi tablero»). */
+const sameChart = (a: Chart, b: Chart) =>
+  a.spec.title === b.spec.title && JSON.stringify(a.spec) === JSON.stringify(b.spec) && a.labels.join('|') === b.labels.join('|')
+
+export function ChatChart({ chart }: { chart: Chart }) {
+  const [saved, setSaved] = useState(() => readSaved().some((s) => sameChart(s.chart, chart)))
+  const [error, setError] = useState(false)
+  const [editing, setEditing] = useState<{ key: string; item: BiChartResponse } | null>(null)
+
+  /** Guarda en «Mi tablero» (sin duplicar) y devuelve su clave. */
+  const save = (): string | null => {
+    try {
+      const list = readSaved()
+      let item = list.find((s) => sameChart(s.chart, chart))
+      if (!item) {
+        item = { chart, source: 'ia', key: crypto.randomUUID() }
+        list.push(item)
+        localStorage.setItem(STORE_KEY, JSON.stringify(list))
+      }
+      setSaved(true)
+      return item.key
+    } catch { setError(true); return null }
+  }
+  const add = () => { save() }
+  /** Editar = guardarlo en «Mi tablero» y abrir el analizador en un modal. */
+  const edit = () => {
+    const key = save()
+    const item = key ? readSaved().find((s) => s.key === key) : undefined
+    if (key) setEditing({ key, item: item ?? { chart, source: 'ia' } })
+  }
+
+  return (
+    <figure className="mt-1 rounded-xl border border-line bg-white/60 p-3" aria-label={chart.spec.title}>
+      <figcaption className="mb-2 text-[14px] font-medium leading-snug text-ink">{chart.spec.title}</figcaption>
+      <BiChart chart={chart} height={190} />
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        {saved ? (
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-2" role="status">
+            <Check size={14} className="text-volt" aria-hidden="true" /> En tu tablero
+          </span>
+        ) : (
+          <button type="button" onClick={add}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-white">
+            <Plus size={14} aria-hidden="true" /> Añadir a mi tablero
+          </button>
+        )}
+        <span className="flex flex-wrap items-center gap-3">
+        
+          <button type="button" onClick={edit}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-white">
+            <Pencil size={14} aria-hidden="true" /> Editar
+          </button>
+
+        <a href="/bi#tablero" className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+          <LayoutDashboard size={14} aria-hidden="true" /> Ver mi tablero
+        </a>
+        </span>
+      </div>
+      {error && <p className="mt-1.5 text-[13px] text-warn">No se pudo guardar en este navegador.</p>}
+      {editing && <ChartEditorModal initial={editing.item} storeKey={editing.key} onClose={() => setEditing(null)} />}
+    </figure>
+  )
+}

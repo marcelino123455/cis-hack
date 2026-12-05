@@ -30,6 +30,8 @@ export interface BiChart {
   series: BiSeries[]
   totals: { id: string; label: string; value: number }[]   // total (o promedio para kW) por serie
   note: string                    // una frase en lenguaje simple
+  /** Gráfico armado a partir de los hallazgos (no de las mediciones): no se edita en el analizador. */
+  fixed?: boolean
 }
 
 export interface BiChartResponse {

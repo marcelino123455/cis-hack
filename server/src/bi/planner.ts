@@ -34,7 +34,11 @@ const { $schema: _s, ...schemaJson } = z.toJSONSchema(biSpecSchema) as Record<st
 const tool: Tool = {
   name: 'crear_grafico',
   description: 'Crea un gráfico del tablero de energía de la tienda con los parámetros indicados.',
-  input_schema: { ...schemaJson, type: 'object' } as Tool.InputSchema,
+  input_schema: {
+    ...schemaJson, type: 'object',
+    properties: { ...(schemaJson.properties as object), respuesta: { type: 'string', description: 'Una frase corta (máx. 25 palabras) que responde al pedido diciendo qué muestra el gráfico y qué mirar. Sin inventar cifras.' } },
+    required: [...((schemaJson.required as string[]) ?? []), 'respuesta'],
+  } as Tool.InputSchema,
 }
 
 function systemPrompt(data: Dataset) {
@@ -52,8 +56,9 @@ Reglas:
 - metric: kwh para consumo/energía, kw para potencia/demanda/picos, pen para soles/costo/plata.
 - groupBy: month para tendencias de meses, day para días, hour solo para periodos cortos (≤ 2 semanas), hourOfDay para "a qué hora"/perfil/día típico, equipment para rankings o "cuál consume más".
 - Hora punta = fromHour 18, toHour 23. Noche/tienda cerrada = fromHour 0, toHour 7. Las fechas deben estar dentro del rango.
-- title: corto, claro y sin jerga técnica.
-Después de llamar a la herramienta, escribe una sola frase en español explicando qué muestra el gráfico.`
+- «Gasta/consume más energía», «cuál consume más» → metric kwh (no kw). kw solo si piden potencia, demanda o picos.
+- title: corto, claro, sin jerga y SIEMPRE coherente con el gráfico final: si cambias la métrica, la agrupación o el periodo, reescribe el título (no dejes «día típico» si ahora es por mes, ni «potencia» si ahora es energía).
+- respuesta: una frase que conteste lo que pidió la persona (no repitas el título).`
 }
 
 export async function planWithLlm(client: BiClient, model: string, data: Dataset, prompt: string, signal?: AbortSignal,
@@ -72,7 +77,8 @@ export async function planWithLlm(client: BiClient, model: string, data: Dataset
   onUsage?.(msg.usage)   // se cuenta el gasto aunque la respuesta luego no sirva
   const call =msg.content.find((b) => b.type === 'tool_use' && b.name === tool.name)
   if (!call || call.type !== 'tool_use') throw new Error('La IA no eligió un gráfico.')
-  const spec = biSpecSchema.parse(call.input) as BiChartSpec
-  const text = msg.content.filter((b) => b.type === 'text').map((b) => (b.type === 'text' ? b.text : '')).join(' ').trim()
+  const { respuesta, ...input } = call.input as { respuesta?: unknown }
+  const spec = biSpecSchema.parse(input) as BiChartSpec
+  const text = typeof respuesta === 'string' ? respuesta.trim() : msg.content.filter((b) => b.type === 'text').map((b) => (b.type === 'text' ? b.text : '')).join(' ').trim()
   return { spec, explanation: text || undefined }
 }

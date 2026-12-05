@@ -34,6 +34,79 @@ function labelsFor(groupBy: string, k: string) {
   return k
 }
 
+/** Gráfico de hallazgos: ahorro anual estimado (caso base, sin IGV) de cada recomendación, ordenado de mayor a menor.
+ *  Sale de los hallazgos, no de las mediciones, por eso va marcado como `fixed` (no se edita en el analizador). */
+export function buildFindingsChart(data: Dataset): BiChart {
+  const rows = [...data.findings]
+    .filter((f) => f.savings.annualPEN.base > 0)
+    .sort((a, b) => b.savings.annualPEN.base - a.savings.annualPEN.base)
+  if (!rows.length) throw new Error('No hay hallazgos con ahorro estimado.')
+  const ids = [...new Set(rows.flatMap((f) => f.equipmentIds ?? []))].filter((id) => data.hourly.kw[id]).slice(0, 6)
+  const total = rows.reduce((s, f) => s + f.savings.annualPEN.base, 0)
+  const low = rows.reduce((s, f) => s + f.savings.annualPEN.low, 0)
+  const high = rows.reduce((s, f) => s + f.savings.annualPEN.high, 0)
+  const soles = (v: number) => `S/ ${Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`
+  return {
+    spec: { title: 'Ahorro estimado por hallazgo (al año)', equipmentIds: ids.length ? ids : ['tg-tr2'], metric: 'pen', groupBy: 'equipment' },
+    kind: 'bar', unit: 'S/',
+    labels: rows.map((f) => f.title),
+    series: [{ id: 'ahorro', label: 'Ahorro anual estimado', group: 'supply', values: rows.map((f) => f.savings.annualPEN.base) }],
+    totals: rows.map((f) => ({ id: f.id, label: f.title, value: f.savings.annualPEN.base })),
+    note: `${rows[0].title} es la oportunidad más grande. Sumando ${rows.length} hallazgos: ${soles(total)} al año (entre ${soles(low)} y ${soles(high)}), sin IGV y sin restar la inversión.`,
+    fixed: true,
+  }
+}
+
+/** Gráfico de evidencia de UN hallazgo («un tablero vale más que mil palabras»).
+ *  - Si el hallazgo trae perfil horario: «Hoy» frente a «Propuesto» por hora del día.
+ *  - Precio de la energía: precio facturado por mes. Cobertura: medido frente a facturado por mes. */
+export function buildFindingEvidenceChart(data: Dataset, findingId: string): BiChart {
+  const f = data.findings.find((x) => x.id === findingId)
+  if (!f) throw new Error(`No existe el hallazgo «${findingId}».`)
+  const ids = (f.equipmentIds ?? []).filter((id) => data.hourly.kw[id]).slice(0, 6)
+  const base = { equipmentIds: ids.length ? ids : ['tg-tr2'], metric: 'kw' as const, title: f.title.slice(0, 90) }
+  const r1 = (v: number) => Math.round(v * 10) / 10
+
+  if (f.chart?.series?.length) {
+    const unit = (f.chart.yLabel ?? 'kW').split(' ')[0]
+    const [from, to] = f.chart.highlightHours ?? [0, 24]
+    const series = f.chart.series.map((s, i) => ({ id: `s${i}`, label: s.label, group: i === 0 ? 'hvac' : 'emergency', values: s.values.map(r1) }))
+    const gap = series.length > 1 ? series[0].values.reduce<number>((acc, v, h) => acc + (h >= from && h < to ? (v ?? 0) - (series[1].values[h] ?? 0) : 0), 0) : 0
+    return {
+      spec: { ...base, groupBy: 'hourOfDay', fromHour: undefined, toHour: undefined },
+      kind: 'line', unit,
+      labels: Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}h`),
+      series,
+      totals: series.map((s) => ({ id: s.id, label: s.label, value: r1(s.values.reduce<number>((a, v) => a + (v ?? 0), 0) / 24) })),
+      note: `${f.headline}. ${f.chart.yLabel ?? ''} en un día típico; la diferencia está entre las ${String(from).padStart(2, '0')}:00 y las ${String(to).padStart(2, '0')}:00${gap > 0 ? ` (≈ ${r1(gap)} ${unit}·h menos al día)` : ''}.`,
+      fixed: true,
+    }
+  }
+
+  const facts = datasetMonths(data).facts
+  if (f.id === 'energy-price-spike') {
+    return {
+      spec: { ...base, groupBy: 'month' }, kind: 'bar', unit: 'US$/MWh',
+      labels: facts.map((m) => monthShortLabel(m.month)),
+      series: [{ id: 'precio', label: 'Precio de la energía facturado', group: 'emergency', values: facts.map((m) => r1(data.bills.find((b) => b.month === m.month)?.energyPriceUSDperMWh ?? 0)) }],
+      totals: [], note: `${f.headline}. Precio de la energía en el recibo de cada mes.`, fixed: true,
+    }
+  }
+  if (f.id === 'coverage-gap') {
+    const measured = data.monthly.months.map((_, i) => ['tg-tr2', 'tg-tr1', 'tge'].reduce((s, id) => s + (data.monthly.points[id]?.kwh[i] ?? 0), 0) / 1000)
+    return {
+      spec: { ...base, groupBy: 'month' }, kind: 'bar', unit: 'MWh',
+      labels: facts.map((m) => monthShortLabel(m.month)),
+      series: [
+        { id: 'facturado', label: 'Facturado en el recibo', group: 'emergency', values: facts.map((m) => r1(m.energyMWh)) },
+        { id: 'medido', label: 'Medido por los sensores', group: 'hvac', values: facts.map((m) => r1(measured[data.monthly.months.indexOf(m.month)] ?? 0)) },
+      ],
+      totals: [], note: `${f.headline}. La diferencia entre barras es energía sin medidor.`, fixed: true,
+    }
+  }
+  throw new Error('Este hallazgo no tiene un gráfico que lo resuma.')
+}
+
 export function dataRange(data: Dataset) {
   const start = limaStart(data.hourly)
   const end = start + Math.max(0, data.hourly.hours - 1) * HOUR_MS

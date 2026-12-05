@@ -46,7 +46,7 @@ interface AppOptions {
   voiceBudget?: VoiceBudget
 }
 
-const LIVE_TIMEOUT_MS = 18_000
+const LIVE_TIMEOUT_MS = Number(process.env.VATIO_LIVE_TIMEOUT_MS) || 45_000   // varias consultas por respuesta
 /** Un turno por voz encadena más consultas (y cada una se escucha): se le da más margen. */
 const LIVE_VOICE_TIMEOUT_MS = 40_000
 const LIVE_RETRY_MS = 30_000

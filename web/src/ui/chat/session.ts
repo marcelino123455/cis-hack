@@ -79,7 +79,9 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
         s.finishTool(assistantId, event.id, event.ok)
         break
       case 'ui':
-        if (!hooks?.onUi?.(event.action)) applyUiAction(event.action)
+        // Los gráficos se quedan en la respuesta del chat; el resto mueve la interfaz.
+        if (event.action.type === 'chart') s.addChart(assistantId, event.action.chart, event.action.ref)
+        else if (!hooks?.onUi?.(event.action)) applyUiAction(event.action)
         break
       case 'suggestions':
         s.setSuggestions(assistantId, event.items)

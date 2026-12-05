@@ -60,6 +60,9 @@ export function applyUiAction(action: UiAction): void {
         useVoice.getState().set({ card: action.card, mood: tones.includes('save') ? 'happy' : tones.includes('warn') ? 'concerned' : 'curious' })
       }
       return
+    case 'chart':
+      // El gráfico se dibuja dentro de la respuesta del chat (chat/session.ts); aquí no hay nada que mover.
+      return
     case 'clear_card':
       useVoice.getState().set({ card: null })
       return

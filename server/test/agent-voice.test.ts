@@ -85,7 +85,7 @@ for (const mode of ['voz', 'texto'] as const) {
     assert.deepEqual(events.at(-1), { type: 'done' })
     assert.equal(calls.length, 1)
     const [params] = calls
-    assert.equal(params.max_tokens, voice ? 1600 : 1000)
+    assert.equal(params.max_tokens, voice ? 1600 : 4000)
     assert.ok(Array.isArray(params.system))
     assert.equal(params.system.length, voice ? 2 : 1)
     assert.ok(params.tools)

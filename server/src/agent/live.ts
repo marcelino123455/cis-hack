@@ -120,7 +120,7 @@ export async function streamLive(
     signal.throwIfAborted()
     const stream = client.messages.stream({
       model,
-      max_tokens: request.voice ? 1600 : 1000,
+      max_tokens: request.voice ? 1600 : 4000,   // escrito: listas completas + razonamiento del modelo
       system: systemBlocks(request.voice, data.catalog.equipment),
       tools: toolsForMode(request.voice),
       messages: [...messages],

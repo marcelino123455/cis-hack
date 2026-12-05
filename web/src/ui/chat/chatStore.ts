@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { BiChart } from '@shared/bi'
 
 export type ToolStatus = 'running' | 'ok' | 'error'
 
@@ -17,6 +18,8 @@ export interface ChatMessage {
   suggestions: string[]
   error?: string
   streaming?: boolean
+  /** Gráficos del tablero que el agente mostró en esta respuesta. */
+  charts?: { ref?: string; chart: BiChart }[]
   createdAt: number
 }
 
@@ -30,6 +33,7 @@ interface ChatState {
   upsertToolStart: (messageId: string, tool: { id: string; name: string; label: string }) => void
   finishTool: (messageId: string, toolId: string, ok: boolean) => void
   setSuggestions: (messageId: string, items: string[]) => void
+  addChart: (messageId: string, chart: BiChart, ref?: string) => void
   setMessageError: (messageId: string, error: string) => void
   finishAssistantMessage: (messageId: string) => void
   removeMessage: (messageId: string) => void
@@ -118,6 +122,17 @@ export const useChatStore = create<ChatState>((set) => ({
             t.id === toolId ? { ...t, status: ok ? 'ok' : 'error' } : t,
           ),
         }
+      }),
+    }))
+  },
+
+  addChart: (messageId, chart, ref) => {
+    set((s) => ({
+      messages: s.messages.map((m) => {
+        if (m.id !== messageId) return m
+        // Un ref repetido reemplaza al anterior; como mucho 8 gráficos por respuesta.
+        const rest = (m.charts ?? []).filter((c) => !ref || c.ref !== ref)
+        return { ...m, charts: [...rest, { ref, chart }].slice(-8) }
       }),
     }))
   },

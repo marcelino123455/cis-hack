@@ -45,7 +45,7 @@ function loadSaved(): Saved[] {
 
 function readView(context: NavContext): View {
   if (location.hash === '#tablero') return 'tablero'
-  if (location.hash === '#ia') return 'ia'
+  if (location.hash === '#ia' || location.hash.startsWith('#editar=')) return 'ia'
   if (location.hash === '#panorama') return 'panorama'
   return context.equipmentIds?.length ? 'ia' : 'panorama'
 }
@@ -87,7 +87,8 @@ function ChartCard({ result, context, onEdit, onRemove, compact, title }: {
   result: BiChartResponse; context: NavContext; onEdit: () => void; onRemove?: () => void; compact?: boolean; title?: string
 }) {
   const { chart } = result
-  const equipmentHref = (id: string) => chartBuildingHref(chart, context, id)
+  // Los gráficos de hallazgos (fixed) no salen de las mediciones: sin enlaces a equipos ni edición.
+  const equipmentHref = chart.fixed ? undefined : (id: string) => chartBuildingHref(chart, context, id)
   return (
     <section className="glass bi-chart-card">
       <h3>{title ?? chart.spec.title}</h3>
@@ -99,7 +100,7 @@ function ChartCard({ result, context, onEdit, onRemove, compact, title }: {
         <BiTable chart={chart} equipmentHref={equipmentHref} />
       </Disclosure>
       <footer>
-        <BuildingLink chart={chart} context={context} />
+        {!chart.fixed && <BuildingLink chart={chart} context={context} />}
         <div className="flex flex-wrap gap-1">
           <button type="button" onClick={onEdit} className="bi-quiet-button">
             {onRemove ? <SlidersHorizontal size={14} /> : <Sparkles size={14} />}
@@ -230,6 +231,10 @@ export default function BiApp() {
   useEffect(() => {
     if (initialized.current || !equipment || view !== 'ia') return
     initialized.current = true
+    const editKey = location.hash.startsWith('#editar=') ? decodeURIComponent(location.hash.slice(8)) : null
+    const toEdit = editKey ? saved.find((item) => item.key === editKey) : undefined
+    if (editKey) history.replaceState(null, '', location.pathname + location.search + '#ia')
+    if (toEdit) { openInAnalyzer(toEdit, toEdit.key); return }
     if (!entry.equipmentIds?.length) { loadAnalyzer(START); return }
     const ids = [...new Set(entry.equipmentIds)].filter((id) => equipment.some((item) => item.id === id)).slice(0, 6)
     if (!ids.length) { setCurrentError('Los equipos seleccionados no tienen lecturas disponibles.'); return }

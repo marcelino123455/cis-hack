@@ -7,6 +7,8 @@ import { isMonthKey, MONTH_RE, monthLongLabel } from '../../../shared/months.js'
 import { datasetMonths, profilesForMonth, type Dataset } from '../dataset.js'
 import { HOUR_MS, clock, limaStart, sum } from '../series.js'
 import { actionLabels, simulate, simRequestSchema } from '../simulate.js'
+import { biSpecSchema, buildChart, buildFindingEvidenceChart, buildFindingsChart } from '../bi/charts.js'
+import type { BiChartSpec } from '../../../shared/bi.js'
 
 export type Emit = (event: ChatEvent) => void | Promise<void>
 type ToolContext = { data: Dataset; ui: (action: UiAction) => Promise<void> }
@@ -182,6 +184,89 @@ export const definitions = {
         maxDemandAt: (bill.maxDemandHpKw >= bill.maxDemandHfpKw ? bill.maxDemandHpAt : bill.maxDemandHfpAt) ?? null,
       }
     })),
+  compare_months: tool(z.strictObject({ monthA: monthKey, monthB: monthKey }),
+    'Compara dos meses con datos medidos por equipo: energía (kWh) y kWh por día de cada tablero general (aire, iluminación, emergencia) y de sus equipos, con la diferencia y el porcentaje, ordenados por cuánto explican el cambio. Incluye lo que dice el recibo de cada mes (MWh facturados, total en soles y precio de la energía). Úsala para explicar POR QUÉ un mes consumió más o menos que otro.',
+    (_data, input) => {
+      const a = value(input, 'monthA'), b = value(input, 'monthB')
+      return isMonthKey(a) && isMonthKey(b) ? `Comparando ${monthLongLabel(a).toLowerCase()} con ${monthLongLabel(b).toLowerCase()}` : 'Comparando dos meses'
+    },
+    ({ data }, { monthA, monthB }) => {
+      const ia = data.monthly.months.indexOf(monthA), ib = data.monthly.months.indexOf(monthB)
+      if (ia < 0 || ib < 0) throw new Error(`Solo hay mediciones de ${data.monthly.months.join(', ')}.`)
+      const days = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()
+      const r = (v: number, d = 0) => Math.round(v * 10 ** d) / 10 ** d
+      const row = (id: string) => {
+        const p = data.monthly.points[id]
+        if (!p) return null
+        const a = p.kwh[ia], b = p.kwh[ib]
+        return { id, name: lookup(data, id).name, kwhA: r(a), kwhB: r(b), deltaKwh: r(b - a), deltaPct: a ? r((b - a) / a * 100, 1) : null,
+          kwhPerDayA: r(a / days(monthA)), kwhPerDayB: r(b / days(monthB)) }
+      }
+      const heads = ['tg-tr2', 'tg-tr1', 'tge'].map(row).filter((x) => x !== null)
+      const children = data.catalog.equipment
+        .filter((e) => e.parentId && ['tg-tr2', 'tg-tr1', 'tge'].includes(e.parentId))
+        .map((e) => row(e.id)).filter((x) => x !== null)
+        .sort((x, y) => Math.abs(y.deltaKwh) - Math.abs(x.deltaKwh)).slice(0, 6)
+      const bill = (m: string) => {
+        const f = datasetMonths(data).facts.find((x) => x.month === m)
+        return f ? { month: m, billedMWh: f.energyMWh, billPEN: f.billPEN, energyPriceUSDperMWh: data.bills.find((x) => x.month === m)?.energyPriceUSDperMWh ?? null } : null
+      }
+      const measuredA = heads.reduce((s, h) => s + h.kwhA, 0), measuredB = heads.reduce((s, h) => s + h.kwhB, 0)
+      return {
+        monthA, monthB, daysA: days(monthA), daysB: days(monthB),
+        totalMedidoKwh: { A: r(measuredA), B: r(measuredB), delta: r(measuredB - measuredA), deltaPct: r((measuredB - measuredA) / measuredA * 100, 1) },
+        tablerosGenerales: heads,
+        equiposQueMasCambiaron: children,
+        recibos: { A: bill(monthA), B: bill(monthB) },
+        nota: 'Los tableros generales ya incluyen a sus equipos: no los sumes con ellos. Lo medido cubre ~82 % de lo facturado.',
+      }
+    }),
+  forecast_month: tool(z.strictObject({ month: monthKey.describe('Mes a proyectar (AAAA-MM). Si ya hay recibo de ese mes, se usa solo la historia anterior y se compara con lo real.') }),
+    'Proyecta la energía facturada (MWh) de un mes con un método fijo y reproducible: tendencia lineal de los meses anteriores y promedio de los últimos 3 meses; devuelve ambos, un valor central y un rango, y el valor real con el error si ya existe. Úsala para cualquier pregunta de proyección o pronóstico.',
+    (_data, input) => {
+      const m = value(input, 'month')
+      return isMonthKey(m) ? `Proyectando el consumo de ${monthLongLabel(m).toLowerCase()}` : 'Proyectando el consumo'
+    },
+    ({ data }, { month }) => {
+      const facts = datasetMonths(data).facts
+      const history = facts.filter((f) => f.month < month)
+      if (history.length < 3) throw new Error('Se necesitan al menos 3 meses anteriores para proyectar.')
+      const ys = history.map((f) => f.energyMWh)
+      const n = ys.length, xs = ys.map((_, i) => i)
+      const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n
+      const slope = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0)
+      const steps = (Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))) - (Number(history[n - 1].month.slice(0, 4)) * 12 + Number(history[n - 1].month.slice(5, 7)))
+      const trend = my + slope * (n - 1 + steps - mx)
+      const last3 = ys.slice(-3).reduce((a, b) => a + b, 0) / 3
+      const central = (trend + last3) / 2
+      const actual = facts.find((f) => f.month === month)?.energyMWh ?? null
+      const r1 = (v: number) => Math.round(v * 10) / 10
+      return {
+        month, unidad: 'MWh facturados en el recibo',
+        mesesUsados: history.map((f) => ({ month: f.month, MWh: f.energyMWh })),
+        metodo: 'Promedio de dos métodos: (1) recta de tendencia de los meses usados; (2) promedio de los últimos 3 meses. El rango va del menor al mayor de los dos.',
+        tendenciaMWhPorMes: r1(slope),
+        proyeccionTendenciaMWh: r1(trend), proyeccionPromedio3MWh: r1(last3),
+        proyeccionCentralMWh: r1(central), rangoMWh: [r1(Math.min(trend, last3)), r1(Math.max(trend, last3))],
+        realMWh: actual, errorPct: actual ? r1((central - actual) / actual * 100) : null,
+        precioReferenciaPENporKwh: datasetMonths(data).facts.at(-1)?.marginalPENperKwh ?? null,
+      }
+    }),
+  show_chart: tool(z.strictObject({
+    finding: findingId.optional().describe('ID de un hallazgo: muestra su evidencia (hoy frente a lo propuesto, o el dato del recibo que lo resume).'),
+    preset: z.enum(['hallazgos']).optional().describe('«hallazgos» = ahorro estimado de todos los hallazgos juntos (resumen).'),
+    spec: biSpecSchema.optional().describe('Gráfico de mediciones: equipos, métrica, agrupación, fechas y horario. Úsalo para comparaciones, tendencias y rankings de consumo.'),
+  }),
+    'Muestra un gráfico dentro de tu respuesta del chat; la persona puede añadirlo a «Mi tablero». Pasa UNO de: finding (evidencia de un hallazgo), preset «hallazgos» o spec (mediciones). Devuelve ref, totales y una nota. Escribe <grafico id="REF"/> en una línea propia donde quieras que aparezca.',
+    (_data, input) => value(input, 'preset') ? 'Armando el gráfico de hallazgos' : 'Armando el gráfico',
+    async ({ data, ui }, { finding: id, preset, spec }) => {
+      if ([id, preset, spec].filter(Boolean).length !== 1) throw new Error('Indica solo uno: finding, preset o spec.')
+      const chart = id ? buildFindingEvidenceChart(data, id) : preset ? buildFindingsChart(data) : buildChart(data, spec as BiChartSpec)
+      // ref estable y corto para ubicar el gráfico en el texto con <grafico id="REF"/>
+      const ref = id ?? preset ?? `g${[...JSON.stringify(spec)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).slice(0, 5)}`
+      await ui({ type: 'chart', chart, ref })
+      return { ref, colocar: `<grafico id="${ref}"/>`, titulo: chart.spec.title, unidad: chart.unit, totales: chart.totals.slice(0, 8), nota: chart.note }
+    }),
   list_findings: tool(z.strictObject({ limit: z.number().int().min(1).max(20).optional() }),
     'Enumera los hallazgos por prioridad con su rango de ahorro, esfuerzo y nivel de confianza.',
     () => 'Ordenando las oportunidades de ahorro',
@@ -309,13 +394,15 @@ export const definitions = {
 
 /** Herramientas que solo tienen sentido en la conversación por voz. */
 const voiceOnly = new Set<string>(['show_figures'])
+/** Herramientas que solo tienen sentido por escrito (el gráfico se dibuja en el chat). */
+const textOnly = new Set<string>(['show_chart'])
 
 export type ToolName = keyof typeof definitions
 
 /** Herramientas para Anthropic; la última lleva el marcador de caché. `voice` añade las que solo se usan hablando. */
 export function toolsFor(voice: boolean): Tool[] {
   const list: Tool[] = Object.entries(definitions)
-    .filter(([name]) => voice || !voiceOnly.has(name))
+    .filter(([name]) => (voice || !voiceOnly.has(name)) && !(voice && textOnly.has(name)))
     .map(([name, def]) => {
       const { $schema: _schema, ...inputSchema } = z.toJSONSchema(def.schema)
       const input_schema: Tool.InputSchema = { ...inputSchema, type: 'object' }

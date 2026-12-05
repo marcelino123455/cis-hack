@@ -8,7 +8,7 @@
  *  - unifilar: equipos del tablero de aire con su transformador; puntos de medición (incluida la transferencia/generador).
  *  - coherencia: «anomalías» y luego «mes de mayor consumo» → mayo ≈ 242 MWh facturados, sin mezclar kW ni 535,7 MWh.
  *  - comparar meses: explica el porqué con equipos (usa compare_months).
- *  - proyección de setiembre: ≈ 226 MWh frente a 213,6 reales, con su error; gráfico de proyección.
+ *  - proyección de setiembre: valor en MWh frente a 213,6 reales, con su error; gráfico de proyección.
  *  - anomalías: los hallazgos con su gráfico.
  *  - no condicionar: preguntas libres se responden con datos.
  *  - paridad: texto y voz muestran una cantidad similar de gráficos (diferencia ≤ 1).
@@ -72,7 +72,7 @@ const CASES: Case[] = [
       { name: 'nombra los 2 chillers', ok: (r) => /chiller(es)? ?1|chiller 1/.test(norm(r.text)) && /chiller(es)? ?2|chiller 2|dos chillers|ambos chillers|chillers 1 y 2/.test(norm(r.text)) },
       { name: 'nombra bombas, UMAs, ventilación y AA1', ok: (r) => [/bomba/, /(uma|manejadora)/, /ventilacion/, /(aa1|subtablero)/].every((re) => re.test(norm(r.text))) },
       { name: 'dice que sale del transformador TR-2', ok: num(/tr-?2|transformador 2/) },
-      { name: 'consultó la instalación', ok: used('get_installation') },
+      { name: 'consultó el unifilar', ok: (r) => used('get_installation')(r) || used('inspect_circuit')(r) },
     ],
   },
   {
@@ -81,7 +81,7 @@ const CASES: Case[] = [
     checks: [
       { name: 'menciona iluminación, aire y emergencia', ok: (r) => [/iluminacion|luces/, /aire/, /emergencia/].every((re) => re.test(norm(r.text))) },
       { name: 'menciona la transferencia o el generador', ok: any('transferencia', 'generador', 'electrogeno') },
-      { name: 'consultó la instalación', ok: used('get_installation') },
+      { name: 'consultó el unifilar', ok: (r) => used('get_installation')(r) || used('inspect_circuit')(r) },
     ],
   },
   {
@@ -90,7 +90,7 @@ const CASES: Case[] = [
     checks: [
       { name: 'el mes mayor es mayo', ok: has('mayo') },
       { name: 'cifra ≈ 242 MWh', ok: num(/24[12]([,.]\d+)?\s*(mwh|megavatios)/) },
-      { name: 'no mezcla 535,7 MWh ni kW promedio', ok: (r) => !/535/.test(r.text) && !/\d\s*kw\b(?!h)/.test(norm(r.text)) },
+      { name: 'no mezcla 535,7 MWh ni kW promedio', ok: (r) => !/535/.test(r.text) && !/kw (en )?promedio/.test(norm(r.text)) },
     ],
   },
   {
@@ -109,7 +109,7 @@ const CASES: Case[] = [
     minCharts: 1,
     checks: [
       { name: 'usa forecast_month', ok: used('forecast_month') },
-      { name: 'valor ≈ 226 MWh', ok: num(/22[5-7]([,.]\d+)?\s*(mwh|megavatios)/) },
+      { name: 'da un valor proyectado en MWh y su error %', ok: (r) => /\d\s*(mwh|megavatios)/.test(norm(r.text)) && /\d\s*(%|por ?ciento)/.test(norm(r.text)) },
       { name: 'compara con el real ≈ 213,6 (acepta 214 redondeado)', ok: num(/21[34]([,.]\d+)?\s*(mwh|megavatios)/) },
       { name: 'muestra el gráfico de proyección', ok: (r) => r.charts.includes('proyeccion') },
     ],

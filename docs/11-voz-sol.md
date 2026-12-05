@@ -88,6 +88,12 @@ Doc oficial: <https://www.buildsol.ai/docs> · guía para agentes: <https://www.
 - Si la voz falla a mitad de respuesta no se muestra error: sigue en subtítulos y el siguiente turno reintenta con voz.
 - Prueba sin micrófono: con el micrófono bloqueado o apagado, el modo voz admite «Escribir pregunta» y usa el mismo flujo (agente → cámara → diapositivas → voz).
 
+### Grabar la demo con la voz (2026-12-05)
+- `scripts/demo/` usa el mismo **micrófono simulado** de arriba para hacer las preguntas a Vatio: el narrador (Sol «Hombre joven») se sintetiza antes de grabar y su audio se inyecta en `getUserMedia` de la página; Vatio responde en vivo con «Mujer adulta». Así se graba la voz de verdad (transcripción en vivo incluida) sin micrófono físico ni ruido de la sala. El script espera las fases del escenario (`data-phase="listening" | "speaking"`) en vez de usar pausas fijas.
+- Al grabar, el navegador de la demo suena solo en un sumidero de audio virtual, así que no se cuela nada ajeno. Detalle en `docs/09` §3.
+- Preguntas ensayadas con el modelo real que funcionan bien para el video (todas con «Respóndeme en una sola frase», que baja la respuesta de 90–190 a ~50–65 palabras): «Vatio, muéstrame en el edificio dónde se pierde más dinero» (cámara a la azotea y resaltado de los equipos), «Vatio, muéstrame en un gráfico a qué hora se dispara la potencia» (`show_chart` como diapositiva) y «Y si falla el transformador dos, ¿qué se apaga?» (`inspect_circuit`: resalta los equipos que cuelgan de él). Ojo: la transcripción confundió «plata» con «agua»; mejor «dinero».
+- Por respuesta el agente puede dar hasta 14 rondas de herramientas (`MAX_AGENT_TURNS`), así que las respuestas largas con varios gráficos tardan; el video espera a `listening`.
+
 ## 7. Limitaciones conocidas
 - Sin interrupción por voz mientras Vatio habla (solo tocando a la mascota o escribiendo).
 - La latencia total (fin de frase → primera palabra) es ≈ 3 s: ~1 s de cierre por silencio + ~2,4 s del modelo hasta su primera frase (cubierta por una muletilla) + ~0,8 s de síntesis.

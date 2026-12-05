@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util'
 import { type Cue, OUT, mkdir } from './lib.mjs'
 
 const { values: args } = parseArgs({ options: { lag: { type: 'string' }, scenes: { type: 'string' } } })
-const LAG = Number(args.lag ?? process.env.DEMO_LAG ?? 0.9)
+const LAG = Number(args.lag ?? process.env.DEMO_LAG ?? -0.55)
 const dir = join(OUT, 'escenas')
 const only = args.scenes?.split(',')
 const files = readdirSync(dir).filter((f) => /^\d+-.+\.mp4$/.test(f)).sort().filter((f) => !only || only.some((id) => f.includes(`-${id}.mp4`)))
@@ -89,7 +89,7 @@ const events: string[] = []
 for (const cue of cues) {
   for (const c of chunks(cue)) {
     const style = cue.who === 'persona' ? 'Pregunta' : 'Narrador'
-    const text = cue.who === 'persona' ? `Pregunta a Vatio: «${esc(c.text.replace(/^¿?/, '¿').replace(/\?*$/, '?'))}»` : esc(c.text)
+    const text = cue.who === 'persona' ? `Pregunta a Vatio: «${esc(c.text)}»` : esc(c.text)
     events.push(`Dialogue: 0,${ts(c.at)},${ts(c.end)},${style},,0,0,0,,${text}`)
   }
 }

@@ -152,3 +152,51 @@ Pedido: que Vatio se vea como un producto terminado que Zeia pueda usar, y que n
 **Verificado (2026-12-05, Chrome real, datos de muestra, sin IA):** recorrido completo con clics y Esc, copiar orden (portapapeles con el texto esperado), chat en modo local (respuesta con la cascada, «Ver fuentes» desplegado), tablero `/bi` con «Mes a mes», 158 pruebas del servidor, `tsc` de servidor y web, y compilación. **Sin verificar con modelo real:** el chip «Explícamelo más simple», las reglas nuevas del prompt y la emisión de `source` con el agente en vivo (solo con pruebas unitarias y clientes simulados).
 
 **No se hizo (queda como hoja de ruta):** alertas en tiempo real, correos recurrentes, puntaje tipo ENERGY STAR, simulador de tarifas, mapa de calor por sala, avatar fotorrealista, interrupción por voz, y las opcionales «hoja imprimible de 1 página», «corte de pisos» y «Hoy / Con esta medida» sobre el 3D.
+
+## 11. Revisión HCI y de experiencia de usuario: «un solo producto» (2026-12-05)
+
+**Pedido.** Revisar si el proyecto sigue los principios de IHM y si se siente **un producto conectado** y no una unión de partes (mapa, edificio 3D, diagrama, tablero, chat, voz). Se revisó en Chrome con los datos reales de la tienda piloto, se aplicaron las mejoras seguras y se verificó de nuevo.
+
+**Hallazgos y cambios** (heurísticas de Nielsen, Fitts, Hick, Miller y WCAG 2.2 AA):
+
+| Principio | Hallazgo | Cambio |
+|---|---|---|
+| Consistencia (N4) | La barra superior del tablero `/bi` era otra: sin «Mis tiendas», sin «Hablar», y la tienda salía como «Tienda piloto». | Un solo selector de vista (`LensSelector`, `TopBar.tsx`) para Edificio 3D · Diagrama · Tablero, y la misma cabecera en `/bi`: «← Mis tiendas», nombre de la tienda según `shared/sites.ts`, «Hablar» y «Pregúntale a Vatio». |
+| Control del usuario y libertad (N3) | Pasar de una vista a otra perdía lo que se miraba; el chat y la voz del tablero no existían. | El contexto (tienda, mes, hora, tipo de día y equipo) viaja por URL en ambos sentidos (`web/src/nav.ts`: `hrefToBuilding(ctx, { view, assistant })`, `hrefToPortfolio`). Desde el tablero, «Hablar» y «Pregúntale a Vatio» abren el 3D con la voz o el chat ya abiertos (`?voice=1`, `?chat=1`) **sin duplicar el escenario**. Al volver al mapa y reabrir la misma tienda se recupera el equipo en foco. |
+| Visibilidad del estado (N1) | Con un mes elegido, el chat no lo decía. | Chip de contexto en el chat («Mostrando julio», con ✕ para limpiarlo) y «Mostrando setiembre / Todo el periodo» en el tablero. Atajo `V` anunciado en el botón. |
+| Estados de error y recuperación (N9) | Los fallos mostraban texto técnico o ninguno. | Mensajes en lenguaje llano con «Reintentar» (resumen, recibos, lista de equipos, gráficos y el mapa), y el chat deja detener, reintentar la pregunta correcta y cerrar con Esc. |
+| Reconocer antes que recordar (N6) | «Pregúntale a Vatio» en las tarjetas del tablero parecía un chat distinto. | Se llama «Abrir en el analizador»; el Analizador es una pestaña de primer nivel (Panorama · Analizador · Mi tablero). |
+| Fitts | Botones de 32–40 px en la barra principal. | Mínimo **44 px** en «Mis tiendas», «Hablar» y «Pregúntale a Vatio»; el resto de controles ≥ 36–40 px con separación. |
+| Contraste y legibilidad (WCAG AA) | Texto secundario y teal sobre blanco al borde del contraste; etiquetas de ejes en 12 px. | Tokens recalculados en `web/src/index.css`: texto secundario `#5B6B7F` (5,0:1), teal de texto `#09796A` (5,3:1), y tokens `--color-cool-text` y `--color-light-text` para texto sobre fondo claro. Etiquetas de ejes a 13 px. Foco visible global y cursor coherente en controles activos y deshabilitados. |
+| Hick y Miller | Sin hallazgo: el modo atención sigue en 3 focos y los paneles en ≤ 3 cifras. | Se conservó. |
+| Estética (sin cambiar funciones) | Sombras, radios y estados de botones distintos según la vista. | Tokens compartidos (`--shadow-card`, `--shadow-glass`, `--shadow-cta`, `--shadow-pill`, `--radius-control`, `--ease-out`) aplicados en HUD, chat, tablero, mapa, diagrama y voz. Los estados de selección usan el mismo teal en todas las vistas. |
+
+### Error de datos encontrado y corregido: «Centro Cívico» no se mostraba como real
+
+El mapa trataba **cualquier** conjunto de datos conectado como «cifras de demostración» y el agente repetía «salvo la tienda piloto, que usa datos de muestra». Con los datos reales, la ficha de la tienda decía «Cifras de demostración» aunque las cifras eran las medidas. Ahora hay tres rótulos honestos (`sourceLabel()` en `web/src/sites/model.ts`):
+
+| Situación | Rótulo |
+|---|---|
+| La tienda piloto con `data/processed` | **Datos reales** |
+| La tienda piloto con `data/sample` | **Datos de muestra** |
+| Las otras diez tiendas | **Cifras de demostración** (siempre) |
+
+El panel del mapa dice cuántas tiendas son reales y cuántas de demostración, y el agente lo repite sin mentir en ninguno de los dos entornos (`portfolioNote` en `server/src/agent/tools.ts`).
+
+### ¿Son reales los datos de Centro Cívico?
+
+Sí, con `npm run dev` (`/api/health` → `dataset: "processed"`). Se recalculó desde `data/raw`: la energía de las tres cabeceras medidas y los importes de los recibos coinciden con el CSV y con los PDF (la diferencia de ≈ 0,3 % en una estimación se explica por cómo se completan los minutos faltantes). `data/sample` es **solo** la versión anonimizada para el repositorio público y las capturas abiertas. La demo que ve el jurado se graba siempre con `processed` (el script de grabación se detiene si el servidor sirve la muestra); ver `docs/09` §1.
+
+## 12. Que el chatbot diga lo mismo que las fuentes (2026-12-05)
+
+Hay tres niveles de comprobación, todos reproducibles:
+
+| Qué compara | Comando | Resultado (datos reales) |
+|---|---|---|
+| Las cifras de la API y de las herramientas contra **SQL independiente** sobre la base | `cd server && node --import tsx scripts/verify-figures.ts --dir ../data/processed` | 1 041 OK · 0 FALLA · 13 no verificables · 8 informativas |
+| Lo que **escribe y dice el modelo real** contra las fuentes | `cd server && node --import tsx scripts/verify-chat.ts [--voz] [--solo id,id]` | 17 casos de texto y 7 de voz; todas las cifras principales coinciden (tras corregir un caso, abajo). Lee SSE de `/api/chat`, extrae cifras con formatos peruanos («S/ 47 900», «127,52 US$/MWh», «unos 3 mil»), las compara por valor, unidad y redondeo, y avisa si aparece alguna cifra característica de la muestra. |
+| Las respuestas con **preguntas del jurado** | `cd server && node --import tsx scripts/eval-jurado.ts` | Evaluación con el modelo real (ver `docs/09` §6) |
+
+**Discrepancia real encontrada y corregida.** Al pedir «el ahorro anual con las recomendaciones operativas», el modelo (en texto) dio como total la suma de solo tres de las cinco recomendaciones con ahorro y (en voz) omitió la del recargo por energía reactiva; el total oficial es el de `get_summary`. Se añadió una regla al prompt (`server/src/agent/prompt.ts`): el **ahorro total anual es siempre el de `get_summary`** y, si se da un subtotal, se dice qué incluye y que no es el total. Tras el cambio, texto y voz dan el total y el rango correctos. También se pidió que el agente nunca escriba identificadores de equipos (como «tg-tr2») sino su nombre llano.
+
+**Límites.** La verificación cubre el texto que genera el modelo; no el audio de Sol ni la repetibilidad (el modelo es en vivo y cambia de redacción: por eso la demo se regraba hasta que diga las cifras clave). Cada corrida con el modelo real gasta centavos y cuenta para el tope.

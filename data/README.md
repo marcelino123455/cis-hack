@@ -10,6 +10,7 @@ La sección «Data del reto» de https://hackcis.lat/tracks/energia solo se mues
 ## Cómo se usan
 `pipeline/` los convierte en JSON (`cd pipeline && uv run build.py`):
 - `data/processed/` → datos reales derivados (**ignorado por git**; tiene prioridad en el servidor y en la web).
-- `data/sample/` → versión **anonimizada** (`uv run build.py --anonymize`): nombre genérico, magnitudes escaladas, sin identificadores del cliente. Es lo único con datos que va al repo MIT y lo que se usa en láminas y video.
+- `data/sample/` → versión **anonimizada** (`uv run build.py --anonymize`): nombre genérico, magnitudes escaladas, sin identificadores del cliente. Es lo único con datos que va al repo MIT y lo que se usa en capturas públicas.
+- `entrega-real/` (ignorado por git) → video, láminas y capturas de la **demo para el jurado**, grabados con `data/processed` (decisión del equipo, 2026-12-05: la demo muestra los datos reales de la tienda piloto, no simulados). Se generan con `scripts/demo/` (ver `docs/09`). Nunca se commitean.
 
 Metodología, escalas, definición de hora punta, precios y supuestos: `docs/08-datos-y-metodologia.md`.

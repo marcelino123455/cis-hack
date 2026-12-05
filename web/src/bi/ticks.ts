@@ -1,6 +1,8 @@
 /** Reparte hasta cinco etiquetas y reserva espacio para el mes elegido. */
 export function tickIndices(count: number, available: number, spacing: number, selected = -1): number[] {
-  const limit = Math.min(count, 5, Math.max(1, Math.floor(available / spacing)))
+  // Con pocas etiquetas (los 6 meses del periodo, los días de la semana) se muestran todas si caben: ocultar «jun» parece un error.
+  const cap = count <= 8 ? count : 5
+  const limit = Math.min(count, cap, Math.max(1, Math.floor(available / spacing)))
   if (limit === 0) return []
   if (limit === 1) return [selected >= 0 ? selected : 0]
 

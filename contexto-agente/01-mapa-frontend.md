@@ -156,7 +156,7 @@ Es la capa de paneles. **Todos los componentes de `ui/hud/` se montan desde `ui/
 
 | Panel (qué ve la persona) | Archivo(s) | Datos |
 |---|---|---|
-| **Barra superior**: marca, «← Todas mis tiendas», sede, selector de vista, chat y voz | `hud/TopBar.tsx` (exporta `BrandMark`, que también usa el BI) | `siteId` y catálogo de tiendas |
+| **Barra superior**: marca, «← Todas mis tiendas», sede, selector de vista, chat y voz | `hud/TopBar.tsx` (exporta `BrandMark` y `LensSelector`, que también usa el BI: la misma barra en las tres lentes) | `siteId` y catálogo de tiendas |
 | **Resumen** (panel izquierdo, pestaña 1): gasto mensual, ahorro al año, «dónde se va la energía» | `hud/LeftPanel.tsx` → `hud/Overview.tsx` (+ `charts.tsx::DayStrip`) | `summary.money/energy/savings/topEquipment`, `findings` (categoría `datos`) |
 | **Recomendaciones** (pestaña 2): lista + detalle | `hud/Findings.tsx` (+ `Simulator.tsx`, `charts.tsx::HourlyChart`) | `findings[]` (ya reescritos con `plainFinding`), `FindingChart` |
 | **Equipo** (panel derecho al hacer clic) | `hud/EquipmentPanel.tsx` (+ `charts.tsx::DaySpark/MonthBars`) | `byId`, `profiles`, `monthly`, `summary`, `findings` relacionados |
@@ -196,7 +196,7 @@ Módulo independiente (se carga con `lazy`). Se puede **quitar entero** sin afec
 
 **Datos:** **no usa `useDataset`.** Lee `summary` y `catalog` con `data/api.ts` y todo lo demás lo arma el **servidor** (`server/src/bi/charts.ts` sobre `hourly.json`). Contrato: `shared/bi.ts` (`BiChartSpec` → `BiChartResponse`).
 
-**Dependencias compartidas (al editarlas, el BI se mueve):** `ui/hud/kit.tsx` (`Segmented, cx, AnimatedNumber, niceMax, useElementWidth`), `ui/hud/TopBar.tsx` (`BrandMark`), `theme.ts` (`GROUP_COLOR, fmt*`), `ui/hud.css`, `data/api.ts`.
+**Dependencias compartidas (al editarlas, el BI se mueve):** `ui/hud/kit.tsx` (`Segmented, cx, AnimatedNumber, niceMax, useElementWidth`), `ui/hud/TopBar.tsx` (`BrandMark`, `LensSelector`), `theme.ts` (`GROUP_COLOR, fmt*`), `ui/hud.css`, `data/api.ts`.
 
 **Cómo actualizar sin tocar otra vista:** edita `bi/**`. Un tipo de gráfico nuevo exige tocar el contrato: `shared/bi.ts` + `server/src/bi/charts.ts` (zod `biSpecSchema`) + `server/src/bi/rules.ts` (respaldo sin IA) + `bi/BiChart.tsx`.
 
@@ -214,7 +214,7 @@ Módulo independiente (se carga con `lazy`). Se puede **quitar entero** sin afec
 | Panel de equipo | `ui/hud/EquipmentPanel.tsx`, `charts.tsx::MonthBars` | «Un día típico de {mes}»; clic en una barra = elegir ese mes; enlace al tablero |
 | Precio del modo «Costo» y rampa de calor | `scene/live.ts`, `ui/unifilar/Unifilar.tsx` | precio del mes; referencias de escala desde `profilesAll` |
 | Barra superior de tres lentes | `ui/hud/TopBar.tsx` | `Edificio 3D · Diagrama · Tablero` (el tercero navega con `nav.ts`) + etiqueta «· {Mes}» |
-| URL ↔ mes | `ui/Hud.tsx`, `web/src/nav.ts` | lee `?month=`; `writeMonthToUrl` al cambiar; `hrefToBi` / `hrefToBuilding` llevan mes, equipo, hora y día |
+| URL ↔ mes | `ui/Hud.tsx`, `web/src/nav.ts` | lee `?month=`; `writeMonthToUrl` al cambiar; `hrefToBi` / `hrefToBuilding(ctx, { view, assistant })` / `hrefToPortfolio` llevan tienda, mes, equipo, hora y día; `?voice=1` y `?chat=1` abren la voz o el chat al llegar al 3D desde `/bi`; `rememberPortfolioReturn` / `takePortfolioEquipment` recuperan el equipo al volver del mapa a la misma tienda (2026-12-05, `docs/10` §11) |
 | Chat y voz | `ui/chat/session.ts`, `ui/uiActions.ts` | el contexto lleva `month`; la acción `set_month` llama `selectMonth` |
 | Tablero `/bi` | `bi/BiApp.tsx`, `MonthStrip.tsx`, `MonthStory.tsx`, `buildingLink.tsx`, `bi.css` | mismo selector de lentes, mismo mes (`readNavContext`), gráfico «el consumo casi no cambió y el recibo sí», KPIs del recibo del mes, «Ver en el edificio →» |
 

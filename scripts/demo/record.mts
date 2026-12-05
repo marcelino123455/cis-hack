@@ -9,7 +9,9 @@
  * - La demo exige datos reales: si `/api/health` dice `sample`, se detiene (usa --allow-sample solo para ensayar).
  * - Mientras graba usa la pantalla completa del monitor: no toques el teclado ni el ratón.
  */
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { type Cue, type DemoFacts, type Page, API, OUT, WEB, api, fill, glide, launchBrowser, mkdir, prepareDesk, readFacts, say, sleep, startRecording, synthesize, waitPhase, writeCues } from './lib.mjs'
 
@@ -90,19 +92,24 @@ const SCENES: Scene[] = [
   {
     id: 'voz',
     url: `${WEB}/?site=centro-civico`,
-    async run({ page, narrate }) {
+    async run({ page, narrate, shot }) {
       await sleep(2500)
       await narrate('voz-0', 'Y se le puede hablar. Escuchemos a Vatio.')
       await page.keyboard.press('v')
       await waitPhase(page, 'listening', 60_000)
       await sleep(1200)
-      await narrate('voz-q1', 'Vatio, muéstrame en el edificio dónde se pierde más plata en esta tienda.', { mic: true })
+      // Tres preguntas cortas («en una sola frase»): cada una muestra algo distinto del agente.
+      await narrate('voz-q1', 'Vatio, muéstrame en el edificio dónde se pierde más dinero. Respóndeme en una sola frase.', { mic: true })   // cámara + resaltado
       await waitPhase(page, 'speaking', 90_000)
-      await sleep(5000)
+      await waitPhase(page, 'listening', 120_000)
+      await sleep(1500)
+      await narrate('voz-q2', 'Vatio, muéstrame en un gráfico a qué hora se dispara la potencia. Respóndeme en una sola frase.', { mic: true })   // gráfico como diapositiva
+      await waitPhase(page, 'speaking', 90_000)
+      await sleep(5500)
       await shot('voz')
       await waitPhase(page, 'listening', 120_000)
-      await sleep(1800)
-      await narrate('voz-q2', 'Y si falla el transformador dos, ¿qué se queda sin energía?', { mic: true })
+      await sleep(1500)
+      await narrate('voz-q3', 'Y si falla el transformador dos, ¿qué se apaga? Respóndeme en una sola frase.', { mic: true })   // razona sobre el plano unifilar
       await waitPhase(page, 'speaking', 90_000)
       await waitPhase(page, 'listening', 120_000)
       await sleep(1800)
@@ -120,7 +127,11 @@ const SCENES: Scene[] = [
       await sleep(3000)
       await say1
       await sleep(500)
-      const box = page.getByPlaceholder(/gr[aá]fico|pide|consumo/i).first()
+      await glide(page, page.getByRole('tab', { name: 'Analizador', exact: true }))
+      await sleep(900)
+      const box = page.locator('textarea[data-bi-input]').first()
+      await box.scrollIntoViewIfNeeded()   // el campo queda bajo el pliegue en pantallas de 720 px lógicos
+      await sleep(800)
       const say2 = narrateAsync('tablero-2', 'Y se pueden pedir gráficos en español. La inteligencia artificial solo llena una ficha que el servidor valida; nunca escribe código ni consultas.')
       await glide(page, box)
       await page.keyboard.type('compara el consumo de los dos chillers mes a mes', { delay: 55 })
@@ -134,6 +145,9 @@ const SCENES: Scene[] = [
     url: `${WEB}/?site=centro-civico`,
     async run({ page, narrate, narrateAsync }) {
       await sleep(2500)
+      // Sin los carteles del modo atención: el edificio queda limpio al lado del chat.
+      const completo = page.getByRole('button', { name: /Ver edificio completo/i }).first()
+      if (await completo.count()) { await glide(page, completo); await sleep(900) }
       await glide(page, page.getByRole('button', { name: /Preg[uú]ntale a Vatio/i }).first())
       await sleep(900)
       const say1 = narrateAsync('chat-1', 'Por escrito, el agente decide qué consultar. Por ejemplo, pronosticar el consumo del próximo mes y comprobarlo contra los meses anteriores.')
@@ -177,6 +191,13 @@ async function main() {
     return
   }
 
+  // Sintetiza TODAS las narraciones antes de grabar: así no hay silencios mientras Sol genera la voz.
+  const source = readFileSync(fileURLToPath(import.meta.url), 'utf8')
+  for (const match of source.matchAll(/narrate(?:Async)?\('([^']+)',\s*'((?:[^'\\]|\\.)*)'/g)) {
+    await synthesize(match[1], fill(match[2].replace(/\\'/g, "'"), facts))
+  }
+  console.log('Narraciones listas.')
+
   const dir = mkdir(join(OUT, 'escenas'))
   const restoreDesk = prepareDesk()
   await sleep(800)
@@ -187,7 +208,7 @@ async function main() {
       const file = join(dir, `${String(index).padStart(2, '0')}-${scene.id}.mp4`)
       await page.goto(scene.url, { waitUntil: 'domcontentloaded' })
       await sleep(1500)
-      const rec = startRecording(file)
+      const rec = await startRecording(file)
       await sleep(900)
       const t0 = Date.now()
       const cues: Cue[] = []

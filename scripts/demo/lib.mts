@@ -12,7 +12,7 @@
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -125,13 +125,13 @@ export async function synthesize(id: string, text: string, voiceId = NARRATOR_VO
   const dir = mkdir(join(OUT, 'narracion'))
   const spoken = toSpeech(text)
   const key = createHash('sha1').update(`${voiceId}|${spoken}`).digest('hex').slice(0, 10)
-  const wav = join(dir, `${id}-${key}.wav`)
+  const wav = join(dir, `${key}.wav`)
   if (!existsSync(wav)) {
     const res = await fetch(`${API}/api/voice/speak`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: spoken, voiceId }),
     })
     if (!res.ok) throw new Error(`Sol no respondió (${res.status}): ${await res.text().catch(() => '')}`)
-    const pcm = join(dir, `${id}-${key}.pcm`)
+    const pcm = join(dir, `${key}.pcm`)
     writeFileSync(pcm, Buffer.from(await res.arrayBuffer()))
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', pcm, wav])
   }
@@ -148,7 +148,9 @@ const PAGE_INIT = `
   // Cursor visible y clics con onda (el puntero real del sistema no se mueve con Playwright).
   const css = document.createElement('style')
   css.textContent = \`
-    #__cursor{position:fixed;left:0;top:0;width:26px;height:26px;margin:-4px 0 0 -4px;z-index:2147483647;pointer-events:none;
+    /* El puntero real del sistema queda quieto y se vería en el video: se oculta y se dibuja el de la demo. */
+    html,body,*{cursor:none!important}
+    #__cursor{position:fixed;left:0;top:0;width:26px;height:26px;margin:-4px 0 0 -4px;z-index:2147483647;pointer-events:none;opacity:0;
       transition:transform .04s linear;will-change:transform}
     #__cursor svg{filter:drop-shadow(0 2px 3px rgba(15,23,27,.45))}
     .__ripple{position:fixed;z-index:2147483646;pointer-events:none;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
@@ -159,7 +161,7 @@ const PAGE_INIT = `
     const c = document.createElement('div'); c.id = '__cursor'
     c.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 2l7.2 18 2.6-7.4L20 10 3 2z" fill="#fff" stroke="#1f292e" stroke-width="1.6" stroke-linejoin="round"/></svg>'
     document.body.appendChild(c)
-    addEventListener('mousemove', (e) => { c.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' }, true)
+    addEventListener('mousemove', (e) => { c.style.opacity = '1'; c.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' }, true)
     addEventListener('mousedown', (e) => {
       const r = document.createElement('div'); r.className = '__ripple'
       r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 700)
@@ -199,30 +201,44 @@ const PAGE_INIT = `
  */
 export function prepareDesk(): () => void {
   const tryRun = (cmd: string, argv: string[]) => { try { return execFileSync(cmd, argv, { encoding: 'utf8' }).trim() } catch { return '' } }
+  // Hyprland ≥ 0.55 usa la API lua (`hl.dsp.*`) en lugar de los dispatchers de texto.
+  const dispatch = (code: string) => tryRun('hyprctl', ['dispatch', code])
   let restoreWorkspace = () => {}
   const active = tryRun('hyprctl', ['activeworkspace', '-j'])
   if (active) {
     const originalId = JSON.parse(active).id as number
     const used = new Set((JSON.parse(tryRun('hyprctl', ['workspaces', '-j']) || '[]') as { id: number; windows: number }[]).filter((w) => w.windows > 0).map((w) => w.id))
     const free = [9, 8, 7, 6, 5, 10].find((id) => !used.has(id)) ?? 9
-    tryRun('hyprctl', ['dispatch', 'workspace', String(free)])
-    restoreWorkspace = () => { tryRun('hyprctl', ['dispatch', 'workspace', String(originalId)]) }
+    dispatch(`hl.dsp.focus({ workspace = ${free} })`)
+    restoreWorkspace = () => { dispatch(`hl.dsp.focus({ workspace = ${originalId} })`) }
   }
+  // El puntero real del sistema queda quieto en un punto y saldría en el video: se oculta mientras se graba.
+  const wasInvisible = /bool:\s*true/.test(tryRun('hyprctl', ['getoption', 'cursor:invisible']))   // ojo: «set: true» no cuenta
+  tryRun('hyprctl', ['eval', 'hl.config({ cursor = { invisible = true } })'])
   const moduleId = tryRun('pactl', ['load-module', 'module-null-sink', `sink_name=${DEMO_SINK}`, `sink_properties=device.description=VatioDemo`])
   return () => {
     if (moduleId) tryRun('pactl', ['unload-module', moduleId])
+    tryRun('hyprctl', ['eval', `hl.config({ cursor = { invisible = ${wasInvisible} } })`])
     restoreWorkspace()
   }
 }
 
 export async function launchBrowser(profile = join(OUT, '.chrome-profile')) {
   mkdir(profile)
+  // Sin el globo «¿Traducir esta página?» (aparece sobre la página en español y se vería en el video).
+  const prefs = join(mkdir(join(profile, 'Default')), 'Preferences')
+  let saved: Record<string, any> = {}
+  try { saved = JSON.parse(readFileSync(prefs, 'utf8')) } catch { /* perfil nuevo */ }
+  saved.translate = { ...(saved.translate ?? {}), enabled: false }
+  saved.translate_blocked_languages = ['es']
+  saved.intl = { ...(saved.intl ?? {}), accept_languages: 'es-PE,es', selected_languages: 'es-PE,es' }
+  writeFileSync(prefs, JSON.stringify(saved))
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chrome', headless: false, viewport: null, colorScheme: 'light', locale: 'es-PE', timezoneId: 'America/Lima',
     env: { ...process.env, PULSE_SINK: DEMO_SINK } as Record<string, string>,
     ignoreDefaultArgs: ['--enable-automation'],
     args: ['--kiosk', '--start-fullscreen', '--window-position=0,0', '--window-size=1920,1080', '--autoplay-policy=no-user-gesture-required',
-      '--disable-infobars', '--no-first-run', '--no-default-browser-check', '--disable-features=Translate,TranslateUI', '--hide-crash-restore-bubble'],
+      '--disable-infobars', '--no-first-run', '--no-default-browser-check', '--lang=es-PE', '--disable-translate', '--disable-features=Translate,TranslateUI,TranslateRecentTarget', '--hide-crash-restore-bubble'],
   })
   await context.addInitScript(PAGE_INIT)
   const page = context.pages()[0] ?? await context.newPage()
@@ -253,10 +269,17 @@ export async function waitPhase(page: import('playwright').Page, phase: string, 
 
 export interface Recording { stop: () => Promise<string>; file: string; startedAt: number }
 
-export function startRecording(file: string, { audio = true, fps = 60 } = {}): Recording {
+export async function startRecording(file: string, { audio = true, fps = 60 } = {}): Promise<Recording> {
   mkdir(dirname(file))
+  rmSync(file, { force: true })
   const args = ['-w', MONITOR, '-f', String(fps), '-q', 'very_high', '-c', 'mp4', '-cursor', 'no', ...(audio ? ['-a', `${DEMO_SINK}.monitor`] : []), '-o', file]
   const proc: ChildProcess = spawn('gpu-screen-recorder', args, { stdio: ['ignore', 'ignore', 'inherit'] })
+  // El reloj del guion arranca cuando gsr ya está capturando (el archivo aparece y crece): así los subtítulos no dependen de un desfase fijo.
+  const limit = Date.now() + 15_000
+  while (Date.now() < limit) {
+    if (existsSync(file) && statSync(file).size > 0) break
+    await sleep(25)
+  }
   const startedAt = Date.now()
   return {
     file, startedAt,

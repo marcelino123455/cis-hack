@@ -127,6 +127,17 @@ Consumidores nuevos: web `useDataset.monthFacts/selectMonth/useMonthFacts` y `pr
 
 `portfolio()` ordena por pérdida mensual evitable y suma los totales (S/ 937 446 de factura y S/ 24 758 evitables al mes con la muestra). `PortfolioMap.tsx` solo incorpora al mapa el resumen de la piloto si la fuente es `sample`. Sin la muestra lista, usa las cifras de respaldo del catálogo. Las herramientas del servidor reciben el dataset activo. El 3D de las tiendas de demostración reutiliza la maqueta piloto y lleva un aviso permanente. Pruebas en `server/test/sites.test.ts` y criterio de presentación en `docs/10` §8.
 
+## 3d. Verificación de cifras (2026-12-05)
+
+| Qué compara | Comando | Resultado (datos reales) |
+|---|---|---|
+| API y herramientas del agente vs **SQL independiente** sobre `vatio.sqlite` | `cd server && node --import tsx scripts/verify-figures.ts --dir ../data/<sample\|processed>` | 1 041 OK · 0 FALLA · 13 no verificables |
+| Lo que **escribe y dice el modelo real** vs las fuentes (texto y `--voz`) | `cd server && node --import tsx scripts/verify-chat.ts [--solo id,id] [--voz]` | 17 casos de texto y 7 de voz; `lib/numbers.ts` entiende formatos peruanos («S/ 47 900», «127,52», «unos 3 mil»), unidades y redondeo, y detecta cifras características de la muestra |
+
+`verify-chat` compara por valor y unidad (puede aceptar una cifra correcta atribuida al inciso equivocado). Cada corrida usa el modelo real y su salida con `processed` es confidencial. Ver `docs/10` §12.
+
+**¿Los datos de Centro Cívico son los reales?** Con `npm run dev` sí (`/api/health` → `dataset: "processed"`; los totales medidos y los recibos coinciden con el CSV y con los PDF). `data/sample` es solo la versión anonimizada para el repo público.
+
 ## 4. Capa de cálculo en caliente (servidor): lo que NO viene precalculado
 
 No todo está en los JSON. Estos módulos recalculan sobre ellos y son la fuente de cualquier cifra que no sea un hallazgo:

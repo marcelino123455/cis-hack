@@ -2,7 +2,7 @@
 
 > **Para qué sirve:** saber **qué documento leer** para entender o justificar una decisión/supuesto del diseño, **cuál manda** cuando dos se contradicen y **cuáles están desactualizados**.
 > **Cómo se verificó:** se leyeron los 11 docs de `docs/`, `AGENTS.md`, los 3 `README`, `data/README.md`, `server/.env.example` y los docstrings de `shared/`, `pipeline/` y `server/src/agent/`; luego se contrastaron con el código. La deriva de §4 está comprobada, no supuesta.
-> Orquestador (aquí están los IDs `D1…D41` de las decisiones): [`00-orquestador.md`](00-orquestador.md) · Front: [`01-mapa-frontend.md`](01-mapa-frontend.md) · Datos: [`02-mapa-datos.md`](02-mapa-datos.md)
+> Orquestador (aquí están los IDs `D1…D45` de las decisiones): [`00-orquestador.md`](00-orquestador.md) · Front: [`01-mapa-frontend.md`](01-mapa-frontend.md) · Datos: [`02-mapa-datos.md`](02-mapa-datos.md)
 
 ## 1. Jerarquía de autoridad (quién manda si hay contradicción)
 
@@ -56,9 +56,10 @@ Regla práctica: **si un doc cita una cifra, el JSON de `data/sample/` o el cód
 | `docs/02-bases-y-reglas.md` | Bases oficiales: elegibilidad, equipos, **rúbrica (100 pts)**, premios, **propiedad (MIT)**, **changelog oficial**, **inconsistencias de la web** (§⚠️) | dudas de reglas o de plazo |
 | `docs/03-cronograma.md` | Línea de tiempo, bootcamp, agenda de la Gran Final | fechas y horas (todas Lima, UTC−5) |
 | `docs/04-entrega-y-checklist.md` | Qué entregar y **mapeo rúbrica → qué mostrar** (análisis propio) | decides qué priorizar |
-| `docs/09-entrega-y-pitch.md` | Guion del video desde el mapa (`?demo=1` como respaldo), guion del locutor, **pitch de 4 min**, **preguntas probables del jurado**, lista de verificación final | preparas la entrega o la final |
+| `docs/09-entrega-y-pitch.md` | Qué se entrega y dónde (datos reales en `entrega-real/`), historia de la demo como plataforma agéntica, **grabación reproducible** (`scripts/demo/`), texto del narrador, **pitch de 4 min**, **preguntas probables del jurado**, lista de verificación final (`?demo=1` como respaldo) | preparas la entrega o la final |
 | `docs/06-evento-general.md` | Evento, 3 tracks, sponsors, FAQ, enlaces | contexto general (poco relevante para código) |
 | `docs/entrega/laminas.html` → `laminas.pdf` (+ `img/*.jpg`, `fonts/`) | 8 páginas 16:9 (portada + 7 de contenido). La portada muestra el modo atención y la lámina 4 muestra el mapa. El HTML es la fuente editable | actualizas las láminas |
+| `docs/entrega/laminas.template.html` (+ `scripts/demo/build-laminas.mts`) | Plantilla de 9 páginas **sin cifras** (marcadores `{{…}}` que rellena el servidor en ejecución). Con `npm run dev` genera `entrega-real/laminas/laminas.pdf` con datos reales (no versionado); con `dev:sample`, una versión pública | no escribas cifras en la plantilla |
 | `README.md` (raíz) | Qué hace Vatio, cómo ejecutarlo, arquitectura, honestidad de los datos, licencia | lo primero que verá el jurado |
 | `server/README.md` | Variables del servidor, endpoints, herramientas del agente, simulaciones, voz | tocas el servidor |
 | `server/.env.example` | **Todas las variables de entorno** + modelos de Bedrock probados y precios de referencia | configuras IA, voz o topes de gasto |
@@ -76,7 +77,7 @@ Regla práctica: **si un doc cita una cifra, el JSON de `data/sample/` o el cód
 
 ## 3. Mapa decisión → dónde está justificada → dónde se implementa
 
-Los IDs `D1…D41` están definidos (con su razón) en [`00-orquestador.md`](00-orquestador.md) §4. Aquí está el rastro: **documento que lo respalda → código que lo cumple.**
+Los IDs `D1…D45` están definidos (con su razón) en [`00-orquestador.md`](00-orquestador.md) §4. Aquí está el rastro: **documento que lo respalda → código que lo cumple.**
 
 ### 3.1 Producto y experiencia
 
@@ -143,6 +144,10 @@ Los IDs `D1…D41` están definidos (con su razón) en [`00-orquestador.md`](00-
 | D36 | **Confidencialidad** de `data/raw/` (y de `processed/`); secretos solo en `server/.env` | `AGENTS.md` (Reglas), `docs/02 §06`, `data/README.md` | `.gitignore`, `pipeline/tests/test_sample.py` |
 | D37 | Licencia MIT; plazo mié 2 dic 2026 16:00 (Lima); entrega = repo + video ≤ 1 min + PDF ≤ 7 láminas de contenido (portada y cierre no cuentan); prioridad: prototipo de punta a punta | `docs/02 §05–§06`, `docs/03`, `docs/04`, `docs/09 §1 y §6` | `LICENSE`, `docs/entrega/` |
 | D38 | En producción viaja `data/processed/` (datos reales, solo para los jurados; `data/sample/` de respaldo) y la API corre como función de Vercel reutilizando la app Hono *(sin commitear)* | `AGENTS.md` («Estado del prototipo → Despliegue en Vercel»), comentarios de `.vercelignore` y docstring de `api/index.ts`. **Sin doc propio** en `docs/` | `vercel.json`, `api/index.ts`, `.vercelignore` |
+| D42 | La demo y las láminas para el jurado usan los datos reales de la piloto; la salida va a `entrega-real/` (ignorado por git), el repo y las capturas públicas usan la muestra | `docs/09 §1–3`, `AGENTS.md` (Confidencialidad) | `scripts/demo/*`, `docs/entrega/laminas.template.html`, `.gitignore` |
+| D43 | El producto se presenta como plataforma agéntica (el video se pasa del minuto a propósito) | `docs/09 §2` | `scripts/demo/record.mts` (guion), `docs/09` |
+| D44 | Una sola barra y un solo contexto entre mapa, edificio, diagrama y tablero; chat y voz abren el 3D desde `/bi` | `docs/10 §11` | `web/src/nav.ts`, `web/src/ui/hud/TopBar.tsx` (`LensSelector`), `web/src/bi/BiApp.tsx` |
+| D45 | Rótulos honestos del origen de las cifras («Datos reales» / «Datos de muestra» / «Cifras de demostración») y ahorro total siempre el de `get_summary` | `docs/10 §11–12` | `web/src/sites/model.ts` (`sourceLabel`), `server/src/agent/{tools,prompt}.ts`, `server/scripts/verify-chat.ts` |
 
 ---
 

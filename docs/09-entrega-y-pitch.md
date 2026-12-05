@@ -1,107 +1,122 @@
 # Entrega, video y pitch
 
-> Plazo de entrega: **miércoles 2 de diciembre de 2026, 4:00 p. m. (hora de Lima)**, en https://hackcis.lat/equipos/mi-equipo. Solo cuentan los commits hechos dentro de la ventana (del sábado 28 de noviembre 00:00 al miércoles 2 de diciembre 16:00).
+> Plazo de entrega original: **miércoles 2 de diciembre de 2026, 4:00 p. m. (hora de Lima)**, en https://hackcis.lat/equipos/mi-equipo. La **Gran Final** es el **sábado 5 de diciembre** (Auditorio FIIS, UNI): pitch de 4 min + 2 min de preguntas. Este documento se actualizó el 2026-12-05 para la final.
 
 ## 1. Qué se entrega y dónde está cada cosa
 
-| Pieza | Estado | Dónde |
+| Pieza | Dónde | Datos |
 |---|---|---|
-| Repositorio (MIT) | Código completo; falta hacer los commits | raíz del repo, `LICENSE`, `README.md` |
-| Láminas en PDF (≤ 7 de contenido) | Listo. 8 páginas 16:9 (portada + 7 de contenido) | `docs/entrega/laminas.pdf` (fuente editable: `docs/entrega/laminas.html`) |
-| Video demo (≤ 1 min) | Pendiente de grabar. Guion con conversación por voz con Vatio (tienda piloto Centro Cívico); respaldo con chat escrito y recorrido automático | ver §2 y §3 |
+| Repositorio (MIT) | raíz del repo, `LICENSE`, `README.md` | solo `data/sample/` (anonimizado) |
+| Láminas en PDF (≤ 7 de contenido; portada y cierre aparte, hasta 9) | **para el jurado:** `entrega-real/laminas/laminas.pdf` · **versión pública:** `docs/entrega/laminas.pdf` | reales · muestra |
+| Video demo **con audio** | `entrega-real/vatio-demo-con-audio.mp4` | reales |
+| Video demo **sin audio** (subtítulos quemados) | `entrega-real/vatio-demo-sin-audio.mp4` | reales |
+| Capturas de las láminas | `entrega-real/img/*.jpg` | reales |
 
-**El despliegue de Vercel para los jurados usa los datos reales** (`data/processed`, decisión del 2026-12-02; debe ser privado). Las láminas y el video públicos usan el dataset **anonimizado** (`data/sample`): `AGENTS.md` prohíbe mostrar capturas de los datos reales del reto. Si Zeia autoriza mostrar las cifras reales, basta ejecutar `npm run dev` (usa `data/processed`) y repetir las capturas con `scripts/shot.sh`.
+**Decisión del equipo (2026-12-05): la demo que ve el jurado muestra los datos reales de Centro Cívico, no simulados.** Por eso todo lo generado con ellos va a `entrega-real/`, que está en `.gitignore`: **no se commitea ni se publica**. Se entrega al jurado por la plataforma del evento o en la sala; el repositorio público sigue limpio y reproducible con `npm run dev:sample`. La tienda piloto es la única con datos conectados; las otras diez tiendas del mapa se rotulan siempre «Cifras de demostración» (la propia demo lo dice).
 
-**Láminas (2026-12-02).** La portada muestra el modo atención. La lámina 4, «De la cadena a la tienda», muestra el mapa con las cifras de demostración identificadas. La 5 compara meses y la 6 muestra una respuesta del agente sobre la muestra anonimizada.
+La plantilla de las láminas (`docs/entrega/laminas.template.html`) **no lleva ninguna cifra**: usa `{{marcadores}}` que se rellenan con lo que responde el servidor en ejecución. Con `npm run dev` salen las reales; con `npm run dev:sample`, las de la muestra, así que cualquiera puede regenerar una versión pública.
 
-## 2. Grabar el video de 1 minuto
+## 2. Qué debe mostrar la demo: una plataforma agéntica, no un tablero
+
+El riesgo era que el video pareciera «un dashboard de datos». La historia es la contraria: **un agente que decide qué consultar, calcula, verifica y habla**, con el tablero como una de sus lentes. El orden de las escenas lo cuenta así (`scripts/demo/record.mts` es la fuente de verdad del guion):
+
+| # | Escena | Qué se ve | Qué demuestra (rúbrica) |
+|---|---|---|---|
+| 0 | Introducción | «Tu tienda, en energía»: plano + 4,5 millones de lecturas + recibos + agente | Problema/reto (20) |
+| 1 | Mapa de la cadena | 11 tiendas ordenadas por pérdida evitable; solo la piloto con datos reales (rotulado) | Viabilidad de negocio (20), honestidad |
+| 2 | Edificio 3D y modo atención | tres focos rojos con ahorro anual, «Ver qué hacer», siete recomendaciones con acción, responsable y «cómo lo comprobaremos» | Prototipo funcionando (25) |
+| 3 | **Voz con Vatio** | «Hablar»: Vatio responde hablando mientras la cámara vuela al equipo, resalta y muestra gráficos como diapositivas; pregunta por el circuito («¿qué se apaga si falla el transformador 2?») | **Uso de agentes de IA (20)** |
+| 4 | Tablero (`/bi`) | cascada del recibo (el precio de la energía explica casi todo el aumento) y el Analizador: se pide un gráfico en español y la IA solo llena una ficha que el servidor valida | Agentes + prototipo |
+| 5 | Chat con fuentes | «¿Cuánto consumiré en octubre?»: pronóstico con prueba en meses anteriores y «Ver fuentes» | Confianza, claridad |
+| 6 | Cierre | «Cada cifra, verificada»: cuántas comprobaciones, cero fallas; código abierto, listo para un piloto | Viabilidad (20) |
+
+Mensajes que no pueden faltar (por eso el video se pasa del minuto): (1) **agente con herramientas**, no un chat sobre un PDF; (2) **cruza fuentes** (plano + consumo + recibo); (3) **habla y mueve la cámara**; (4) **la IA no inventa**: cifras solo de herramientas y verificadas contra la base; (5) **lenguaje de gerencia**: qué pasa, cuánto cuesta, qué hacer, quién, cómo se comprueba.
+
+## 3. Grabar la demo (con GPU) y las láminas
+
+Todo está en `scripts/demo/` y es **reproducible**: un comando graba cada escena, otro monta los videos y otro arma las láminas.
 
 ```bash
-npm install
-npm run dev:sample                         # servidor + web con los datos anonimizados
-# opcional, para que el agente use Claude en vivo (si no, responde en modo sin conexión, con las mismas cifras):
-#   copia server/.env.example a server/.env y completa el proveedor antes de npm run dev:sample:
-#   Bedrock (el del equipo): VATIO_PROVIDER=bedrock + AWS_BEARER_TOKEN_BEDROCK; o API directa: ANTHROPIC_API_KEY
-# para la voz (el centro de este video) hace falta además SOL_API_KEY en server/.env; sin ella el modo voz queda en escritura con subtítulos
+# 1. Servidor y web con los DATOS REALES (el script se detiene si el servidor sirve la muestra)
+npm run dev
+# 2. Grabar (el navegador toma la pantalla completa del monitor: no toques el teclado ni el ratón)
+cd server
+node --import tsx ../scripts/demo/record.mts            # todas las escenas  (--scenes voz,chat para repetir solo algunas; --dry para ver el plan)
+node --import tsx ../scripts/demo/assemble.mts          # → entrega-real/vatio-demo-con-audio.mp4 y vatio-demo-sin-audio.mp4
+node --import tsx ../scripts/demo/build-laminas.mts     # → entrega-real/laminas/laminas.pdf (usa las capturas que dejó record.mts)
 ```
 
-**El video se centra en la conversación por voz con Vatio**, que pesa más que el chat escrito (`docs/11-voz-sol.md`). La tienda es **Centro Cívico**: la piloto y la única con datos de muestra derivados de mediciones reales y anonimizados. Con ella no aparece el aviso «Tienda de demostración» ni hace falta explicarlo en pantalla. Grábalo siempre con `npm run dev:sample`.
+Requisitos: Chrome, Playwright, `gpu-screen-recorder` (VAAPI), `ffmpeg`, `pactl` (PipeWire/Pulse) y, para voz de verdad, `SOL_API_KEY` y un modelo configurado en `server/.env`.
 
-### Dos voces, sin mezclarlas
+**Cómo funciona**
+- **Una escena = un archivo** (`entrega-real/escenas/NN-id.mp4` + `.cues.json` con lo que se dijo), así una toma mala se repite sin volver a grabar todo.
+- **GPU:** `gpu-screen-recorder` graba el monitor a 60 fps (VAAPI) y el reloj del guion arranca cuando el archivo ya crece, para que los subtítulos queden sincronizados.
+- **Escritorio aislado:** la demo corre en un workspace vacío de Hyprland (API lua `hl.dsp.focus`), con el puntero real del sistema invisible (`cursor:invisible`; el cursor que se ve es el dibujado por la demo) y un sumidero de audio virtual (`vatio_demo`): el navegador suena solo ahí, así que no se cuela música ni notificaciones. Al terminar se restaura todo (workspace, puntero y sumidero). El navegador usa un perfil propio con la traducción desactivada (si no, Chrome ofrece traducir la página).
+- **Dos voces:** el narrador es Sol «Hombre joven» (`v_rxn2dp15ll2gas`), sintetizado **antes** de grabar (sin silencios) y guardado en caché por texto. Vatio habla en vivo con «Mujer adulta»; no cambies `SOL_VOICE_ID` ni `SOL_VOICE_GENDER`.
+- **Micrófono simulado:** las preguntas a Vatio se inyectan en `getUserMedia` con un `AudioContext`, así que el modo voz funciona de verdad (transcripción en vivo incluida) sin micrófono físico. Es solo para la demo; ver la nota en `docs/11-voz-sol.md`.
+- **Cursor visible** con ondas en cada clic (el puntero real no se mueve con Playwright).
+- **Sin audio:** el montaje quema subtítulos (Poppins) con lo que dice el narrador y «Pregunta a Vatio: …», y recodifica con NVENC.
+- **Cifras vivas:** el texto del narrador usa `{{marcadores}}` (recibos, ahorro de los focos, número de verificaciones…) que se rellenan con lo que dicen `/api/data` y la última verificación. Si cambian los datos, la narración cambia con ellos y nunca queda un número desfasado.
 
-| Voz | Quién | Cómo se genera |
-|---|---|---|
-| **Narrador** (también hace las preguntas a Vatio) | Sol, «Hombre joven» (Perú), `voice_id` `v_rxn2dp15ll2gas` | Aparte de la interfaz: `POST /api/voice/speak` con `{ text, voiceId: "v_rxn2dp15ll2gas" }` (PCM 24 kHz mono) y se monta al editar. Sus preguntas se inyectan como micrófono simulado, como en la prueba de `docs/11`. Pide las frases de una en una: en paralelo el servidor responde 429. |
-| **Vatio** (el asistente) | Sol, «Mujer adulta» (la voz de siempre de la app) | En vivo, dentro de la app. **No cambies** `SOL_VOICE_ID` ni `SOL_VOICE_GENDER`. Antes de grabar comprueba en los ajustes del escenario que esté marcada «Mujer adulta»: si el navegador guardó otra voz (`vatio-voz` en `localStorage`), esa manda sobre la del servidor. |
+**Si algo falla**
+- *La transcripción en vivo entiende mal una palabra* (p. ej. «plata» salió como «agua»): usa palabras inequívocas en las preguntas («dinero») y repite la toma.
+- *Vatio responde largo:* en voz suele dar 60–190 palabras; añadir «Respóndeme en una sola frase» a la pregunta las deja en ~50–65.
+- *Vatio responde distinto en cada toma* (el modelo es en vivo): repite `--scenes voz` hasta que diga las cifras clave; cada intento gasta centavos de voz y de IA (cuentan para los topes). La verificación `verify-chat.ts` comprueba esas cifras.
+- *Sin saldo de voz o sin modelo:* graba con `?demo=1` (recorrido automático, ~1 min) o usa el modo escrito del escenario de voz.
+- *Subtítulos desfasados:* `assemble.mts --lag=<s>` (el valor por defecto compensa la latencia del sumidero virtual).
 
-### Cómo se graba
+## 4. Texto del narrador
 
-Se graba **por turnos** (saludo, pregunta 1, pregunta 2, cierre) y se monta con `ffmpeg`. Así se recortan las esperas del agente sin perder la sincronía. Las respuestas de Vatio son en vivo y cambian de redacción: repite la toma hasta que diga las cifras de la columna «Debe decir». Cada intento gasta unos centavos de voz y de Claude (cuenta para los topes). El video final dura **≤ 60 s**; el guion suma unos 56 s.
+El texto exacto está en `scripts/demo/record.mts` (una frase por escena, con los datos en `{{marcadores}}`). Resumen de lo que dice el narrador:
 
-| Tiempo | Pantalla | Audio |
-|---|---|---|
-| 0–8 s | Mapa de las 11 tiendas con la etiqueta «Cifras de demostración» y el marcador de Centro Cívico (la piloto). | **Narrador** (§3). |
-| 8–13 s | Pulsa «Hablar» (tecla `V`): se abre el escenario y la mascota saluda. | **Vatio** saluda con su texto fijo: «Hola. Soy Vatio. Pregúntame lo que quieras de tu tienda y te la voy mostrando.» |
-| 13–17 s | Los subtítulos en vivo muestran lo que dice la persona. | **Narrador:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?» |
-| 17–29 s | El mapa se acerca, se abre el edificio, la cámara vuela al equipo y aparece una tarjeta con 1–3 cifras. | **Vatio** (≤ 25 palabras). Debe decir: unos S/ 17 900 al año por bajar unos 25 kW a las 18:30–19:30, y una acción con responsable (mantenimiento). |
-| 29–33 s | Sigue en el edificio. | **Narrador:** «¿Y por qué me subió tanto el recibo en julio?» |
-| 33–44 s | El selector de mes pasa a julio y la tarjeta muestra consumo casi igual y precio de la energía casi triple. | **Vatio** (≤ 25 palabras). Debe decir: casi no consumió más, la energía cuesta casi el triple desde julio, y que lo consulte con su comercializadora (no inventa una causa). |
-| 44–56 s | Pulsa Esc para volver a la vista general: siete recomendaciones y el ahorro anual. Cierra con una tarjeta final (nombre del producto y repositorio). | **Narrador** (§3). |
-
-**Respaldo.** Si falla el micrófono o la voz, el escenario permite escribir: usa el chat escrito con «Muéstrame Centro Cívico» y los mismos pasos de pantalla. El recorrido automático `?demo=1` dura 54 s desde el inicio, enfoca Jockey Plaza (tienda de demostración), abre automáticamente la piloto, muestra el modo atención y un detalle, compara abril con setiembre y luego pregunta al agente por el horario del aire. `&captions=0` oculta sus subtítulos.
-
-## 3. Texto del narrador y guion de la conversación (≈ 56 s)
-
-**Narrador** (voz «Hombre joven», `v_rxn2dp15ll2gas`; solo habla en dos momentos, para no pisar a Vatio):
-
-> **0–8 s** Once tiendas Oechsle: diez con cifras de demostración y la piloto, Centro Cívico, con datos de muestra anonimizados. Hablemos con Vatio.
+> **Intro.** Vatio no es un tablero más: es una plataforma agéntica de analytics. Un agente de IA cruza el plano eléctrico, seis meses de consumo y los recibos de luz, y le explica a la gerencia, sin tecnicismos, dónde se pierde la plata y qué hacer.
 >
-> **44–56 s** Siete recomendaciones y casi cuarenta y cuatro mil soles de ahorro anual en la piloto. Todo explicado hablando, sin tecnicismos.
-
-**Conversación** (el narrador pregunta con la voz «Hombre joven»; Vatio responde con la voz «Mujer adulta»). Las respuestas de Vatio son orientativas: las genera el agente en vivo, con un máximo de 25 palabras (regla del modo voz en `server/src/agent/prompt.ts`) y solo con cifras que devuelven sus herramientas.
-
-> **13–17 s · Narrador:** «Vatio, ábreme Centro Cívico. ¿Dónde estoy perdiendo más plata?»
+> **Mapa.** Una cadena de once tiendas ordenadas por la plata que se puede dejar de perder cada mes. Solo la piloto, Centro Cívico, tiene sus mediciones y recibos reales conectados; las demás muestran cifras de demostración, y así está rotulado.
 >
-> **17–29 s · Vatio:** «Abro Centro Cívico. A las siete de la noche se encienden demasiados equipos juntos: unos dieciocho mil soles al año. Pide a mantenimiento escalonarlos.»
+> **Edificio.** Los equipos brillan según lo que gastan; tres puntos rojos suman {{focosSuma}} de ahorro directo al año y de ahí salen siete recomendaciones, cada una con qué hacer, quién lo hace y cómo comprobar el ahorro; hasta se copia la orden lista para Operaciones.
 >
-> **29–33 s · Narrador:** «¿Y por qué me subió tanto el recibo en julio?»
+> **Voz.** Y se le puede hablar. *(Tres preguntas, cada una con respuesta de «una sola frase» para que la escena no se alargue:)* «Vatio, muéstrame en el edificio dónde se pierde más dinero.» (cámara y resaltado), «Vatio, muéstrame en un gráfico a qué hora se dispara la potencia.» (gráfico como diapositiva) y «Y si falla el transformador dos, ¿qué se apaga?» (razonamiento sobre el unifilar).
 >
-> **33–44 s · Vatio:** «Casi no consumiste más, pero desde julio la energía cuesta casi el triple. Pregunta a tu comercializadora el motivo.»
+> **Tablero.** El mismo producto, como tablero: el recibo pasó de {{reciboAbril}} a {{reciboSetiembre}} y casi todo es el precio de la energía, no el consumo. Se piden gráficos en español; la IA solo llena una ficha que el servidor valida, nunca escribe código ni consultas.
+>
+> **Chat.** Por escrito, el agente decide qué consultar: pronostica el consumo del mes siguiente y lo comprueba contra los meses anteriores. Cada respuesta muestra las fuentes.
+>
+> **Cierre.** Cada cifra que dice Vatio se compara con la base de datos: {{verificaciones}}, cero fallas. Código abierto, listo para un piloto con medidores reales de Zeia.
 
-Cifras de la muestra piloto que respaldan lo anterior (`data/sample`): hallazgo `peak-demand` (bajar 25 kW entre 18:30 y 19:30, ahorro base S/ 17 900 al año, rango S/ 10 700–36 000); hallazgo `energy-price-spike` (precio marginal de S/ 0,19 a S/ 0,51 por kWh, confianza baja, sin causa asegurada); suma de los siete hallazgos: S/ 43 900 al año (rango S/ 27 900–78 100), sin contar la negociación del precio.
+## 5. Pitch de la Gran Final (4 min + 2 min de preguntas)
 
-## 4. Pitch de la Gran Final (4 min + 2 min de preguntas)
-
-Pesos de la final: impacto en el negocio 50 %, viabilidad y prototipo 20 %, creatividad 20 %, uso de agentes 5 %, pitch 5 %. Por eso el pitch gasta casi todo el tiempo en **dinero** y **demo**.
+Pesos de la final: impacto en el negocio 50 %, viabilidad y prototipo 20 %, creatividad 20 %, uso de agentes 5 %, pitch 5 %. El pitch gasta casi todo el tiempo en **dinero** y **demo**, y deja claro que es una **plataforma de agentes**, no un dashboard.
 
 | Min | Qué | Mensaje |
 |---|---|---|
-| 0:00–0:30 | Mapa y problema | Abre el mapa con las 11 tiendas. Explica cómo una gerencia prioriza sedes por pérdida evitable y señala que 10 usan cifras de demostración. |
-| 0:30–1:00 | Agente | Escribe «Muéstrame Jockey Plaza». El mapa se acerca y abre el 3D. Señala el aviso de que usa la maqueta piloto. |
-| 1:00–2:45 | Modo atención y detalle | Muestra los tres focos rojos y pulsa «Ver qué hacer». Explica cómo Vatio cruza plano, consumo y recibos para mostrar una acción y su ahorro. Pulsa Esc y vuelve al mapa. Si hay tiempo, muestra la piloto y compara abril con setiembre. |
-| 2:45–3:30 | Impacto | La muestra piloto estima cerca de S/ 44 000 al año en ahorro directo. Abre el detalle para mostrar el rango y la fórmula. |
-| 3:30–4:00 | Viabilidad | Prototipo de código abierto. El siguiente paso es conectar cada sede a sus medidores reales de Zeia. |
+| 0:00–0:30 | Problema y mapa | Una gerencia multisede no sabe dónde se le va la plata ni por qué sube el recibo. Abre el mapa: 11 tiendas ordenadas por pérdida evitable; una con datos reales, diez con cifras de demostración (rotuladas). |
+| 0:30–1:15 | Modo atención | Entra a la piloto: tres focos rojos, «Ver qué hacer», una acción con responsable y cómo se comprobará el ahorro. |
+| 1:15–2:30 | **El agente (voz)** | «Hablar»: pregunta dónde se pierde más plata y qué pasa si falla el transformador 2. Vatio responde hablando, la cámara vuela al equipo, aparecen los gráficos. Aquí está la plataforma: herramientas, plano, consumo y recibos cruzados, sin inventar. |
+| 2:30–3:15 | Por qué subió el recibo | Pasa al tablero: la cascada reparte el aumento en soles; el precio de la energía explica casi todo. Muestra el Analizador y que la IA solo llena una ficha validada. |
+| 3:15–3:45 | Impacto y confianza | El ahorro anual en rango (conservador/base/optimista), sin IGV; «Ver fuentes» y las verificaciones automáticas contra la base de datos. |
+| 3:45–4:00 | Viabilidad | MIT, funciona sin conexión, tope de gasto de IA; siguiente paso: medidores reales de Zeia por sede. |
 
-Si falla internet, el agente local puede seguir en modo sin conexión (`/api/health` → `llm: offline`). El código del mapa prevé un aviso y conserva la lista cuando faltan los mosaicos. El recorrido automático `?demo=1` queda como respaldo.
+Si falla internet, el agente local sigue en modo sin conexión (`/api/health` → `llm: offline`) con las mismas cifras. El recorrido automático `?demo=1` y los videos de `entrega-real/` son el plan B.
 
-## 5. Preguntas probables del jurado (y respuestas honestas)
+## 6. Preguntas probables del jurado (y respuestas honestas)
 
-- **¿Cómo sé que el ahorro es real?** Cada hallazgo trae fórmula reproducible, rango conservador–optimista y nivel de confianza (`calc` en `findings.json`). Los supuestos están escritos en el hallazgo («qué tan seguros estamos»).
-- **¿Qué hace el agente que un dashboard no?** Decide qué consultar, cruza fuentes que nadie cruza (recibo + plano + consumo), simula escenarios y responde en lenguaje de gerencia moviendo la cámara. Un dashboard no responde «¿y si…?».
-- **¿El agente lee el DWG en vivo?** No, y conviene decirlo tal cual: el plano se procesó una vez (DWG → texto estructurado → catálogo y topología, con la jerarquía validada contra las correlaciones del CSV: p. ej. el tablero de aire = suma de sus 8 equipos, ±1 %). El agente consulta ese resultado con herramientas. Para otra sede se repite ese paso de extracción; es la parte que más conviene automatizar en un piloto.
-- **¿Y las empresas con varias sedes?** Hay un mapa con 11 tiendas Oechsle en ubicaciones reales. Centro Cívico representa a la piloto, cuya sede real es confidencial. Solo la piloto usa datos de muestra derivados de mediciones reales y anonimizados. Las demás tiendas muestran cifras de demostración. El siguiente paso es conectar cada sede a sus medidores reales de Zeia.
-- **¿Por qué subió la tarifa en julio?** Los recibos no lo dicen: muestran que el precio de la energía pasó de 39 a 104–128 US$/MWh con el consumo casi igual. Vatio lo señala (hallazgo de negociación, confianza baja) y recomienda preguntarlo a la comercializadora; no inventa una causa.
-- **¿Y si el modelo se equivoca o inventa?** El agente solo habla con cifras que devuelven sus herramientas, y el prompt le exige admitir límites. En modo sin conexión no hay modelo: es determinista.
-- **¿Por qué solo explica el 82 % del recibo?** Los medidores instalados cubren ≈ 82 % de lo facturado. Lo mostramos en la interfaz y lo convertimos en un hallazgo (ampliar la medición).
-- **Las cifras anuales parten de abril–setiembre.** Es cierto (otoño–invierno en Lima); puede subestimar el verano. Está declarado en el resumen y en los supuestos.
-- **¿Cómo escala a varias sedes?** El piloto con Zeia requiere repetir el procesamiento por sede y asociar a cada tienda su catálogo, sus recibos, sus perfiles de consumo y sus recomendaciones.
+- **¿Cómo sé que el ahorro es real?** Cada recomendación trae fórmula reproducible, rango conservador–optimista y nivel de confianza (`calc` en `findings.json`). Los supuestos están escritos («qué tan seguros estamos») y cada una trae «cómo lo comprobaremos» con el recibo.
+- **¿Qué hace el agente que un dashboard no?** Decide qué consultar, cruza fuentes que nadie cruza (recibo + plano + consumo), razona sobre el circuito («¿qué se apaga si…?»), pronostica y prueba su pronóstico en meses anteriores, simula escenarios, y responde en lenguaje de gerencia moviendo la cámara. Un dashboard no responde «¿y si…?».
+- **¿Y si el modelo se equivoca o inventa?** Tres capas: (1) el agente solo habla con cifras que devuelven sus herramientas, validadas con zod; (2) `verify-figures` recalcula con SQL independiente más de mil cifras y las compara con la API y las herramientas (0 fallas); (3) `verify-chat` hace las preguntas al modelo real y comprueba que **lo que escribe y dice coincide con la fuente**. Las discrepancias que aparecieron (p. ej. un subtotal tomado por el total) se corrigieron en el prompt. En modo sin conexión no hay modelo: es determinista.
+- **¿La IA del tablero escribe consultas?** No. Solo llena una ficha (`BiChartSpec`) que el servidor valida; si la IA falla, se usan reglas sin IA.
+- **¿El agente lee el DWG en vivo?** No, y conviene decirlo: el plano se procesó una vez (DWG → texto estructurado → catálogo y topología, validada contra las correlaciones del CSV: p. ej. el tablero de aire = suma de sus 8 equipos, ±1 %). El agente consulta ese resultado. Para otra sede se repite esa extracción; es lo que más conviene automatizar en un piloto.
+- **¿Y las empresas con varias sedes?** El mapa tiene 11 tiendas Oechsle. Solo la piloto usa datos reales conectados; las demás son cifras de demostración y así se rotulan. El siguiente paso es conectar cada sede a sus medidores reales de Zeia.
+- **¿Por qué subió la tarifa?** Los recibos no lo dicen: muestran que el precio de la energía se triplicó con el consumo casi igual. Vatio lo señala (confianza baja) y recomienda preguntarlo a la comercializadora; no inventa una causa.
+- **¿Por qué solo explica el 82 % del recibo?** Los medidores instalados cubren ≈ 82 % de lo facturado. Lo mostramos y lo convertimos en una recomendación (ampliar la medición).
+- **Las cifras anuales parten de abril–setiembre.** Es cierto (otoño–invierno en Lima); puede subestimar el verano. Está declarado.
 - **¿Qué falta para producción?** Datos en línea (no archivos), temperatura para validar confort, y permisos para actuar sobre los equipos (hoy solo recomienda).
-- **¿Los datos reales están en el repo?** No. `data/raw` y `data/processed` están ignorados por git; `data/sample` es una versión anonimizada.
+- **¿Los datos reales están en el repo?** No. `data/raw`, `data/processed` y `entrega-real/` están ignorados por git; `data/sample` es una versión anonimizada.
 
-## 6. Lista de verificación final (antes del miércoles 16:00)
+## 7. Lista de verificación final
 
-- [ ] `npm run typecheck` y `npm test` pasan.
-- [ ] `grep -rIlE "<identificadores del cliente>" . --exclude-dir=node_modules --exclude-dir=raw --exclude-dir=processed` no encuentra nada (hay un test que lo verifica sobre `data/sample`).
-- [ ] Commits dentro de la ventana, con licencia MIT y el nombre del equipo en `LICENSE`.
-- [ ] Video ≤ 1 min subido, PDF de 8 páginas subido (portada + 7 de contenido), repositorio enlazado en https://hackcis.lat/equipos/mi-equipo.
-- [ ] (Final del sábado) Ensayar el pitch con cronómetro; probar el proyector a 1920×1080 y el plan B.
+- [ ] `npm run typecheck` y `npm test` pasan; `verify-figures.ts` con 0 FALLA; `verify-chat.ts` sin discrepancias.
+- [ ] Mirar `entrega-real/vatio-demo-con-audio.mp4` entera (voz clara, sin música ajena, la cámara y los gráficos coinciden con lo que dice Vatio) y la versión sin audio (subtítulos legibles).
+- [ ] Abrir `entrega-real/laminas/laminas.pdf`: 9 páginas como máximo, ≤ 7 de contenido, sin letra pequeña.
+- [ ] `git status` no muestra nada de `data/raw/`, `data/processed/` ni `entrega-real/`.
+- [ ] Video y PDF subidos, repositorio enlazado en https://hackcis.lat/equipos/mi-equipo (si el evento aún lo permite).
+- [ ] (Final del sábado) Ensayar el pitch con cronómetro; probar el proyector a 1920×1080 y el plan B (`?demo=1`, videos).

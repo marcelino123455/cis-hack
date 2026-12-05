@@ -22,7 +22,7 @@
 - **Stack:** `pipeline/` Python 3.12 + DuckDB + numpy (CSV/PDF → JSON) · `server/` Node 22 + Hono + zod + SDK de Anthropic/Bedrock (API, simulador, agente) · `web/` React 19 + Vite 8 + three/R3F + zustand + Tailwind 4 · `shared/` contrato TypeScript.
 - **Piezas:** edificio 3D · unifilar animado · HUD (Resumen, Recomendaciones, Equipo, Reloj) · chat con el agente · modo voz (Sol) · tablero BI (`/bi`) · simulador *what-if*.
 - **Idioma:** documentación, UI y comunicación en **español** (con tildes); identificadores de código en inglés.
-- **Plazo de entrega:** mié **2 dic 2026, 16:00 hora de Lima** (repo + video ≤ 1 min + PDF de ≤ 7 láminas de contenido; portada y cierre no cuentan). No hay plazo que limite los commits. La fecha de hoy en esta sesión es **2026-12-02**.
+- **Plazo de entrega:** mié **2 dic 2026, 16:00 hora de Lima** (repo + video ≤ 1 min + PDF de ≤ 7 láminas de contenido; portada y cierre no cuentan). No hay plazo que limite los commits. La entrega original era el 2 dic; la **Gran Final es el sáb 5 dic** (pitch de 4 min + 2 de preguntas) y la fecha de hoy en esta sesión es **2026-12-05**.
 
 ---
 
@@ -80,6 +80,8 @@ cis-hack/
 ├─ docs/                      11 documentos numerados + entrega/ (láminas HTML/PDF).  → 03-mapa-documentacion.md
 ├─ sources/                   snapshots de las páginas oficiales (evidencia; NO editar)
 ├─ scripts/shot.sh            captura una URL a PNG con Chromium headless
+├─ scripts/demo/              graba la demo por escenas con la GPU (record.mts), monta video con/sin audio (assemble.mts) y arma las láminas (build-laminas.mts) → entrega-real/
+├─ entrega-real/              (ignorado por git) video, láminas y capturas con datos REALES para el jurado
 │
 └─ (NUEVO, sin commitear) despliegue en Vercel — ver §7
     ├─ vercel.json            build de la web (`web/dist`) + reescritura de /api/* hacia la función
@@ -144,6 +146,10 @@ cis-hack/
 - **D35** **Anonimizado:** magnitudes × 0,87 + ruido ±1,5 % determinista; todo se recalcula; solo `data/sample/` se versiona.
 
 ### Proceso y despliegue
+- **D42** *(2026-12-05)* **La demo y las láminas para el jurado muestran los datos reales** de la tienda piloto, no simulados (pedido explícito del equipo). Se generan con `scripts/demo/` desde `npm run dev` (el script se niega si el servidor sirve la muestra) y viven en `entrega-real/`, ignorado por git. El repo y las capturas públicas siguen con `data/sample`. La plantilla `docs/entrega/laminas.template.html` no lleva cifras (marcadores `{{…}}` rellenos desde el servidor). Detalle: `docs/09` §1–3.
+- **D43** *(2026-12-05)* **Producto = plataforma agéntica, no tablero**: el video se pasa del minuto a propósito para mostrar voz con cámara 3D, razonamiento sobre el unifilar, tablero con IA acotada (`BiChartSpec`), pronóstico con fuentes y verificación de cifras. Ver `docs/09` §2.
+- **D44** *(2026-12-05)* **Una sola barra y un solo contexto**: `LensSelector` (`web/src/ui/hud/TopBar.tsx`) y `web/src/nav.ts` unifican mapa, edificio, diagrama y tablero; desde `/bi`, «Hablar» y «Pregúntale a Vatio» abren el 3D con `?voice=1`/`?chat=1` sin duplicar el escenario. Ver `docs/10` §11.
+- **D45** *(2026-12-05)* **Rótulos honestos del origen de las cifras** (`sourceLabel()` en `web/src/sites/model.ts`): «Datos reales» (piloto con `processed`), «Datos de muestra» (piloto con `sample`) y «Cifras de demostración» (las otras diez). El agente lo dice igual. Y **el ahorro total es el de `get_summary`**, nunca la suma de un subconjunto (regla en `server/src/agent/prompt.ts`, hallada por `verify-chat.ts`).
 - **D36** Confidencialidad de `data/raw/` y `data/processed/`; secretos solo en `server/.env`.
 - **D37** MIT; plazo 2 dic 16:00 Lima; **prototipo de punta a punta > funciones extra** (25 pts y primer desempate).
 - **D38** *(nuevo, sin commitear; documentado solo en `AGENTS.md` «Estado del prototipo», sin doc propio en `docs/`; el código es la fuente)* **En producción viaja `data/processed/`** (datos reales, decisión del 2026-12-02 para que los jurados vean las cifras reales; `data/sample/` queda de respaldo) y la API corre como **una función de Vercel que reutiliza la misma app Hono** (`api/index.ts` → `server/src/app.ts`). `.vercelignore` existe porque la CLI de Vercel **no respeta `.gitignore`**.
@@ -182,7 +188,8 @@ cis-hack/
 | Tocar la **voz** | `01` §2.5 + `docs/11` | `web/src/voice/**`, `server/src/voice/**`, `shared/voice.ts` | HUD |
 | Configurar **IA, voz o topes de gasto** | este archivo §7 | `server/.env.example` → `server/.env` | **no commitear `.env`** |
 | **Desplegar** / tocar Vercel | este archivo §7 (D38) | `vercel.json`, `api/index.ts`, `.vercelignore` | no subir `data/raw`; `processed` viaja a propósito, así que el despliegue debe ser privado (la CLI de Vercel ignora `.gitignore`) |
-| Preparar **video / pitch / láminas** | `03` §5 | `docs/09`, `docs/entrega/laminas.html`, `?demo=1` | datos reales en capturas |
+| Preparar **video / pitch / láminas** | `03` §5 + `docs/09` §3 | `scripts/demo/*`, `docs/09`, `docs/entrega/laminas.template.html`, `?demo=1` | la salida con datos reales va solo a `entrega-real/` (ignorado); no mover cifras reales a docs ni capturas públicas |
+| **Comprobar** que el chatbot dice lo que dicen las fuentes | `02` §3b + `docs/10` §12 | `server/scripts/verify-figures.ts`, `verify-chat.ts`, `lib/numbers.ts` | usa el modelo real (centavos); su salida con datos reales es confidencial |
 | «¿Por qué se hizo así?» | `03` §3 | el doc del `D#` correspondiente | — |
 | Un doc **no coincide** con el código | `03` §4 | el código manda; corrige el doc | — |
 
@@ -236,12 +243,14 @@ Puertos: web `5173`, servidor `8787`. Vite hace proxy de `/api` al servidor (`VA
 
 ---
 
-## 8. Estado actual y pendientes (2026-12-02)
+## 8. Estado actual y pendientes (2026-12-05)
 
 **Construido:** mapa de 11 tiendas, navegación por chat, modo atención, 3D, unifilar, BI, voz, recorrido automático y PDF de 8 páginas. El coordinador reportó el recorrido interactivo en Chrome de escritorio y a 390 px, navegación en vivo con Claude, typecheck, build y 140 pruebas de servidor. Ver `docs/10` §8.
 
+**Revisión del 2026-12-05:** HCI/UX unificada («un solo producto», `docs/10` §11), datos reales confirmados para Centro Cívico y corregido el rótulo «demostración» (§12), verificación del chatbot contra las fuentes (`verify-chat.ts`), demo grabada (con y sin audio) y láminas de 9 páginas con datos reales en `entrega-real/`; documentación al día.
+
 **Pendientes:**
-- Grabar y subir el video (≤ 1 min), hacer los commits y entregar el PDF y el repo.
+- Revisar a ojo el video y las láminas de `entrega-real/`, entregarlos y ensayar el pitch de la Gran Final.
 - Verificar Vercel de punta a punta (incluidos dataset y chat), el modo voz con micrófono real y la respuesta del mapa sin internet.
 - Confirmar Sonnet 5.5 y Opus 5.5 en Bedrock, ensayar el BI con el modelo real y practicar el pitch.
 

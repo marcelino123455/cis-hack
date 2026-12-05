@@ -87,7 +87,9 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
   }, [chart, stacked])
   const max = useMemo(() => {
     const vals = stacked ? chart.labels.map((_, i) => chart.series.reduce((a, s) => a + (s.values[i] ?? 0), 0)) : chart.series.flatMap((s) => s.values.map((v) => v ?? 0))
-    return niceMax(Math.max(0, chart.refLine?.value ?? 0, ...vals) * 1.04)
+    const top = Math.max(0, chart.refLine?.value ?? 0, ...vals)
+    // Con eje recortado (yMin), el tope es la siguiente decena sobre el máximo (242 → 250), no un número «redondo» desde 0.
+    return chart.yMin != null ? Math.ceil((top + (top - chart.yMin) * 0.03) / 10) * 10 : niceMax(top * 1.04)
   }, [chart, stacked])
   const min = chart.yMin ?? 0
   const y = (v: number) => pad.t + ih - ((v - min) / (max - min)) * ih
@@ -180,6 +182,7 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
           }
           return (
             <g key={s.id}>
+              {runs.filter((d) => !d.includes('L')).map((d, k) => { const [cx, cy] = d.slice(1).split(',').map(Number); return <circle key={`p${k}`} cx={cx} cy={cy} r={4} fill={seriesColor(si)} /> })}
               {runs.map((d, k) => <path key={k} d={d} fill="none" stroke={seriesColor(si)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}
               {hover != null && s.values[hover] != null && (
                 <circle cx={x(hover)} cy={y(s.values[hover]!)} r={4} fill={seriesColor(si)} stroke="var(--color-panel-solid)" strokeWidth={2} />

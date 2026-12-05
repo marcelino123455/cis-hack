@@ -51,7 +51,7 @@ function describeChange(prev: BiChartSpec | undefined, next: BiChartSpec, names:
   if (prev.equipmentIds.join() !== next.equipmentIds.join()) out.push(`equipos: ${eq(next.equipmentIds)}`)
   if (periodTxt(prev) !== periodTxt(next)) out.push(`periodo: ${periodTxt(next)}`)
   if (prev.fromHour !== next.fromHour || prev.toHour !== next.toHour) {
-    out.push(next.fromHour == null && next.toHour == null ? 'todo el día' : `de ${hh(next.fromHour)} a ${hh(next.toHour, 24)}`)
+    out.push(next.fromHour == null && next.toHour == null ? 'todo el día' : `de ${hh(next.fromHour)} a ${hh((next.toHour ?? 24) - 1)} (incluida)`)
   }
   if ((prev.days ?? 'all') !== (next.days ?? 'all')) out.push(next.days === 'weekend' ? 'solo fines de semana' : next.days === 'weekday' ? 'solo laborables' : 'todos los días')
   return out.length ? `Listo: ${out.join(' · ')}.` : 'El gráfico ya mostraba eso; no cambié nada.'
@@ -84,12 +84,16 @@ export interface AnalyzerProps {
   loading: boolean
   loadError: string
   ia?: boolean
+  /** Si se da, el chat arranca con el gráfico recibido como primera versión del historial. */
+  startMessage?: string
 }
 
 export function Analyzer({
-  value, onValue, editingSaved, onSave, onNew, equipment, context, revision, loading, loadError, ia,
+  value, onValue, editingSaved, onSave, onNew, equipment, context, revision, loading, loadError, ia, startMessage,
 }: AnalyzerProps) {
-  const [msgs, setMsgs] = useState<Msg[]>([])
+  const [msgs, setMsgs] = useState<Msg[]>(() => startMessage && value
+    ? [{ id: crypto.randomUUID(), role: 'assistant', text: startMessage, headline: firstSentence(value.chart.note), snapshot: value }]
+    : [])
   const [history, setHistory] = useState<BiChartResponse[]>([])
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState<string | null>(null)

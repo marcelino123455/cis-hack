@@ -592,7 +592,9 @@ function VoiceStageContent() {
   const stageLeft = rawFreeW >= 260 ? rawLeft : EDGE
   const stageRight = rawFreeW >= 260 ? rawRight : EDGE
   const freeW = Math.max(260, w - stageLeft - stageRight)
-  const stageBottom = dockH > 0 ? EDGE + dockH + 12 : EDGE
+  // En modo voz el reloj (Dock) se oculta, así que la voz baja hasta el borde.
+  const stageBottom = EDGE
+  void dockH
 
   // Si el espacio libre es < 420 px (pantallas angostas o móvil), se apila
   const stacked = freeW < 420

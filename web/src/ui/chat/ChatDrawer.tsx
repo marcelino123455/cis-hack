@@ -16,6 +16,7 @@ import { useDataset } from '../../data/useDataset'
 import { findingTitle } from '@shared/findingCopy'
 import { plainShort } from '../plainNames'
 import { useChatStore } from './chatStore'
+import { useVoice } from '../../voice/voiceStore'
 import type { ChatMessage, ChatToolChip } from './chatStore'
 import { abortChat, chatBusy, sendChat } from './session'
 import { ChatChart } from './ChatChart'
@@ -98,7 +99,8 @@ function MessageBody({ message }: { message: ChatMessage }): JSX.Element {
     last = (m.index ?? 0) + m[0].length
   }
   parts.push(text.slice(last))
-  const leftovers = charts.filter((c) => !c.ref || !placed.has(c.ref))
+  // Mientras se escribe, un gráfico espera a que llegue su etiqueta en el texto (así nunca aparece antes que su párrafo).
+  const leftovers = streaming ? [] : charts.filter((c) => !c.ref || !placed.has(c.ref))
   return (
     <>
       {parts.map((part, i) => typeof part === 'string'
@@ -211,6 +213,8 @@ export function ChatDrawer(): JSX.Element {
   const reducedMotion = useReducedMotion()
   const screen = useUI((s) => s.screen)
   const chatOpen = useUI((s) => s.chatOpen)
+  // En modo voz el chat escrito se oculta: su columna la usan los gráficos que Vatio va explicando.
+  const voiceActive = useVoice((s) => s.active)
   const setChatOpen = useUI((s) => s.setChatOpen)
   const selectedId = useUI((s) => s.selectedId)
   const activeFindingId = useUI((s) => s.activeFindingId)
@@ -362,7 +366,7 @@ export function ChatDrawer(): JSX.Element {
 
   return (
     <AnimatePresence>
-      {chatOpen && (
+      {chatOpen && !voiceActive && (
         <motion.aside
           key="vatio-chat-drawer"
           aria-label="Asesor de energía Vatio"

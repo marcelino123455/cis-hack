@@ -64,8 +64,9 @@ export function createConductor(options: ConductorOptions) {
 
   const enqueueSentences = (sentences: string[]) => {
     for (const sentence of sentences) {
-      const speech = toSpeech(sentence)
-      const caption = captionOf(sentence)
+      const clean = sentence.replace(/<grafico[^>]*>/g, '').trim() // la etiqueta del chat no se lee ni se subtitula
+      const speech = toSpeech(clean)
+      const caption = captionOf(clean)
       if (!speech || !caption) continue
       const silent = options.muted() || voiceFailed
       items.push({ kind: 'say', caption, speech, utterance: silent ? null : fetchUtterance(speech, options.voiceId, controller.signal) })

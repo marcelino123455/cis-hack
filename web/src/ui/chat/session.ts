@@ -80,7 +80,8 @@ export async function sendChat(rawText: string, options: { skipUserAdd?: boolean
         break
       case 'ui':
         // Los gráficos se quedan en la respuesta del chat; el resto mueve la interfaz.
-        if (event.action.type === 'chart') s.addChart(assistantId, event.action.chart, event.action.ref)
+        // En voz, además, el gráfico pasa al escenario (diapositivas) a su turno.
+        if (event.action.type === 'chart') { s.addChart(assistantId, event.action.chart, event.action.ref); hooks?.onUi?.(event.action) }
         else if (!hooks?.onUi?.(event.action)) applyUiAction(event.action)
         break
       case 'suggestions':

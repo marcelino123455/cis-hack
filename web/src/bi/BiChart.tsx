@@ -79,11 +79,21 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
   const iw = Math.max(1, w - pad.l - pad.r), ih = h - pad.t - pad.b
   const n = chart.labels.length
 
-  const max = useMemo(() => niceMax(Math.max(0, ...chart.series.flatMap((s) => s.values.map((v) => v ?? 0))) * 1.04), [chart])
-  const y = (v: number) => pad.t + ih - (v / max) * ih
+  const stacked = !!chart.stacked
+  /** Base acumulada de cada serie (apilado): cum[si][i] = suma de las series anteriores. */
+  const cum = useMemo(() => {
+    const acc = chart.labels.map(() => 0)
+    return chart.series.map((s) => s.values.map((v, i) => { const b = acc[i]; if (stacked) acc[i] += v ?? 0; return b }))
+  }, [chart, stacked])
+  const max = useMemo(() => {
+    const vals = stacked ? chart.labels.map((_, i) => chart.series.reduce((a, s) => a + (s.values[i] ?? 0), 0)) : chart.series.flatMap((s) => s.values.map((v) => v ?? 0))
+    return niceMax(Math.max(0, chart.refLine?.value ?? 0, ...vals) * 1.04)
+  }, [chart, stacked])
+  const min = chart.yMin ?? 0
+  const y = (v: number) => pad.t + ih - ((v - min) / (max - min)) * ih
   const band = iw / Math.max(n, 1)
   const x = (i: number) => (isBar ? pad.l + band * i + band / 2 : pad.l + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw))
-  const ticks = [0, 0.5, 1].map((t) => t * max)
+  const ticks = [0, 0.5, 1].map((t) => min + t * (max - min))
   const highlighted = highlightLabel ? chart.labels.indexOf(highlightLabel) : -1
   const labelIndices = tickIndices(n, iw, byHour ? 84 : 62, highlighted)
 
@@ -104,12 +114,23 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
   return (
     <div ref={ref} className="relative w-full select-none">
       {w > 0 && <svg width={w} height={h} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label={chart.spec.title}>
-        {hourOfDay && hx(10) != null && hx(21) != null && (
+        {!chart.bands && hourOfDay && hx(10) != null && hx(21) != null && (
           <g>
             <rect x={hx(10)!} y={pad.t} width={hx(21)! - hx(10)! + iw / 23} height={ih} fill="rgb(31 41 46 / 0.04)" />
             {w >= 380 && <text x={(hx(10)! + hx(21)!) / 2} y={pad.t - 8} textAnchor="middle" className="fill-ink-2 text-[13px]">Tienda abierta</text>}
           </g>
         )}
+        {chart.bands?.map((b) => {
+          const a = chart.labels.indexOf(b.from), z = chart.labels.indexOf(b.to)
+          if (a < 0 || z < 0) return null
+          const x0 = isBar ? pad.l + band * a : x(a) - (n > 1 ? iw / (n - 1) / 2 : 0)
+          const x1 = isBar ? pad.l + band * (z + 1) : x(z) + (n > 1 ? iw / (n - 1) / 2 : 0)
+          const l = Math.max(pad.l, x0), r = Math.min(pad.l + iw, x1)
+          return <g key={b.label}>
+            <rect x={l} y={pad.t} width={Math.max(0, r - l)} height={ih} fill="rgb(180 83 9 / 0.08)" />
+            <text x={(l + r) / 2} y={pad.t - 8} textAnchor="middle" className="fill-warn text-[13px] font-medium">{b.label}</text>
+          </g>
+        })}
         {highlighted >= 0 && isBar && (
           <rect x={pad.l + band * highlighted + 2} y={pad.t - 2} width={Math.max(0, band - 4)} height={ih + 6}
             rx={6} fill="rgb(8 145 178 / 0.08)" />
@@ -139,7 +160,9 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
           if (isBar) {
             return s.values.map((v, i) => v == null ? null : (
               <path key={`${si}-${i}`}
-                d={roundedTop(x(i) - groupW / 2 + si * (barW + 2), y(v), barW, pad.t + ih - y(v), Math.min(4, barW / 2))}
+                d={stacked
+                  ? roundedTop(x(i) - Math.min(band * 0.6, 34) / 2, y(cum[si][i] + v), Math.min(band * 0.6, 34), y(cum[si][i]) - y(cum[si][i] + v), si === chart.series.length - 1 ? 4 : 0)
+                  : roundedTop(x(i) - groupW / 2 + si * (barW + 2), y(v), barW, pad.t + ih - y(v), Math.min(4, barW / 2))}
                 fill={seriesColor(si)} opacity={(hover ?? (highlighted < 0 ? i : highlighted)) === i ? 1 : 0.78} />
             ))
           }
@@ -147,9 +170,14 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
           let cur = ''
           s.values.forEach((v, i) => {
             if (v == null) { if (cur) runs.push(cur); cur = ''; return }
-            cur += `${cur ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`
+            cur += `${cur ? 'L' : 'M'}${x(i).toFixed(1)},${y(cum[si][i] + v).toFixed(1)}`
           })
           if (cur) runs.push(cur)
+          if (stacked) {
+            const top = s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(cum[si][i] + (v ?? 0)).toFixed(1)}`).join('')
+            const bottom = s.values.map((_, i) => s.values.length - 1 - i).map((i) => `L${x(i).toFixed(1)},${y(cum[si][i]).toFixed(1)}`).join('')
+            return <path key={s.id} d={`${top}${bottom}Z`} fill={seriesColor(si)} fillOpacity={0.75} stroke={seriesColor(si)} strokeWidth={1} />
+          }
           return (
             <g key={s.id}>
               {runs.map((d, k) => <path key={k} d={d} fill="none" stroke={seriesColor(si)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}
@@ -160,6 +188,12 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
           )
         })}
 
+        {chart.refLine && (
+          <g>
+            <line x1={pad.l} x2={pad.l + iw} y1={y(chart.refLine.value)} y2={y(chart.refLine.value)} stroke="var(--color-warn)" strokeWidth={2} strokeDasharray="6 4" />
+            <text x={pad.l + iw} y={y(chart.refLine.value) - 6} textAnchor="end" className="fill-warn text-[13px] font-semibold">{chart.refLine.label}</text>
+          </g>
+        )}
       </svg>}
 
       {hover != null && (
@@ -177,7 +211,8 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
 
       {chart.series.length > 1 && (
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2" aria-label="Leyenda">
-          {chart.series.map((s, si) => (
+          {chart.series.map((s, si) => ({ s, si, total: s.values.reduce<number>((t, v) => t + (v ?? 0), 0) }))
+            .sort((a, b) => b.total - a.total).map(({ s, si }) => (
             <span key={s.id} className="flex min-w-0 items-center gap-1.5 break-words"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: seriesColor(si) }} />{shortName(s.label)}</span>
           ))}
         </div>

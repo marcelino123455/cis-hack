@@ -265,7 +265,7 @@ export const definitions = {
       // ref estable y corto para ubicar el gráfico en el texto con <grafico id="REF"/>
       const ref = id ?? preset ?? `g${[...JSON.stringify(spec)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).slice(0, 5)}`
       await ui({ type: 'chart', chart, ref })
-      return { ref, colocar: `<grafico id="${ref}"/>`, titulo: chart.spec.title, unidad: chart.unit, totales: chart.totals.slice(0, 8), nota: chart.note }
+      return { ref, colocar: `<grafico id="${ref}"/>`, titulo: chart.spec.title, unidad: chart.unit, totales: chart.totals.slice(0, 8), valores: chart.labels.length <= 31 ? Object.fromEntries(chart.series.slice(0, 6).map((se) => [se.label, Object.fromEntries(chart.labels.map((l, i) => [l, se.values[i]]))])) : 'muchos puntos: usa los totales', nota: chart.note }
     }),
   list_findings: tool(z.strictObject({ limit: z.number().int().min(1).max(20).optional() }),
     'Enumera los hallazgos por prioridad con su rango de ahorro, esfuerzo y nivel de confianza.',

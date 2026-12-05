@@ -57,53 +57,86 @@ export function buildFindingsChart(data: Dataset): BiChart {
   }
 }
 
-/** Gráfico de evidencia de UN hallazgo («un tablero vale más que mil palabras»).
- *  - Si el hallazgo trae perfil horario: «Hoy» frente a «Propuesto» por hora del día.
- *  - Precio de la energía: precio facturado por mes. Cobertura: medido frente a facturado por mes. */
+/** Gráfico de UN hallazgo, diseñado para contar SU idea («un gráfico vale más que mil palabras»).
+ *  - peak-demand: quiénes coinciden en la hora del cobro (áreas apiladas por equipo + meta −25 kW).
+ *  - reactive-charge: el recargo pagado cada mes.
+ *  - hvac-early-start / hvac-late-stop: zoom a la mañana / noche, Hoy vs Propuesto, con la apertura / cierre marcados.
+ *  - night-lights: energía de luces de madrugada por piso (quién la deja prendida).
+ *  - energy-price-spike: precio por mes. coverage-gap: medido + sin medir apilados. */
 export function buildFindingEvidenceChart(data: Dataset, findingId: string): BiChart {
   const f = data.findings.find((x) => x.id === findingId)
   if (!f) throw new Error(`No existe el hallazgo «${findingId}».`)
   const ids = (f.equipmentIds ?? []).filter((id) => data.hourly.kw[id]).slice(0, 6)
   const base = { equipmentIds: ids.length ? ids : ['tg-tr2'], metric: 'kw' as const, title: f.title.slice(0, 90) }
   const r1 = (v: number) => Math.round(v * 10) / 10
+  const hh = (h: number) => `${String(h).padStart(2, '0')}h`
+  const facts = datasetMonths(data).facts
+  const months = facts.map((m) => monthShortLabel(m.month))
 
-  if (f.chart?.series?.length) {
-    const unit = (f.chart.yLabel ?? 'kW').split(' ')[0]
-    const [from, to] = f.chart.highlightHours ?? [0, 24]
-    const series = f.chart.series.map((s, i) => ({ id: `s${i}`, label: s.label, group: i === 0 ? 'hvac' : 'emergency', values: s.values.map(r1) }))
-    const gap = series.length > 1 ? series[0].values.reduce<number>((acc, v, h) => acc + (h >= from && h < to ? (v ?? 0) - (series[1].values[h] ?? 0) : 0), 0) : 0
+  /** Hoy vs Propuesto del pipeline, recortado a una ventana de horas. */
+  const profileWindow = (from: number, to: number, band: { from: number; to: number; label: string }, title: string): BiChart => {
+    const unit = (f.chart!.yLabel ?? 'kW').split(' ')[0]
+    const hours = Array.from({ length: to - from }, (_, i) => from + i)
+    const series = f.chart!.series.map((s, i) => ({ id: `s${i}`, label: s.label, group: i === 0 ? 'hvac' : 'emergency', values: hours.map((h) => r1(s.values[h] ?? 0)) }))
+    const gap = series.length > 1 ? series[0].values.reduce<number>((a, v, i) => a + ((v ?? 0) - (series[1].values[i] ?? 0)), 0) : 0
     return {
-      spec: { ...base, groupBy: 'hourOfDay', fromHour: undefined, toHour: undefined },
-      kind: 'line', unit,
-      labels: Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}h`),
-      series,
-      totals: series.map((s) => ({ id: s.id, label: s.label, value: r1(s.values.reduce<number>((a, v) => a + (v ?? 0), 0) / 24) })),
-      note: `${f.headline}. ${f.chart.yLabel ?? ''} en un día típico; la diferencia está entre las ${String(from).padStart(2, '0')}:00 y las ${String(to).padStart(2, '0')}:00${gap > 0 ? ` (≈ ${r1(gap)} ${unit}·h menos al día)` : ''}.`,
+      spec: { ...base, title, groupBy: 'hourOfDay', fromHour: from, toHour: to },
+      kind: 'line', unit, labels: hours.map(hh), series,
+      totals: series.map((s) => ({ id: s.id, label: s.label, value: r1(s.values.reduce<number>((a, v) => a + (v ?? 0), 0)) })),
+      note: `${f.headline}. La diferencia entre las dos líneas (≈ ${r1(gap)} ${unit}·h al día) es lo que se ahorra.`,
+      bands: [{ from: hh(band.from), to: hh(band.to), label: band.label }],
       fixed: true,
     }
   }
 
-  const facts = datasetMonths(data).facts
+  if (f.id === 'peak-demand') {
+    const spec: BiChartSpec = { title: 'Quiénes coinciden en la hora del cobro de potencia', equipmentIds: ids, metric: 'kw', groupBy: 'hourOfDay', fromHour: 16, toHour: 22 }
+    const c = buildChart(data, spec)
+    const totalAt = (i: number) => c.series.reduce((a, s) => a + (s.values[i] ?? 0), 0)
+    const peak = Math.max(...c.labels.map((_, i) => totalAt(i)))
+    const cut = f.savings.peakKwReduction ?? 25
+    return {
+      ...c, stacked: true, fixed: true,
+      bands: [{ from: '18h', to: '19h', label: 'Hora del cobro' }],
+      refLine: { value: r1(peak - cut), label: `Meta: −${cut} kW` },
+      note: `${f.headline}. Aire, ventiladores y luces suman ${r1(peak)} kW a la vez; bajar ${cut} kW en esa hora rebaja el cobro de todo el mes.`,
+    }
+  }
+  if (f.id === 'reactive-charge') {
+    const values = facts.map((m) => Math.round(data.bills.find((b) => b.month === m.month)?.reactiveExcessPEN ?? 0))
+    return {
+      spec: { ...base, title: 'Recargo pagado cada mes por energía reactiva', metric: 'pen', groupBy: 'month' }, kind: 'bar', unit: 'S/',
+      labels: months, series: [{ id: 'recargo', label: 'Recargo en el recibo', group: 'emergency', values }],
+      totals: [{ id: 'recargo', label: 'Recargo en 6 meses', value: values.reduce((a, v) => a + v, 0) }],
+      note: `${f.headline}. Se paga todos los meses; con los condensadores funcionando bien, estas barras bajarían a cero.`,
+      refLine: { value: 0, label: 'Meta: S/ 0' }, fixed: true,
+    }
+  }
+  if (f.id === 'hvac-early-start' && f.chart?.series?.length) return profileWindow(6, 13, { from: 6, to: 9, label: 'Tienda cerrada' }, 'El aire prende antes de abrir (10:00)')
+  if (f.id === 'hvac-late-stop' && f.chart?.series?.length) return profileWindow(17, 24, { from: 21, to: 21, label: 'Hora de más' }, 'El aire sigue prendido al cerrar')
+  if (f.id === 'night-lights') {
+    const c = buildChart(data, { title: 'Luces prendidas de madrugada (0:00–8:00), por piso', equipmentIds: ['light-1', 'light-2', 'light-3', 'light-4'].filter((id) => data.hourly.kw[id]), metric: 'kwh', groupBy: 'month', fromHour: 0, toHour: 8 })
+    return { ...c, stacked: true, fixed: true, note: `${f.headline}. Cada color es un piso: el que más ocupa la barra es el que más se queda prendido.` }
+  }
   if (f.id === 'energy-price-spike') {
     return {
-      spec: { ...base, groupBy: 'month' }, kind: 'bar', unit: 'US$/MWh',
-      labels: facts.map((m) => monthShortLabel(m.month)),
+      spec: { ...base, groupBy: 'month' }, kind: 'bar', unit: 'US$/MWh', labels: months,
       series: [{ id: 'precio', label: 'Precio de la energía facturado', group: 'emergency', values: facts.map((m) => r1(data.bills.find((b) => b.month === m.month)?.energyPriceUSDperMWh ?? 0)) }],
       totals: [], note: `${f.headline}. Precio de la energía en el recibo de cada mes.`, fixed: true,
     }
   }
   if (f.id === 'coverage-gap') {
-    const measured = data.monthly.months.map((_, i) => ['tg-tr2', 'tg-tr1', 'tge'].reduce((s, id) => s + (data.monthly.points[id]?.kwh[i] ?? 0), 0) / 1000)
+    const measured = facts.map((m) => r1(['tg-tr2', 'tg-tr1', 'tge'].reduce((s, id) => s + (data.monthly.points[id]?.kwh[data.monthly.months.indexOf(m.month)] ?? 0), 0) / 1000))
     return {
-      spec: { ...base, groupBy: 'month' }, kind: 'bar', unit: 'MWh',
-      labels: facts.map((m) => monthShortLabel(m.month)),
+      spec: { ...base, groupBy: 'month' }, kind: 'bar', unit: 'MWh', labels: months, stacked: true,
       series: [
-        { id: 'facturado', label: 'Facturado en el recibo', group: 'emergency', values: facts.map((m) => r1(m.energyMWh)) },
-        { id: 'medido', label: 'Medido por los sensores', group: 'hvac', values: facts.map((m) => r1(measured[data.monthly.months.indexOf(m.month)] ?? 0)) },
+        { id: 'medido', label: 'Medido por los sensores', group: 'hvac', values: measured },
+        { id: 'sin-medir', label: 'Pagado sin medir', group: 'emergency', values: facts.map((m, i) => r1(Math.max(0, m.energyMWh - measured[i]))) },
       ],
-      totals: [], note: `${f.headline}. La diferencia entre barras es energía sin medidor.`, fixed: true,
+      totals: [], note: `${f.headline}. La parte de arriba de cada barra se paga sin saber en qué se usa.`, fixed: true,
     }
   }
+  if (f.chart?.series?.length) return profileWindow(0, 24, { from: f.chart.highlightHours?.[0] ?? 0, to: Math.max(0, (f.chart.highlightHours?.[1] ?? 24) - 1), label: 'Diferencia' }, base.title)
   throw new Error('Este hallazgo no tiene un gráfico que lo resuma.')
 }
 

@@ -118,7 +118,7 @@ cis-hack/
 - **D15** El unifilar se **deriva** de `parentId` del catálogo (+ una arista extra generador→TGE).
 
 ### Agente e IA
-- **D16** Agente con **herramientas validadas con zod** (23 en chat y 24 en voz), hasta 8 rondas, prompt con caché.
+- **D16** Agente con **herramientas validadas con zod** (23 en chat y 24 en voz), hasta 14 rondas, prompt con caché.
 - **D17** **Modo sin conexión determinista** con las mismas herramientas locales. Los mosaicos del mapa requieren internet (`/api/health` → `llm:'offline'`).
 - **D18** IA = **Claude en Amazon Bedrock** (Haiku 4.5 probado) o API directa; **tope de gasto** `VATIO_LIMITE_USD` compartido por chat y BI; al alcanzarlo todo pasa a offline al instante.
 - **D19** Si la IA falla **antes** de emitir texto → 30 s en modo offline; si ya habló → evento `error`.

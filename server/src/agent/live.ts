@@ -40,6 +40,13 @@ export function samplingParams(model: string) {
 /** Techo de tokens de salida: holgado a propósito (solo se paga lo que se usa) para que pensar nunca deje la respuesta sin texto. */
 const MAX_OUTPUT_TOKENS = 4000
 
+/**
+ * Rondas máximas por respuesta (cada ronda = una llamada al modelo). En voz, «anomalías» pide un gráfico por hallazgo
+ * «de a uno» (list_findings + un show_chart por ronda + la respuesta final): con 6–7 hallazgos eso ya gasta las 8 rondas
+ * de antes y cualquier consulta extra rompía la respuesta con «límite de consultas». El tope solo corta bucles sin fin.
+ */
+export const MAX_AGENT_TURNS = 14
+
 function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): MessageParam[] {
   const recent = request.messages.slice(-40)
   const firstUser = recent.findIndex(({ role }) => role === 'user')
@@ -139,7 +146,7 @@ export async function streamLive(
     return emit(event)
   }, signal)
   let spoke = false   // ¿alguna ronda anterior ya escribió texto?
-  for (let turn = 0; turn < 8; turn++) {
+  for (let turn = 0; turn < MAX_AGENT_TURNS; turn++) {
     signal.throwIfAborted()
     const stream = client.messages.stream({
       model,

@@ -82,6 +82,12 @@ Doc oficial: <https://www.buildsol.ai/docs> · guía para agentes: <https://www.
 - `/api/voice/*` no es un proxy abierto: rechaza `Origin` ajenos (403), limita por cliente (90 frases/min, 9 000 caracteres/min, 40 sesiones/10 min) y tiene un tope global persistente (caracteres y sesiones). Al llegar al tope Vatio deja de hablar pero el texto sigue.
 - Costo orientativo: voz ≈ un carácter por carácter leído (una respuesta típica ≈ 400–600 caracteres → ~2 000 respuestas con 1 M de caracteres); escucha USD 0,54/hora de audio enviado (solo mientras se espera una frase).
 
+### Gráficos y cámara en voz (2026-12-05)
+- Cuando la pregunta trata de un piso, zona o equipo, el agente mueve la cámara (`go_to_zone`, `focus_equipment`, `highlight_equipment`) en la misma tanda de herramientas que consulta datos, y si muestra un gráfico de esos equipos lo hace con `show_chart`. El gráfico llega al front como acción `chart`; en voz el motor (`engine.ts`) lo guarda en `useVoice.charts` y `ChartSlides` lo dibuja como diapositiva a la derecha, a su turno dentro de la línea de tiempo del conductor (se explica hablando, de a uno).
+- La etiqueta `<grafico id="…"/>` es del chat escrito: el conductor la quita de la voz y de los subtítulos.
+- Si la voz falla a mitad de respuesta no se muestra error: sigue en subtítulos y el siguiente turno reintenta con voz.
+- Prueba sin micrófono: con el micrófono bloqueado o apagado, el modo voz admite «Escribir pregunta» y usa el mismo flujo (agente → cámara → diapositivas → voz).
+
 ## 7. Limitaciones conocidas
 - Sin interrupción por voz mientras Vatio habla (solo tocando a la mascota o escribiendo).
 - La latencia total (fin de frase → primera palabra) es ≈ 3 s: ~1 s de cierre por silencio + ~2,4 s del modelo hasta su primera frase (cubierta por una muletilla) + ~0,8 s de síntesis.

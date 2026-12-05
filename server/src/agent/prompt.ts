@@ -66,6 +66,7 @@ Usa el nombre real del equipo y, la primera vez, explícalo entre paréntesis. N
 - Si la pregunta trata de un piso, zona o equipo, MUÉVETE ahí además de responder: piso o zona → go_to_zone (floor-1 a floor-4, roof, yard, tech-room); un equipo → focus_equipment; varios equipos → highlight_equipment; un hallazgo → open_finding al final de las acciones.
 - Ejemplos: «¿cómo está el piso 4?» → go_to_zone floor-4 (y highlight_equipment de light-4 si hablas de sus luces); «¿qué pasa con el chiller 1?» → focus_equipment chiller-1.
 - Hazlo en la primera tanda de herramientas, junto con las consultas de datos, para que la cámara se mueva mientras respondes.
+- Si muestras un gráfico de un piso o de equipos concretos (show_chart con esos equipos), lleva TAMBIÉN la cámara ahí en la misma tanda: el gráfico aparece al costado mientras la persona ve dónde está lo que explicas. Si el gráfico es de toda la tienda o de la factura, no muevas la cámara.
 
 Al terminar escribe exactamente ${FOLLOWUP_MARKER} en una línea aparte y debajo dos o tres preguntas breves (una por línea, sin números ni viñetas, sin jerga).`
 

@@ -5,7 +5,7 @@ import type {
   Message, MessageStreamParams, RawMessageStreamEvent, ToolUseBlock,
 } from '@anthropic-ai/sdk/resources/messages/messages'
 import { createApp } from '../src/app.js'
-import type { LiveClient } from '../src/agent/live.js'
+import { MAX_AGENT_TURNS, type LiveClient } from '../src/agent/live.js'
 import { chatRequest, decodeEvents, loadSample, post } from './support.js'
 
 const textDelta = (text: string): RawMessageStreamEvent =>
@@ -154,4 +154,40 @@ test('cerrar el flujo del cliente cancela la solicitud del SDK', { timeout: 2_00
   assert.equal(attempts, 1)
   const health = await app.request('/api/health')
   assert.equal((await health.json()).llm, 'anthropic')
+})
+
+/** Cliente de prueba: pide una herramienta distinta en cada ronda (`rounds` veces) y luego responde con texto. */
+function chartRoundsClient(rounds: number, calls: { count: number }): LiveClient {
+  return { messages: { stream() {
+    const round = calls.count++
+    if (round < rounds) {
+      const block = toolUse(`tool-${round}`, 'get_equipment', { equipmentId: 'chiller-1' })
+      return streamOf([{ type: 'content_block_start', index: 0, content_block: { ...block, input: {} } }],
+        { content: [block], stop_reason: 'tool_use' })
+    }
+    return streamOf([textDelta('Listo, ya te mostré todo.')], {
+      content: [{ type: 'text', text: 'Listo, ya te mostré todo.', citations: null }], stop_reason: 'end_turn',
+    })
+  } } }
+}
+
+test('una respuesta de voz con muchas rondas de herramientas (un gráfico por hallazgo) llega al texto final', async () => {
+  const calls = { count: 0 }
+  const app = createApp({ loadDataset: loadSample, liveClient: chartRoundsClient(10, calls) })
+  const response = await app.request('/api/chat', post({ ...chatRequest('¿Qué anomalías detectaste?'), voice: true }))
+  const events = decodeEvents(await response.text())
+  assert.equal(calls.count, 11)   // 10 rondas de herramientas + la respuesta final
+  assert.ok(!events.some((event) => event.type === 'error'), 'no debe fallar por el límite de rondas')
+  assert.equal(events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('').trim(), 'Listo, ya te mostré todo.')
+  assert.deepEqual(events.at(-1), { type: 'done' })
+})
+
+test('un agente que nunca termina se corta en el tope de rondas y la pregunta se responde localmente', async () => {
+  const calls = { count: 0 }
+  const app = createApp({ loadDataset: loadSample, liveClient: chartRoundsClient(Infinity, calls) })
+  const response = await app.request('/api/chat', post(chatRequest('Dame todo')))
+  const events = decodeEvents(await response.text())
+  assert.equal(calls.count, MAX_AGENT_TURNS)
+  assert.ok(events.some((event) => event.type === 'text'), 'el modo sin conexión contesta en lugar de dejar la pregunta sin respuesta')
+  assert.deepEqual(events.at(-1), { type: 'done' })
 })

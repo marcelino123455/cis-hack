@@ -109,7 +109,7 @@ Los IDs `D1…D41` están definidos (con su razón) en [`00-orquestador.md`](00-
 
 | ID | Decisión | Contexto | Implementación |
 |---|---|---|---|
-| D16 | Agente con herramientas validadas con zod (23 en chat, 24 en voz), bucle de hasta 8 rondas, caché de prompt | `docs/07 §4.2`, `server/README.md` | `server/src/agent/{tools,live,prompt}.ts` |
+| D16 | Agente con herramientas validadas con zod (23 en chat, 24 en voz), bucle de hasta 14 rondas, caché de prompt | `docs/07 §4.2`, `server/README.md` | `server/src/agent/{tools,live,prompt}.ts` |
 | D17 | Modo **sin conexión determinista** con herramientas locales. Los mosaicos requieren internet | `docs/07 §4.2` (Modo offline), `docs/09 §4` (Plan B) | `server/src/agent/offline.ts`, `web/src/ui/chat/mockChat.ts` (solo UI) |
 | D18 | Claude en **Bedrock** (Haiku 4.5 probado) o API directa; **tope de gasto** compartido chat+BI; al alcanzarlo, todo pasa a offline | `server/.env.example`, `AGENTS.md` (Proveedor), docstring de `server/src/spend.ts` | `server/src/app.ts`, `server/src/spend.ts`, `GET /api/gasto` |
 | D19 | Si la IA falla antes de emitir texto, 30 s de modo offline; si ya habló, se emite un `error` | `server/README.md` (Datos y chat) | `server/src/app.ts` (`degradedUntil`, `LIVE_RETRY_MS`) |

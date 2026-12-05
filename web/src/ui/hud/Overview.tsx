@@ -5,6 +5,7 @@ import { monthLongLabel, type MonthFacts } from '@shared/months'
 import { useUI } from '../../store'
 import { useBillBridge, useDataset, useMonthFacts } from '../../data/useDataset'
 import { hrefToBi } from '../../nav'
+import { plainName } from '../plainNames'
 import { fmtKw, fmtNum, fmtPEN } from '../../theme'
 import { AnimatedNumber, Disclosure, cx } from './kit'
 import { DayStrip } from './charts'
@@ -112,7 +113,7 @@ function StoreDetails({ m }: { m: Model }) {
                     onMouseEnter={() => useUI.getState().hover(id)} onMouseLeave={() => useUI.getState().hover(null)}
                     className="-mx-2 flex min-h-[38px] w-[calc(100%+16px)] items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-150 hover:bg-bg hover:text-ink"
                   >
-                    <span>{equipment.name}</span>
+                    <span>{plainName(equipment)}</span>
                     <span className="num shrink-0 font-semibold">{fmtPct(pct)}</span>
                   </button>
                 </li>

@@ -266,6 +266,18 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
   for (const { d, h } of hours) { const k = keyOf(d, h); if (!seen.has(k)) { seen.add(k); keys.push(k) } }
   if (groupBy === 'hourOfDay') keys.sort((a, b) => Number(a) - Number(b))
 
+  // Energía (kWh) y soles por mes o por equipo, sin filtro de horas ni de días: se usa el consumo oficial del mes (el mismo de get_summary
+  // y del recibo), que rellena las horas sin lectura. Sumar solo las horas con lectura dejaba cada mes ~5 % por debajo y la cobertura mal calculada.
+  const daysOfMonth = (key: string) => new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0)).getUTCDate()
+  const fullMonth = (key: string) => `${key}-01` >= startDate && `${key}-${String(daysOfMonth(key)).padStart(2, '0')}` <= endDate
+  const rangeMonths = [...new Set(hours.map(({ d }) => d.slice(0, 7)))]
+  const officialEligible = !averages && fromHour === 0 && toHour === 24 && days === 'all'
+  const monthlyOfficial = (id: string, month: string): number | null => {
+    const idx = data.monthly.months.indexOf(month)
+    const kwh = idx >= 0 ? data.monthly.points[id]?.kwh[idx] : null
+    if (kwh == null || !fullMonth(month)) return null
+    return kwh * (prices ? prices.get(month) ?? data.summary.money.marginalPricePerKwhPEN : 1)
+  }
   const totals: BiChart['totals'] = []
   const raw: { id: string; label: string; group: string; values: (number | null)[]; total: number; coverage: number }[] = []
   for (const id of spec.equipmentIds) {
@@ -283,13 +295,27 @@ export function buildChart(data: Dataset, input: BiChartSpec): BiChart {
       sum += amount; n++
     }
     const values = keys.map((k) => {
+      if (officialEligible && groupBy === 'month') {
+        const official = monthlyOfficial(id, k)
+        if (official != null) return round(official, spec.metric === 'pen' ? 2 : 1)
+      }
       const a = acc.get(k)
       if (!a || !a.n) return null
       // kW → promedio; kWh/S/ → suma (en perfil del día: promedio diario a esa hora)
       if (averages) return round(a.sum / a.n)
       return round(groupBy === 'hourOfDay' ? a.sum / a.days.size : a.sum, spec.metric === 'pen' ? 2 : 1)
     })
-    const total = averages ? (n ? sum / n : 0) : sum
+    let total = averages ? (n ? sum / n : 0) : sum
+    if (officialEligible && groupBy === 'month') {
+      total = values.reduce<number>((acc2, v) => acc2 + (v ?? 0), 0)
+    } else if (officialEligible && groupBy === 'equipment' && rangeMonths.every(fullMonth)) {
+      // Por equipo: solo si todos los meses del periodo están completos (si no, la suma por horas con lectura).
+      const official = rangeMonths.map((month) => monthlyOfficial(id, month))
+      if (official.every((v) => v != null)) {
+        total = (official as number[]).reduce((acc2, v) => acc2 + v, 0)
+        values[0] = round(total, spec.metric === 'pen' ? 2 : 1)
+      }
+    }
     raw.push({ id, label: byId[id].name, group: byId[id].group, values, total, coverage: n / hours.length })
     totals.push({ id, label: byId[id].name, value: round(total, spec.metric === 'pen' ? 0 : 1) })
   }

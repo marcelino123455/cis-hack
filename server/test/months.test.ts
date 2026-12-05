@@ -107,3 +107,19 @@ test('la demanda máxima de cada mes va con la hora de ESA demanda (no con la de
   // Abril: el pico (≈ 535 kW) fue fuera de punta, el 15 a las 10:15; el de hora punta fue menor (≈ 487 kW, el 16 a las 19:15).
   assert.equal(facts[0].maxDemandAt, '2026-04-15T10:15:00')
 })
+
+test('get_month_facts da la cobertura medida del mes (tableros generales oficiales / MWh facturados) y las cifras impresas del recibo', async () => {
+  const { call } = createToolRunner(data, () => {}, new AbortController().signal)
+  const facts = await call('get_month_facts', {})
+  for (const fact of facts) {
+    const index = data.monthly.months.indexOf(fact.month)
+    const measured = ['tg-tr1', 'tg-tr2', 'tge'].reduce((sum, id) => sum + data.monthly.points[id].kwh[index], 0) / 1000
+    const measuredMWh = fact.energiaMedidaPorLosTablerosMWh!, coverage = fact.coberturaMedidaDelMesPct!
+    assert.ok(Math.abs(measuredMWh - measured) <= 0.05, `${fact.month}: MWh medidos`)
+    assert.ok(Math.abs(coverage - measured / fact.energyMWh * 100) <= 0.06, `${fact.month}: cobertura`)
+    assert.ok(coverage > 60 && coverage < 100)
+  }
+  const [first, second] = facts
+  assert.equal(first.vecesElPrecioDelPrimerMes, undefined, 'el primer mes no se compara consigo mismo')
+  assert.equal(second.vecesElPrecioDelPrimerMes, Math.round(second.energyPriceUSDperMWh! / first.energyPriceUSDperMWh! * 10) / 10)
+})

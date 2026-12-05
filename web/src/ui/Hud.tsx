@@ -98,6 +98,8 @@ function useClock() {
 /* ───────── Atajos: Espacio, ←/→, Esc, 1/2, / ───────── */
 function useHotkeys() {
   useEffect(() => {
+    /** Un control con foco (botón, enlace, pestaña, interruptor…) usa Espacio para activarse: el atajo de play/pausa no lo pisa. */
+    const onControl = (t: EventTarget | null) => t instanceof Element && !!t.closest('button, a[href], summary, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="menuitem"]')
     const typingIn = (t: EventTarget | null) => {
       const el = t as HTMLElement | null
       if (!el) return false
@@ -124,7 +126,7 @@ function useHotkeys() {
           return
         }
         case ' ':
-          if (typing || ui.screen !== 'site') return
+          if (typing || onControl(e.target) || ui.screen !== 'site') return   // en un botón con foco, Espacio lo activa
           e.preventDefault()
           ui.setPlaying(!ui.playing)
           return
@@ -153,9 +155,9 @@ function useHotkeys() {
           return
       }
     }
-    // En un botón con foco, la barra espaciadora "hace clic" al soltar: lo evitamos para que solo sea play/pausa en la vista de tienda.
+    // Fuera de un control, Espacio solo es play/pausa en la vista de tienda: se evita que el navegador desplace la página al soltarla.
     const onUp = (e: KeyboardEvent) => {
-      if (e.key === ' ' && !typingIn(e.target) && useUI.getState().screen === 'site') e.preventDefault()
+      if (e.key === ' ' && !typingIn(e.target) && !onControl(e.target) && useUI.getState().screen === 'site') e.preventDefault()
     }
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)

@@ -131,11 +131,11 @@ export function HourlyChart({ chart, height = 178, zoom, showHeader = true }: { 
             {grid.map((g, i) => (
               <g key={i}>
                 <line x1={M.l} x2={W - M.r} y1={y(g)} y2={y(g)} stroke="rgb(31 41 46 / 0.12)" strokeDasharray={i === 0 ? undefined : '2 4'} />
-                <text x={M.l - 8} y={y(g) + 4} textAnchor="end" className="num text-[13px]" fontSize="12" fill="var(--color-ink-3)">{fmtNum(Math.round(g))}</text>
+                <text x={M.l - 8} y={y(g) + 4} textAnchor="end" className="num text-[13px]" fontSize="13" fill="var(--color-ink-3)">{fmtNum(Math.round(g))}</text>
               </g>
             ))}
             {uniqueTicks.map((t) => (
-              <text key={t} x={x(t)} y={height - 4} textAnchor={t === d0 ? 'start' : t === d1 ? 'end' : 'middle'} className="num text-[13px]" fontSize="12" fill="var(--color-ink-3)">
+              <text key={t} x={x(t)} y={height - 4} textAnchor={t === d0 ? 'start' : t === d1 ? 'end' : 'middle'} className="num text-[13px]" fontSize="13" fill="var(--color-ink-3)">
                 {String(t).padStart(2, '0')}h
               </text>
             ))}
@@ -230,7 +230,7 @@ export function DayStrip({ values, open, close, height = 72 }: { values: number[
             <path d={d} fill="none" stroke="#dc2626" strokeWidth="2.2" />
           </g>
           {[0, 12, 24].map((t) => (
-            <text key={t} x={x(t)} y={height - 2} fontSize="12" className="num text-[13px]" fill="var(--color-ink-3)" textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'}>{String(t).padStart(2, '0')}h</text>
+            <text key={t} x={x(t)} y={height - 2} fontSize="13" className="num text-[13px]" fill="var(--color-ink-3)" textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'}>{String(t).padStart(2, '0')}h</text>
           ))}
         </svg>
       )}
@@ -287,7 +287,7 @@ export function DaySpark({
           <path d={`${d}${base}`} fill={`url(#s${uid})`} />
           <path d={d} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           {ticks.map((t) => (
-            <text key={t} x={x(t)} y={height - 2} fontSize="12" className="num text-[13px]" fill="var(--color-ink-3)" textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'}>{String(t).padStart(2, '0')}h</text>
+            <text key={t} x={x(t)} y={height - 2} fontSize="13" className="num text-[13px]" fill="var(--color-ink-3)" textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'}>{String(t).padStart(2, '0')}h</text>
           ))}
           <line x1={x(hour)} x2={x(hour)} y1={2} y2={height - 20} stroke="rgb(31 41 46 / 0.35)" strokeDasharray="2 3" />
           <circle cx={x(hour)} cy={y(cur)} r="8" fill={color} opacity="0.16" />
@@ -393,8 +393,8 @@ export function ArcGauge({
           strokeDasharray={`${t * 100} 200`} opacity={t < 0.004 ? 0 : 1}
           style={{ transition: 'stroke-dasharray 0.25s linear, stroke 0.25s linear' }}
         />
-        <text x={x0 - 2} y={y0 + 18} textAnchor="middle" className="num text-[13px]" fontSize="12" fill="var(--color-ink-3)">0</text>
-        <text x={x1 + 2} y={y1 + 18} textAnchor="middle" className="num text-[13px]" fontSize="12" fill="var(--color-ink-3)">{fmtNum(max)}</text>
+        <text x={x0 - 2} y={y0 + 18} textAnchor="middle" className="num text-[13px]" fontSize="13" fill="var(--color-ink-3)">0</text>
+        <text x={x1 + 2} y={y1 + 18} textAnchor="middle" className="num text-[13px]" fontSize="13" fill="var(--color-ink-3)">{fmtNum(max)}</text>
       </svg>
       <div className="absolute inset-x-0 top-[60px] flex flex-col items-center">
         <div className="num text-[34px] font-semibold leading-none tracking-[-0.04em] text-ink">{label}</div>

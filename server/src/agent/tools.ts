@@ -266,11 +266,17 @@ export const definitions = {
       const firstPrice = data.bills.find((entry) => entry.month === firstMonth)?.energyPriceUSDperMWh
       return facts.filter((fact) => !month || fact.month === month).map((fact) => {
         const bill = data.bills.find((entry) => entry.month === fact.month)!
+        // Lo que miden los tres tableros generales ese mes (consumo oficial, con las horas sin lectura estimadas) frente a lo facturado.
+        const monthIndex = data.monthly.months.indexOf(fact.month)
+        const measuredKwh = monthIndex < 0 ? null
+          : ['tg-tr1', 'tg-tr2', 'tge'].reduce((sum, id) => sum + (data.monthly.points[id]?.kwh[monthIndex] ?? 0), 0)
         return {
           month: fact.month,
           monthName: monthLongLabel(fact.month),
           billPEN: fact.billPEN,
           energyMWh: fact.energyMWh,
+          energiaMedidaPorLosTablerosMWh: measuredKwh ? Math.round(measuredKwh / 100) / 10 : null,
+          coberturaMedidaDelMesPct: measuredKwh && fact.energyMWh ? Math.round(measuredKwh / 1000 / fact.energyMWh * 1000) / 10 : null,
           energyPriceUSDperMWh: bill.energyPriceUSDperMWh ?? null,
           // «N veces»: el precio de este mes dividido entre el del primer recibo (NO cuentes los saltos mes a mes).
           ...(bill.energyPriceUSDperMWh && firstPrice && fact.month !== firstMonth

@@ -163,7 +163,7 @@ export function createApp(options: AppOptions = {}) {
           const liveSignal = AbortSignal.any([signal, AbortSignal.timeout(request.data.voice ? LIVE_VOICE_TIMEOUT_MS : LIVE_TIMEOUT_MS)])
           try {
             await streamLive(liveClient, model, data, source, request.data, emit, liveSignal,
-              (usage) => spend.record(model, usage as Parameters<SpendTracker['record']>[1]))
+              (usage) => spend.record(model, usage as Parameters<SpendTracker['record']>[1]), () => spend.exceeded())
             answered = true
             liveFailures = 0
           } catch (error) {

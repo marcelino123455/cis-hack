@@ -135,6 +135,8 @@ export async function streamLive(
   signal: AbortSignal,
   /** Opcional: se llama con el `usage` de cada respuesta (tope de gasto, ver spend.ts). */
   onUsage?: (usage: unknown) => void,
+  /** ¿Ya se alcanzó el tope de gasto? Se consulta entre rondas: una respuesta de hasta 14 rondas no puede pasarse del tope. */
+  overBudget?: () => boolean,
 ) {
   const messages = buildHistory(request, source)
   let visibleView = request.context?.view
@@ -172,6 +174,7 @@ export async function streamLive(
     spoke ||= response.emitted
     const message = await stream.finalMessage()
     onUsage?.((message as { usage?: unknown }).usage)
+    if (overBudget?.()) throw new Error('Se alcanzó el tope de gasto de IA durante la respuesta.')
     if (message.stop_reason === 'refusal' || message.stop_reason === 'max_tokens') {
       throw new Error(`La respuesta en línea quedó incompleta (${message.stop_reason}).`)
     }

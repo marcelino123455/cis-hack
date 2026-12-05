@@ -116,7 +116,7 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
         <line x1={x(open)} x2={x(close)} y1={H + 0.5} y2={H + 0.5} stroke="rgb(31 41 46 / 0.28)" strokeWidth="1.5" strokeLinecap="round" />
         {/* Eje */}
         {ticks.map((t) => (
-          <text key={t} x={x(t)} y={H + 14} textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'} fontSize="12" className="num text-[13px]" fill="var(--color-ink-3)">
+          <text key={t} x={x(t)} y={H + 14} textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'} fontSize="13" className="num text-[13px]" fill="var(--color-ink-3)">
             {String(t).padStart(2, '0')}h
           </text>
         ))}

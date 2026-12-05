@@ -206,3 +206,20 @@ test('/api/bi/chart acepta un spec directo y valida la entrada', async () => {
   assert.equal((await app.request('/api/bi/chart', post({ spec: { title: 'x', equipmentIds: ['zzz'], metric: 'kw', groupBy: 'day' } }))).status, 422)
   assert.deepEqual(await (await app.request('/api/bi/health')).json(), { ia: false, model: null })
 })
+
+test('el gráfico mensual de kWh usa el consumo oficial de cada mes (el mismo de get_summary), no la suma de horas con lectura', () => {
+  const ids = ['tg-tr1', 'tg-tr2', 'tge']
+  const chart = buildChart(data, { title: 't', equipmentIds: ids, metric: 'kwh', groupBy: 'month' })
+  for (const [row, id] of ids.entries()) {
+    const official = data.monthly.points[id].kwh
+    // Los seis meses completos coinciden con el valor mensual oficial (redondeado a 0,1 kWh), no con las horas con lectura.
+    chart.series[row].values.forEach((value, i) => assert.ok(Math.abs((value ?? 0) - official[i]) <= 0.06, `${id} ${chart.labels[i]}: ${value} ≠ ${official[i]}`))
+    assert.ok(Math.abs(chart.totals[row].value - official.reduce((a, v) => a + v, 0)) < 1, `${id}: el total debe ser la suma de los meses oficiales`)
+  }
+  // Con un filtro de horas ya no es el mes completo: se vuelve a la suma de las horas pedidas (menor que el mes).
+  const night = buildChart(data, { title: 't', equipmentIds: ['tg-tr2'], metric: 'kwh', groupBy: 'month', fromHour: 0, toHour: 8 })
+  assert.ok((night.series[0].values[0] ?? 0) < data.monthly.points['tg-tr2'].kwh[0])
+  // El total por equipo del periodo también es la suma de los meses oficiales.
+  const byEquipment = buildChart(data, { title: 't', equipmentIds: ids, metric: 'kwh', groupBy: 'equipment' })
+  ids.forEach((id, i) => assert.ok(Math.abs(byEquipment.totals[i].value - data.monthly.points[id].kwh.reduce((a, v) => a + v, 0)) < 1))
+})

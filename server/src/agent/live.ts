@@ -19,6 +19,19 @@ export interface LiveClient {
   }
 }
 
+/**
+ * Los modelos de la familia 5 (Haiku, Sonnet, Opus, Fable…) piensan por defecto y ese pensamiento gasta tokens de salida.
+ * Con el esfuerzo por defecto, Haiku 5.5 llegó a gastar los 1000 tokens enteros pensando tras leer una herramienta:
+ * `stop_reason: max_tokens` sin una sola palabra de respuesta, el servidor lo tomó por un fallo y pasó 30 s al modo sin conexión
+ * (que contesta siempre lo mismo). Las respuestas son de ~40 palabras: esfuerzo bajo. Los modelos 4.x no aceptan `effort`.
+ */
+export function reasoningParams(model: string) {
+  return /(?:haiku|sonnet|opus|fable|mythos)-5/.test(model) ? { output_config: { effort: 'low' as const } } : {}
+}
+
+/** Techo de tokens de salida: holgado a propósito (solo se paga lo que se usa) para que pensar nunca deje la respuesta sin texto. */
+const MAX_OUTPUT_TOKENS = 4000
+
 function buildHistory(request: ChatRequest, source: 'processed' | 'sample'): MessageParam[] {
   const recent = request.messages.slice(-40)
   const firstUser = recent.findIndex(({ role }) => role === 'user')
@@ -120,7 +133,8 @@ export async function streamLive(
     signal.throwIfAborted()
     const stream = client.messages.stream({
       model,
-      max_tokens: request.voice ? 1600 : 4000,   // escrito: listas completas + razonamiento del modelo
+      max_tokens: MAX_OUTPUT_TOKENS,
+      ...reasoningParams(model),
       system: systemBlocks(request.voice, data.catalog.equipment),
       tools: toolsForMode(request.voice),
       messages: [...messages],

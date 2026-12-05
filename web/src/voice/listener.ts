@@ -12,7 +12,7 @@ import { audioContext, unlockAudio } from './audio'
 import { voiceLevel } from './voiceStore'
 
 export class ListenError extends Error {
-  readonly kind: 'mic-denied' | 'mic-missing' | 'session' | 'socket'
+  readonly kind: 'mic-denied' | 'mic-missing' | 'mic-silent' | 'session' | 'socket'
   constructor(message: string, kind: ListenError['kind']) {
     super(message)
     this.name = 'ListenError'
@@ -33,6 +33,7 @@ const FINAL_TIMEOUT_MS = 3_500
 const READY_TIMEOUT_MS = 6_000
 const SESSION_MAX_AGE_MS = 40_000 // una sesión precalentada más vieja se descarta (el token vence a los 60 s)
 const MAX_BUFFER_CHUNKS = 40      // 4 s de audio guardados mientras llega «ready»
+const SILENT_PEAK = 0.002         // si en toda la frase el volumen nunca pasa de aquí, no está llegando sonido (dispositivo equivocado o silenciado)
 
 interface Socket {
   ws: WebSocket
@@ -59,7 +60,12 @@ let turn: {
   noise: number
   buffer: ArrayBuffer[]
   ended: boolean
-  finish: (text: string | null) => void
+  /** Volumen máximo de la frase (diagnóstico: ¿llega algo del micrófono?). */
+  peak: number
+  /** Sol devolvió texto aunque el volumen no llegó al umbral: un micrófono bajo no debe contar como «nadie habló». */
+  solHeard: boolean
+  transcripts: number
+  finish: (text: string | null, error?: ListenError) => void
 } | null = null
 
 async function openMic() {
@@ -80,6 +86,8 @@ async function openMic() {
     workletReady = true
   }
   const source = ctx.createMediaStreamSource(stream)
+  const track = stream.getAudioTracks()[0]
+  console.info(`[voz] micrófono «${track?.label || 'sin nombre'}» · captura ${track?.getSettings().sampleRate ?? '?'} Hz · navegador ${ctx.sampleRate} Hz`)
   node = new AudioWorkletNode(ctx, 'vatio-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 })
   mute = ctx.createGain()
   mute.gain.value = 0
@@ -95,6 +103,7 @@ function onLevel(rms: number) {
   const t = turn
   if (!t || t.ended) return
   const now = performance.now()
+  t.peak = Math.max(t.peak, rms)
   // El ruido de fondo se aprende de los cuadros tranquilos; hablar es estar claramente por encima de él.
   const threshold = Math.max(0.015, t.noise * 3)
   if (rms > threshold) {
@@ -103,9 +112,15 @@ function onLevel(rms: number) {
   } else {
     t.noise = t.noise * 0.95 + rms * 0.05
   }
-  const spoke = t.speechMs >= MIN_SPEECH_MS
+  const spoke = t.speechMs >= MIN_SPEECH_MS || t.solHeard
   if (spoke && now - t.lastVoiceAt > SILENCE_MS) void endTurn()
-  else if (!spoke && now - t.startedAt > NO_SPEECH_MS) t.finish(null)
+  else if (!spoke && now - t.startedAt > NO_SPEECH_MS) {
+    console.info(`[voz] nadie habló: volumen máximo ${t.peak.toFixed(4)} (umbral ${threshold.toFixed(4)}), Sol devolvió ${t.transcripts} transcripciones`)
+    if (t.peak < SILENT_PEAK) {
+      const label = stream?.getAudioTracks()[0]?.label
+      t.finish(null, new ListenError(`No llega sonido del micrófono${label ? ` «${label}»` : ''}. Revisa que sea el correcto y que no esté silenciado, o escribe tu pregunta.`, 'mic-silent'))
+    } else t.finish(null)
+  }
   else if (now - t.startedAt > MAX_UTTERANCE_MS) void endTurn()
 }
 
@@ -175,6 +190,11 @@ export async function prepareSession(): Promise<void> {
         sock.interim = message.text
         if (turn && !turn.ended) turn.handlers.onInterim(message.text)
       }
+      if (turn && !turn.ended && /\p{L}{2,}/u.test(message.text)) {
+        turn.transcripts++
+        // Si el volumen no pasó el umbral pero Sol sí entiende palabras, la persona está hablando (micrófono bajo).
+        if (turn.speechMs < MIN_SPEECH_MS) { turn.solHeard = true; turn.lastVoiceAt = performance.now() }
+      }
       if (message.final) sock.onFinal?.(message.text)
     }
   }
@@ -198,17 +218,20 @@ export async function listen(handlers: ListenHandlers): Promise<string | null> {
   if (turn) turn.finish(null)
   const sock = socket!
   sock.interim = ''
-  return new Promise<string | null>((resolve) => {
+  return new Promise<string | null>((resolve, reject) => {
     const now = performance.now()
     turn = {
       handlers, startedAt: now, speechMs: 0, lastVoiceAt: now, noise: 0.004, buffer: [], ended: false,
-      finish: (text) => {
+      peak: 0, solHeard: false, transcripts: 0,
+      finish: (text, error) => {
         if (!turn) return
+        console.info(`[voz] fin de frase · volumen máximo ${turn.peak.toFixed(4)} · voz detectada ${turn.speechMs} ms${turn.solHeard ? ' (solo por Sol: micrófono bajo)' : ''} · texto: ${text ? `«${text}»` : 'ninguno'}`)
         turn.ended = true
         turn = null
         voiceLevel.mic = 0
         closeSocket()   // cada frase usa su propia sesión (el token es de un solo uso)
-        resolve(text)
+        if (error) reject(error)
+        else resolve(text)
       },
     }
   })

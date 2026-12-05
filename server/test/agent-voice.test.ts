@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Message, MessageStreamParams, RawMessageStreamEvent, ToolUseBlock } from '@anthropic-ai/sdk/resources/messages/messages'
 import type { UiAction, VoiceCard } from '../../shared/types.js'
-import type { LiveClient } from '../src/agent/live.js'
+import { reasoningParams, type LiveClient } from '../src/agent/live.js'
 import { systemBlocks } from '../src/agent/prompt.js'
 import { toolsForMode, type ToolName } from '../src/agent/tools.js'
 import { createApp } from '../src/app.js'
@@ -85,7 +85,8 @@ for (const mode of ['voz', 'texto'] as const) {
     assert.deepEqual(events.at(-1), { type: 'done' })
     assert.equal(calls.length, 1)
     const [params] = calls
-    assert.equal(params.max_tokens, voice ? 1600 : 4000)
+    assert.equal(params.max_tokens, 4000)   // holgado: si el modelo piensa, nunca debe quedarse sin texto
+    assert.deepEqual(params.output_config, { effort: 'low' })   // el modelo por defecto (Sonnet 5.5) acepta esfuerzo bajo
     assert.ok(Array.isArray(params.system))
     assert.equal(params.system.length, voice ? 2 : 1)
     assert.ok(params.tools)
@@ -100,6 +101,15 @@ for (const mode of ['voz', 'texto'] as const) {
     assert.match(text, /La persona está viendo Julio \(2026-07\)/)
   })
 }
+
+test('los modelos 5.x piensan poco (esfuerzo bajo) y los 4.x no reciben `effort`, que no aceptan', () => {
+  for (const model of ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2', 'us.anthropic.claude-haiku-5-5']) {
+    assert.deepEqual(reasoningParams(model), { output_config: { effort: 'low' } }, model)
+  }
+  for (const model of ['us.anthropic.claude-haiku-4-5-20251001-v1:0', 'claude-haiku-4-5', 'claude-opus-4-8', 'claude-sonnet-4-6']) {
+    assert.deepEqual(reasoningParams(model), {}, model)
+  }
+})
 
 test('POST /api/chat rechaza nombres con etiquetas, saltos internos o más de 30 caracteres', async () => {
   const { client, calls } = fakeModel()

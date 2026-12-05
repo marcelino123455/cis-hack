@@ -64,7 +64,7 @@ export function createConductor(options: ConductorOptions) {
 
   const enqueueSentences = (sentences: string[]) => {
     for (const sentence of sentences) {
-      const clean = sentence.replace(/<grafico[^>]*>/g, '').trim() // la etiqueta del chat no se lee ni se subtitula
+      const clean = sentence.replace(/<grafico[^>]*>|\[\[?\s*grafico[^\]]*\]\]?/gi, '').trim() // la etiqueta del chat no se lee ni se subtitula
       const speech = toSpeech(clean)
       const caption = captionOf(clean)
       if (!speech || !caption) continue

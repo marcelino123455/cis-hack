@@ -96,7 +96,8 @@ function newConductor() {
       // Reserva la columna derecha (la cámara y la burbuja de voz se corren a la izquierda).
       if (!useUI.getState().chatOpen) useUI.getState().setChatOpen(true)
     },
-    onVoiceError: (message) => set({ error: message, status: { ...(get().status as VoiceStatus), tts: false, reason: message } }),
+    // Si la voz falla a mitad de respuesta, no se muestra error: el texto sigue en subtítulos y la próxima respuesta vuelve a intentar con voz.
+    onVoiceError: (message) => { console.warn('[voz]', message) },
   })
   conductor = c
   return c

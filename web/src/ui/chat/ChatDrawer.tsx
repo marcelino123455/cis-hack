@@ -85,17 +85,19 @@ function ToolStatusLine({ tools }: { tools: ChatToolChip[] }): JSX.Element | nul
 
 /** Texto del asistente con los gráficos en su lugar: cada <grafico id="REF"/> se reemplaza por su gráfico.
  *  Los gráficos que el texto no ubica van al final. Mientras llega el texto, se oculta una etiqueta a medio escribir. */
-const CHART_TAG = /<grafico\s+id="([^"]+)"\s*\/?>/g
+/** Etiqueta del gráfico. Acepta también las variantes que a veces escribe el modelo: [[grafico:id]] o [grafico:id]. */
+const CHART_TAG = /<grafico\s+id="([^"]+)"\s*\/?>|\[\[?\s*grafico\s*[:=]\s*"?([\w-]+)"?\s*\]\]?/gi
 function MessageBody({ message }: { message: ChatMessage }): JSX.Element {
   const streaming = Boolean(message.streaming)
   const charts = message.charts ?? []
-  const text = streaming ? message.content.replace(/<g[^>]*$/, '') : message.content
+  const text = streaming ? message.content.replace(/(<g[^>]*|\[\[?\s*g[^\]]*)$/i, '') : message.content
   const parts: (string | { ref: string })[] = []
   const placed = new Set<string>()
   let last = 0
   for (const m of text.matchAll(CHART_TAG)) {
     parts.push(text.slice(last, m.index))
-    if (charts.some((c) => c.ref === m[1]) && !placed.has(m[1])) { parts.push({ ref: m[1] }); placed.add(m[1]) }
+    const ref = m[1] ?? m[2]
+    if (charts.some((c) => c.ref === ref) && !placed.has(ref)) { parts.push({ ref }); placed.add(ref) }
     last = (m.index ?? 0) + m[0].length
   }
   parts.push(text.slice(last))

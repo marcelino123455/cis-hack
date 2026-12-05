@@ -22,7 +22,7 @@
 - **Stack:** `pipeline/` Python 3.12 + DuckDB + numpy (CSV/PDF → JSON) · `server/` Node 22 + Hono + zod + SDK de Anthropic/Bedrock (API, simulador, agente) · `web/` React 19 + Vite 8 + three/R3F + zustand + Tailwind 4 · `shared/` contrato TypeScript.
 - **Piezas:** edificio 3D · unifilar animado · HUD (Resumen, Recomendaciones, Equipo, Reloj) · chat con el agente · modo voz (Sol) · tablero BI (`/bi`) · simulador *what-if*.
 - **Idioma:** documentación, UI y comunicación en **español** (con tildes); identificadores de código en inglés.
-- **Plazo de entrega:** mié **2 dic 2026, 16:00 hora de Lima** (repo + video ≤ 1 min + PDF de ≤ 7 láminas de contenido; portada y cierre no cuentan). Solo cuentan commits dentro de la ventana. La fecha de hoy en esta sesión es **2026-12-02**.
+- **Plazo de entrega:** mié **2 dic 2026, 16:00 hora de Lima** (repo + video ≤ 1 min + PDF de ≤ 7 láminas de contenido; portada y cierre no cuentan). No hay plazo que limite los commits. La fecha de hoy en esta sesión es **2026-12-02**.
 
 ---
 
@@ -241,7 +241,7 @@ Puertos: web `5173`, servidor `8787`. Vite hace proxy de `/api` al servidor (`VA
 **Construido:** mapa de 11 tiendas, navegación por chat, modo atención, 3D, unifilar, BI, voz, recorrido automático y PDF de 8 páginas. El coordinador reportó el recorrido interactivo en Chrome de escritorio y a 390 px, navegación en vivo con Claude, typecheck, build y 140 pruebas de servidor. Ver `docs/10` §8.
 
 **Pendientes:**
-- Grabar y subir el video (≤ 1 min), hacer los commits y entregar el PDF y el repo antes de las 16:00 de Lima.
+- Grabar y subir el video (≤ 1 min), hacer los commits y entregar el PDF y el repo.
 - Verificar Vercel de punta a punta (incluidos dataset y chat), el modo voz con micrófono real y la respuesta del mapa sin internet.
 - Confirmar Sonnet 5.5 y Opus 5.5 en Bedrock, ensayar el BI con el modelo real y practicar el pitch.
 

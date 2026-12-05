@@ -205,7 +205,7 @@ export function Analyzer({
             </div>
           ))}
           {busy && <div className="flex items-center gap-2 text-[13px] text-ink-2"><LoaderCircle size={14} className="animate-spin" />{busy}</div>}
-          {error && <div className="rounded-[10px] border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-ink-2">{error}</div>}
+          {error && <div className="rounded-[10px] border border-hot/35 bg-hot/8 px-3 py-2 text-[13px] text-ink">{error}</div>}
         </div>
 
         <div className="border-t border-line p-3">
@@ -244,7 +244,7 @@ export function Analyzer({
               </button>
             </>)}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <button type="button" onClick={undo} disabled={!history.length || locked} title="Deshacer el último cambio"
               className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] text-ink-2 hover:bg-ink/5 disabled:opacity-30">
               <RotateCcw size={14} /> Deshacer
@@ -260,8 +260,8 @@ export function Analyzer({
           </div>
         </div>
 
-        {/* Gráfico a la izquierda y, si se abre, «Más ajustes» en una columna a la derecha: nunca empuja el gráfico */}
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        {/* Deja espacio para los ejes cuando se abren los ajustes. */}
+        <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5">
           {loading ? <p role="status" className="bi-status">Cargando el gráfico…</p> : value ? (<>
             <h3 className="bi-analyzer-title">{value.chart.spec.title}</h3>
@@ -283,7 +283,7 @@ export function Analyzer({
 
         {more && spec && (
           <aside aria-label="Más ajustes"
-            className={cx('flex shrink-0 flex-col gap-4 overflow-y-auto border-t border-line bg-bg p-4 md:w-[232px] md:border-l md:border-t-0',
+            className={cx('flex shrink-0 flex-col gap-4 overflow-y-auto border-t border-line bg-bg p-4 xl:w-[232px] xl:border-l xl:border-t-0',
               locked && 'pointer-events-none opacity-50')}>
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-medium text-ink">Más ajustes</span>

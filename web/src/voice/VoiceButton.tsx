@@ -39,13 +39,12 @@ export function VoiceButton({ compact = false }: VoiceButtonProps) {
       aria-label={unavailable && reason ? reason : active ? 'Terminar conversación por voz con Vatio' : 'Habla con Vatio'}
       title={unavailable && reason ? reason : 'Habla con Vatio'}
       className={cx(
-        'hud-pill group relative inline-flex h-full min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-[14px] font-semibold tracking-[-0.01em] transition-[transform,background-color,color,box-shadow,opacity] duration-150',
+        'hud-pill group relative inline-flex h-full min-h-10 min-w-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-[14px] font-semibold tracking-[-0.01em] transition-[transform,background-color,color,box-shadow,opacity] duration-150',
         compact ? 'w-[44px] px-0' : 'px-3',
         unavailable
           ? 'cursor-not-allowed opacity-50 text-ink-3'
-          : active
-            ? 'bg-volt-fill/15 text-[#0f171b] ring-1 ring-volt/40 active:scale-[0.97]'
-            : '[background:var(--gradient-zeia)] text-[#0f171b] hover:brightness-105 active:scale-[0.97]',
+          : '[background:var(--gradient-zeia)] text-[#0f171b] hover:brightness-105 active:scale-[0.97]',
+        active && 'ring-1 ring-volt',
       )}
     >
       <span className="relative inline-flex shrink-0 items-center justify-center">

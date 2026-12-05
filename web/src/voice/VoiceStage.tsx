@@ -457,7 +457,7 @@ function ControlButton({
   active,
   pressed,
   disabled,
-  pulse,
+  primary,
   children,
 }: {
   label: string
@@ -466,7 +466,7 @@ function ControlButton({
   active?: boolean
   pressed?: boolean
   disabled?: boolean
-  pulse?: boolean
+  primary?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -481,10 +481,10 @@ function ControlButton({
         'grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-colors duration-150',
         disabled
           ? 'cursor-not-allowed text-ink-3/50'
-          : pulse
-            ? 'vatio-mic-invite [background:var(--gradient-zeia)] text-[#0f171b] active:scale-95'
+          : primary
+            ? '[background:var(--gradient-zeia)] text-[#0f171b] active:scale-95'
             : active
-              ? 'bg-volt-fill/20 text-[#0f171b] ring-1 ring-volt/35 active:scale-95'
+              ? 'bg-volt-fill/20 text-ink ring-1 ring-volt/35 active:scale-95'
               : 'text-ink-2 hover:bg-ink/8 hover:text-ink active:scale-95',
       )}
     >
@@ -544,7 +544,7 @@ function VoiceStageContent() {
   const typingOpen = typingManual || !micOn || micUnavailable
 
   // Estado de reposo tras 2 intentos sin voz (`phase === 'idle'` con `micOn`):
-  // la mascota invita («Toca para hablar») y el micrófono de la barra pulsa suave.
+  // la mascota invita («Toca para hablar») y se destaca el botón del micrófono.
   const isRestingMic = status !== null && phase === 'idle' && micOn && !voiceDisabled && !error
 
   // Si falla el micrófono (`error` + `micOn: false`), enfoca automáticamente el campo de texto
@@ -697,7 +697,7 @@ function VoiceStageContent() {
                   : 'Encender micrófono'
           }
           active={micOn && !voiceDisabled && phase === 'listening'}
-          pulse={isRestingMic}
+          primary={isRestingMic}
           pressed={micOn && !voiceDisabled}
           disabled={voiceDisabled}
           onClick={handleMicButtonClick}
@@ -751,7 +751,7 @@ function VoiceStageContent() {
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 role="dialog"
                 aria-label="Ajustes de conversación"
-                className="hud-panel absolute bottom-full left-0 z-40 mb-2.5 w-[270px] max-w-full p-3.5"
+                className="vatio-card-surface absolute bottom-full left-0 z-40 mb-2.5 w-[270px] max-w-full p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[16px] font-semibold text-ink">Ajustes</span>
@@ -793,7 +793,7 @@ function VoiceStageContent() {
                             className={cx(
                               'inline-flex min-h-10 items-center gap-1.5 rounded-[9px] px-2.5 text-[14px] font-medium transition-colors',
                               chosen
-                                ? 'bg-volt-fill/20 text-[#0f171b] ring-1 ring-inset ring-volt/35'
+                                ? 'bg-volt-fill/20 text-ink ring-1 ring-inset ring-volt/35'
                                 : 'bg-ink/5 text-ink-2 ring-1 ring-inset ring-line hover:bg-ink/8 hover:text-ink',
                             )}
                           >
@@ -823,11 +823,11 @@ function VoiceStageContent() {
       data-phase={phase}
       className="vatio-bubble-surface pointer-events-auto flex w-full flex-col gap-2.5 px-4 pb-2.5 pt-3.5"
     >
-      {/* Área de subtítulos: 14.5–15 px, interlineado cómodo, altura estable, transición sin parpadeo */}
+      {/* Subtítulos y transcripción en la misma superficie. */}
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="relative flex min-h-[48px] items-center text-[15px] leading-[1.5]"
+        className="vatio-subtitles relative flex min-h-[48px] items-center text-[16px] leading-[1.5] wrap-anywhere"
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {phase === 'speaking' ? (
@@ -837,7 +837,7 @@ function VoiceStageContent() {
               animate={{ opacity: 1, y: 0 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="clamp-3 w-full font-medium tracking-[-0.01em] text-ink"
+              className="w-full font-medium text-ink"
             >
               {caption || '…'}
             </motion.p>
@@ -885,7 +885,7 @@ function VoiceStageContent() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
-              className={cx('w-full', caption ? 'clamp-2 text-ink' : 'text-ink-2')}
+              className={cx('w-full', caption ? 'text-ink' : 'text-ink-2')}
             >
               {caption || idlePrompt}
             </motion.p>
@@ -920,7 +920,7 @@ function VoiceStageContent() {
                 <button
                   type="button"
                   onClick={openKeyboardAndFocus}
-                  className="min-h-10 shrink-0 rounded-xl bg-ink/5 px-2 py-0.5 text-[14px] font-medium text-ink transition-colors hover:bg-ink/8"
+                  className="min-h-10 shrink-0 rounded-xl [background:var(--gradient-zeia)] px-2 py-0.5 text-[14px] font-medium text-[#0f171b] hover:brightness-105"
                 >
                   Escribir
                 </button>

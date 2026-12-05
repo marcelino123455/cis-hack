@@ -1,22 +1,20 @@
 /** Gráficos del BI. Criterios (guía de visualización):
  *  Los colores identifican equipos. Los gráficos muestran el patrón y la tabla contiene las cifras exactas. */
 import { useMemo, useState } from 'react'
-import type { BiChart as Chart, BiSeries } from '@shared/bi'
-import { GROUP_COLOR, fmtNum, fmtPEN } from '../theme'
+import type { BiChart as Chart } from '@shared/bi'
+import { fmtNum, fmtPEN } from '../theme'
 import { niceMax, useElementWidth } from '../ui/hud/kit'
+import { tickIndices } from './ticks'
 
-const CATEGORICAL = [
-  'var(--color-volt)', 'var(--color-cool)', 'var(--color-zeia-blue)',
-  'var(--color-emerg)', 'var(--color-warn)', 'var(--color-ink-2)',
+const SERIES_COLORS = [
+  'var(--color-volt)', 'var(--color-zeia-blue)', 'var(--color-cool)',
+  'color-mix(in srgb, var(--color-volt), var(--color-ink) 50%)',
+  'color-mix(in srgb, var(--color-zeia-blue), var(--color-ink) 50%)',
+  'color-mix(in srgb, var(--color-cool), var(--color-volt-fill) 32%)',
 ]
 const GRID_LINE = 'rgb(31 41 46 / 0.12)'
 
-/** Color por serie: el del grupo del equipo si no se repite (coherente con el 3D); si se repite, paleta categórica. */
-export function seriesColors(series: BiSeries[]): string[] {
-  const groups = series.map((s) => s.group)
-  const unique = new Set(groups).size === groups.length && groups.every((g) => GROUP_COLOR[g] && g !== 'supply')
-  return series.map((s, i) => (unique ? GROUP_COLOR[s.group] : CATEGORICAL[i % CATEGORICAL.length]))
-}
+const seriesColor = (index: number) => SERIES_COLORS[index % SERIES_COLORS.length]
 
 export const fmtValue = (v: number | null | undefined, unit: string) =>
   v == null ? '—' : unit === 'S/' ? fmtPEN(v) : `${fmtNum(v, Math.abs(v) < 10 ? 1 : 0)} ${unit}`
@@ -49,7 +47,7 @@ function Ranking({ chart, equipmentHref }: { chart: Chart; equipmentHref?: Equip
           <span className="bi-rank-label">{shortName(row.label)}</span>
           <span className="bi-rank-value">{fmtValue(row.value, chart.unit)}</span>
           <span className="bi-rank-track" aria-hidden="true">
-            <span style={{ width: `${Math.max(0, row.value / max) * 100}%`, background: index === 0 ? 'var(--color-volt)' : 'var(--color-ink-3)' }} />
+            <span style={{ width: `${Math.max(0, row.value / max) * 100}%`, background: seriesColor(index) }} />
           </span>
         </>
         return <li key={row.id}>
@@ -73,10 +71,10 @@ export function BiChart({ chart, height = 248, highlightLabel, equipmentHref }: 
 function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: number; highlightLabel?: string }) {
   const [ref, width] = useElementWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
-  const colors = seriesColors(chart.series)
   const isBar = chart.kind === 'bar'
   const isLine = !isBar
-  const pad = { l: 69, r: 14, t: 28, b: 24 }
+  const byHour = chart.spec.groupBy === 'hour'
+  const pad = { l: 69, r: byHour ? 42 : 26, t: 28, b: 24 }
   const w = width, h = height
   const iw = Math.max(1, w - pad.l - pad.r), ih = h - pad.t - pad.b
   const n = chart.labels.length
@@ -87,7 +85,7 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
   const x = (i: number) => (isBar ? pad.l + band * i + band / 2 : pad.l + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw))
   const ticks = [0, 0.5, 1].map((t) => t * max)
   const highlighted = highlightLabel ? chart.labels.indexOf(highlightLabel) : -1
-  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))))
+  const labelIndices = tickIndices(n, iw, byHour ? 84 : 62, highlighted)
 
   const hourOfDay = chart.spec.groupBy === 'hourOfDay'
   const hx = (hour: number) => {
@@ -120,17 +118,15 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={pad.l + iw} y1={y(t)} y2={y(t)} stroke={GRID_LINE} />
-            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="num fill-ink-3 text-[13px]">{hover == null ? axis(t, chart.unit) : null}</text>
+            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="num fill-ink-3 text-[13px]">{axis(t, chart.unit)}</text>
           </g>
         ))}
         <text x={pad.l - 8} y={pad.t - 8} textAnchor="end" className="fill-ink-3 text-[13px]">{chart.unit}</text>
-        {chart.labels.map((label, index) => {
+        {labelIndices.map((index) => {
+          const label = chart.labels[index]
           const active = index === highlighted
-          const closeToHighlight = highlighted >= 0 && Math.abs(x(index) - x(highlighted)) < 50
-          if (!active && (index % every !== 0 || closeToHighlight)) return null
           const month = chart.spec.groupBy === 'month' && chart.labels.length <= 12
-          const anchor = x(index) > w - 34 ? 'end' : 'middle'
-          return <text key={index} x={x(index)} y={h - 8} textAnchor={anchor}
+          return <text key={index} x={x(index)} y={h - 8} textAnchor="middle"
             className={active ? 'fill-volt-dim text-[13px] font-semibold' : 'fill-ink-3 text-[13px]'}>
             {month ? label.split(' ')[0] : label}
           </text>
@@ -144,7 +140,7 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
             return s.values.map((v, i) => v == null ? null : (
               <path key={`${si}-${i}`}
                 d={roundedTop(x(i) - groupW / 2 + si * (barW + 2), y(v), barW, pad.t + ih - y(v), Math.min(4, barW / 2))}
-                fill={colors[si]} opacity={(hover ?? (highlighted < 0 ? i : highlighted)) === i ? 1 : 0.78} />
+                fill={seriesColor(si)} opacity={(hover ?? (highlighted < 0 ? i : highlighted)) === i ? 1 : 0.78} />
             ))
           }
           const runs: string[] = []
@@ -156,9 +152,9 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
           if (cur) runs.push(cur)
           return (
             <g key={s.id}>
-              {runs.map((d, k) => <path key={k} d={d} fill="none" stroke={colors[si]} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />)}
+              {runs.map((d, k) => <path key={k} d={d} fill="none" stroke={seriesColor(si)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}
               {hover != null && s.values[hover] != null && (
-                <circle cx={x(hover)} cy={y(s.values[hover]!)} r={4} fill={colors[si]} stroke="var(--color-bg)" strokeWidth={2} />
+                <circle cx={x(hover)} cy={y(s.values[hover]!)} r={4} fill={seriesColor(si)} stroke="var(--color-panel-solid)" strokeWidth={2} />
               )}
             </g>
           )
@@ -172,7 +168,7 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
           <div className="mb-1.5 text-ink-3">{chart.labels[hover]}</div>
           {chart.series.map((s, si) => ({ s, si, v: s.values[hover] })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1)).slice(0, 3).map(({ s, si, v }) => (
             <div key={s.id} className="flex items-center justify-between gap-4 py-0.5 text-ink-2">
-              <span className="flex min-w-0 items-center gap-1.5 break-words"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[si] }} />{shortName(s.label)}</span>
+              <span className="flex min-w-0 items-center gap-1.5 break-words"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: seriesColor(si) }} />{shortName(s.label)}</span>
               <span className="num shrink-0 text-ink">{fmtValue(v, chart.unit)}</span>
             </div>
           ))}
@@ -182,7 +178,7 @@ function XYChart({ chart, height, highlightLabel }: { chart: Chart; height: numb
       {chart.series.length > 1 && (
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2" aria-label="Leyenda">
           {chart.series.map((s, si) => (
-            <span key={s.id} className="flex min-w-0 items-center gap-1.5 break-words"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[si] }} />{shortName(s.label)}</span>
+            <span key={s.id} className="flex min-w-0 items-center gap-1.5 break-words"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: seriesColor(si) }} />{shortName(s.label)}</span>
           ))}
         </div>
       )}

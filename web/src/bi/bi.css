@@ -4,7 +4,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bi-root button { min-height: 40px; }
+.bi-root .glass { background: var(--color-panel-solid); }
+.bi-root button { min-width: 40px; min-height: 40px; }
 
 .bi-root button,
 .bi-root a {
@@ -12,7 +13,7 @@
 }
 
 .bi-root :is(button, a):active:not(:disabled) { transform: scale(0.97); }
-.bi-root :is(button, a):focus-visible { outline-color: var(--color-cool); }
+.bi-root :is(button, a):focus-visible { outline-color: var(--color-volt); }
 .bi-root :is(button, a):focus-visible:active { transition-duration: 0s; transform: none; }
 .bi-root :is([role="tab"], [role="radio"]):focus-visible > span { transform: none !important; }
 .bi-root .hud-card > button[aria-expanded] + div { height: auto !important; }
@@ -61,6 +62,7 @@
 }
 
 .bi-ask[aria-pressed="true"] {
+  color: var(--color-ink);
   background: color-mix(in srgb, var(--color-volt-fill) 15%, var(--color-panel-solid));
   border-color: rgb(11 143 124 / 0.25);
 }
@@ -133,11 +135,11 @@
 .bi-story-legend .bi-story-line { width: 13px; height: 2px; }
 
 .bi-story-plot { position: relative; margin-top: 5px; min-height: 170px; }
-.bi-story-targets { position: absolute; inset: 0; display: flex; gap: 2px; }
+.bi-story-targets { position: absolute; inset: 0; display: flex; }
 .bi-story-targets button {
   display: flex;
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 40px;
   align-items: end;
   justify-content: center;
   border-radius: 8px;
@@ -223,7 +225,7 @@
   .bi-chart-grid { grid-template-columns: minmax(0, 1fr); }
   .bi-panorama, .bi-workspace { margin-top: 16px; }
   .bi-month-strip { width: 100%; }
-  .bi-month-strip button { min-width: 39px; padding-inline: 5px; gap: 4px; }
+  .bi-month-strip button { min-width: 40px; padding-inline: 5px; gap: 4px; }
   .bi-kpi { padding-inline: 12px; }
 }
 

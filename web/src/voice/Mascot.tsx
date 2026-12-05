@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from 'react'
 import { voiceLevel, type VoiceMood, type VoicePhase } from './voiceStore'
 
+const BODY_CYAN = 'color-mix(in srgb, var(--color-cool), var(--color-volt-fill) 45%)'
+
 export interface MascotProps {
   size?: number
   phase: VoicePhase
@@ -22,10 +24,10 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
   const speakBounceRef = useRef<SVGGElement>(null)
   const mouthOuterRef = useRef<SVGEllipseElement>(null)
   const mouthInnerRef = useRef<SVGEllipseElement>(null)
-  const haloInnerRef = useRef<SVGCircleElement>(null)
-  const haloOuterRef = useRef<SVGCircleElement>(null)
-  const earGlowLRef = useRef<SVGRectElement>(null)
-  const earGlowRRef = useRef<SVGRectElement>(null)
+  const innerRingRef = useRef<SVGCircleElement>(null)
+  const outerRingRef = useRef<SVGCircleElement>(null)
+  const earIndicatorLRef = useRef<SVGRectElement>(null)
+  const earIndicatorRRef = useRef<SVGRectElement>(null)
   const waveLRef = useRef<SVGGElement>(null)
   const waveRRef = useRef<SVGGElement>(null)
   const sparksRef = useRef<SVGGElement>(null)
@@ -77,16 +79,16 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
         mouthInnerRef.current.setAttribute('ry', '0.6')
         mouthInnerRef.current.setAttribute('opacity', '0')
       }
-      if (haloInnerRef.current) {
-        haloInnerRef.current.setAttribute('r', '49')
-        haloInnerRef.current.setAttribute('opacity', phase === 'listening' ? '0.32' : '0')
+      if (innerRingRef.current) {
+        innerRingRef.current.setAttribute('r', '49')
+        innerRingRef.current.setAttribute('opacity', phase === 'listening' ? '0.32' : '0')
       }
-      if (haloOuterRef.current) {
-        haloOuterRef.current.setAttribute('r', '56')
-        haloOuterRef.current.setAttribute('opacity', phase === 'listening' ? '0.12' : '0')
+      if (outerRingRef.current) {
+        outerRingRef.current.setAttribute('r', '56')
+        outerRingRef.current.setAttribute('opacity', phase === 'listening' ? '0.12' : '0')
       }
-      if (earGlowLRef.current) earGlowLRef.current.setAttribute('opacity', phase === 'listening' ? '0.95' : '0.32')
-      if (earGlowRRef.current) earGlowRRef.current.setAttribute('opacity', phase === 'listening' ? '0.95' : '0.32')
+      if (earIndicatorLRef.current) earIndicatorLRef.current.setAttribute('opacity', phase === 'listening' ? '0.95' : '0.32')
+      if (earIndicatorRRef.current) earIndicatorRRef.current.setAttribute('opacity', phase === 'listening' ? '0.95' : '0.32')
       if (waveLRef.current) {
         waveLRef.current.setAttribute('opacity', phase === 'listening' ? '0.52' : '0')
         waveLRef.current.style.transform = ''
@@ -150,28 +152,28 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
           sparksRef.current.setAttribute('opacity', show.toFixed(2))
           sparksRef.current.style.transform = `scale(${(0.84 + show * 0.3).toFixed(3)})`
         }
-        if (haloInnerRef.current) {
-          haloInnerRef.current.setAttribute('r', (50 + level * 6.5).toFixed(2))
-          haloInnerRef.current.setAttribute('opacity', (0.16 + level * 0.22).toFixed(2))
+        if (innerRingRef.current) {
+          innerRingRef.current.setAttribute('r', (50 + level * 6.5).toFixed(2))
+          innerRingRef.current.setAttribute('opacity', (0.16 + level * 0.22).toFixed(2))
         }
-        if (haloOuterRef.current) {
-          haloOuterRef.current.setAttribute('r', (57 + level * 11).toFixed(2))
-          haloOuterRef.current.setAttribute('opacity', (0.06 + level * 0.12).toFixed(2))
+        if (outerRingRef.current) {
+          outerRingRef.current.setAttribute('r', (57 + level * 11).toFixed(2))
+          outerRingRef.current.setAttribute('opacity', (0.06 + level * 0.12).toFixed(2))
         }
       } else if (phase === 'listening') {
         const idleBreath = 0.5 + 0.5 * Math.sin(t * 3.1)
         const level = Math.max(smoothMic, idleBreath * 0.12)
-        if (haloInnerRef.current) {
-          haloInnerRef.current.setAttribute('r', (49 + level * 9.5).toFixed(2))
-          haloInnerRef.current.setAttribute('opacity', (0.25 + level * 0.32).toFixed(2))
+        if (innerRingRef.current) {
+          innerRingRef.current.setAttribute('r', (49 + level * 9.5).toFixed(2))
+          innerRingRef.current.setAttribute('opacity', (0.25 + level * 0.32).toFixed(2))
         }
-        if (haloOuterRef.current) {
-          haloOuterRef.current.setAttribute('r', (56 + level * 15.5).toFixed(2))
-          haloOuterRef.current.setAttribute('opacity', (0.09 + level * 0.18).toFixed(2))
+        if (outerRingRef.current) {
+          outerRingRef.current.setAttribute('r', (56 + level * 15.5).toFixed(2))
+          outerRingRef.current.setAttribute('opacity', (0.09 + level * 0.18).toFixed(2))
         }
         const earOp = (0.82 + level * 0.18).toFixed(2)
-        if (earGlowLRef.current) earGlowLRef.current.setAttribute('opacity', earOp)
-        if (earGlowRRef.current) earGlowRRef.current.setAttribute('opacity', earOp)
+        if (earIndicatorLRef.current) earIndicatorLRef.current.setAttribute('opacity', earOp)
+        if (earIndicatorRRef.current) earIndicatorRRef.current.setAttribute('opacity', earOp)
         if (waveLRef.current && waveRRef.current) {
           const wOp = (0.45 + level * 0.55).toFixed(2)
           waveLRef.current.setAttribute('opacity', wOp)
@@ -203,8 +205,8 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
   const speaking = phase === 'speaking'
   const thinking = phase === 'thinking'
 
-  const haloColor = thinking ? 'var(--color-cool)' : speaking ? 'var(--color-volt-dim)' : 'var(--color-volt)'
-  const haloRingColor = thinking ? 'var(--color-cool)' : 'var(--color-volt)'
+  const outerRingColor = thinking ? 'var(--color-cool)' : speaking ? 'var(--color-volt-dim)' : 'var(--color-volt)'
+  const innerRingColor = thinking ? 'var(--color-cool)' : 'var(--color-volt)'
 
   return (
     <svg
@@ -216,49 +218,16 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
       className={className ? `vatio-mascot-svg ${className}` : 'vatio-mascot-svg'}
     >
       <defs>
-        {/* Degradado teal principal del cuerpo de vidrio mate */}
+        {/* Degradado del cuerpo */}
         <linearGradient id={`body-${uid}`} x1="22" y1="26" x2="104" y2="118" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#aafbf0" />
-          <stop offset="46%" stopColor="var(--color-volt-fill)" />
-          <stop offset="100%" stopColor="#60cfd6" />
+          <stop offset="0%" stopColor={BODY_CYAN} />
+          <stop offset="74%" stopColor="var(--color-volt-fill)" />
+          <stop offset="100%" stopColor="var(--color-volt-fill)" />
         </linearGradient>
-
-        {/* Luz suave interior arriba-izquierda (efecto bombilla de vidrio mate) */}
-        <radialGradient id={`inner-${uid}`} cx="48" cy="54" r="50" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--color-panel-solid)" stopOpacity="0.32" />
-          <stop offset="100%" stopColor="var(--color-panel-solid)" stopOpacity="0" />
-        </radialGradient>
-
-        {/* Sombra interior abajo-derecha para volumen táctil */}
-        <radialGradient id={`depth-${uid}`} cx="84" cy="108" r="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--color-volt-dim)" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="var(--color-volt-dim)" stopOpacity="0" />
-        </radialGradient>
-
-        {/* Borde luminoso de vidrio: claro arriba-izquierda, profundo abajo-derecha */}
-        <linearGradient id={`rim-${uid}`} x1="30" y1="28" x2="96" y2="116" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.72" />
-          <stop offset="38%" stopColor="#b4fff3" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#146478" stopOpacity="0.58" />
-        </linearGradient>
-
-        {/* Degradado del rayito-antena */}
-        <linearGradient id={`bolt-${uid}`} x1="56" y1="4" x2="72" y2="33" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={thinking ? '#d9f7ff' : speaking ? '#d5fcfa' : '#b4fff3'} />
-          <stop offset="52%" stopColor={thinking || speaking ? 'var(--color-cool)' : 'var(--color-volt-fill)'} />
-          <stop offset="100%" stopColor="var(--color-volt-dim)" />
-        </linearGradient>
-
-        {/* Mejillas sonrojadas (se intensifican al estar happy) */}
-        <radialGradient id={`blush-${uid}`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={happy ? '#91f6ec' : '#007e90'} stopOpacity={happy ? 0.68 : 0.24} />
-          <stop offset="100%" stopColor={happy ? '#91f6ec' : '#007e90'} stopOpacity="0" />
-        </radialGradient>
 
         {/* Sombra de contacto */}
         <radialGradient id={`shadow-${uid}`} cx="64" cy="127" r="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--color-ink)" stopOpacity="0.22" />
-          <stop offset="62%" stopColor="var(--color-ink)" stopOpacity="0.09" />
+          <stop offset="0%" stopColor="var(--color-ink)" stopOpacity="0.16" />
           <stop offset="100%" stopColor="var(--color-ink)" stopOpacity="0" />
         </radialGradient>
 
@@ -282,7 +251,7 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
         />
       )}
 
-      {/* Halo giratorio suave en azul frío cuando está pensando */}
+      {/* Anillo giratorio cuando está pensando */}
       {thinking && (
         <circle
           cx="64"
@@ -297,22 +266,22 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
         />
       )}
 
-      {/* Anillos/halos de escucha y voz (controlados por rAF) */}
+      {/* Anillos de escucha y voz (controlados por rAF) */}
       <circle
-        ref={haloOuterRef}
+        ref={outerRingRef}
         cx="64"
         cy="74"
         r="56"
-        stroke={haloColor}
+        stroke={outerRingColor}
         strokeWidth="1.6"
         opacity="0"
       />
       <circle
-        ref={haloInnerRef}
+        ref={innerRingRef}
         cx="64"
         cy="74"
         r="49"
-        stroke={haloRingColor}
+        stroke={innerRingColor}
         strokeWidth="1.7"
         opacity={listening ? 0.32 : 0}
       />
@@ -351,11 +320,11 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
         <g ref={speakBounceRef} style={{ transformOrigin: '64px 96px', willChange: 'transform' }}>
           <g className="vatio-mascot-micro" data-phase={phase}>
             <g className="vatio-mascot-tilt" data-mood={mood} data-phase={phase}>
-              {/* Enchufes/orejitas laterales (brillan al escuchar o pensar) */}
+              {/* Indicadores laterales de escucha y procesamiento */}
               <g>
                 <rect x="14.5" y="65" width="9.5" height="19" rx="4.75" fill="var(--color-panel-solid)" stroke="var(--color-volt)" strokeWidth="1" />
                 <rect
-                  ref={earGlowLRef}
+                  ref={earIndicatorLRef}
                   x="17.5"
                   y="69"
                   width="3.2"
@@ -366,7 +335,7 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
                 />
                 <rect x="104" y="65" width="9.5" height="19" rx="4.75" fill="var(--color-panel-solid)" stroke="var(--color-volt)" strokeWidth="1" />
                 <rect
-                  ref={earGlowRRef}
+                  ref={earIndicatorRRef}
                   x="107.3"
                   y="69"
                   width="3.2"
@@ -381,7 +350,7 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
               <g className="vatio-mascot-bolt" data-phase={phase}>
                 <path
                   d="M61.4 31.5 L54.4 18.8 C53.8 17.7 54.6 16.5 55.8 16.6 L62.4 17 L59.6 6.2 C59.3 4.9 60.9 4.1 61.9 5 L75.2 18.2 C76.1 19.1 75.4 20.6 74.2 20.5 L67.4 20.1 L70.4 31.5 Z"
-                  fill={`url(#bolt-${uid})`}
+                  fill={thinking || speaking ? BODY_CYAN : 'var(--color-volt-fill)'}
                   stroke="var(--color-volt)"
                   strokeWidth="1.05"
                   strokeLinejoin="round"
@@ -394,22 +363,11 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
                 </g>
               </g>
 
-              {/* Cuerpo tipo gota/bombilla redondeada de vidrio mate (más generoso en el viewBox) */}
+              {/* Cuerpo de vidrio mate con un contorno visible sobre blanco */}
               <path
                 d="M64 28 C85.8 28 107.2 46.8 108.4 74.5 C109.5 99.8 91.6 118 64 118 C36.4 118 18.5 99.8 19.6 74.5 C20.8 46.8 42.2 28 64 28 Z"
                 fill={`url(#body-${uid})`}
-              />
-              <path
-                d="M64 28 C85.8 28 107.2 46.8 108.4 74.5 C109.5 99.8 91.6 118 64 118 C36.4 118 18.5 99.8 19.6 74.5 C20.8 46.8 42.2 28 64 28 Z"
-                fill={`url(#inner-${uid})`}
-              />
-              <path
-                d="M64 28 C85.8 28 107.2 46.8 108.4 74.5 C109.5 99.8 91.6 118 64 118 C36.4 118 18.5 99.8 19.6 74.5 C20.8 46.8 42.2 28 64 28 Z"
-                fill={`url(#depth-${uid})`}
-              />
-              <path
-                d="M64 28.8 C85.3 28.8 106.4 47.2 107.6 74.5 C108.7 99.2 91.1 117.2 64 117.2 C36.9 117.2 19.3 99.2 20.4 74.5 C21.6 47.2 42.7 28.8 64 28.8 Z"
-                stroke={`url(#rim-${uid})`}
+                stroke="var(--color-volt)"
                 strokeWidth="1.6"
               />
 
@@ -419,29 +377,22 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
                 fill={`url(#spec-${uid})`}
               />
               <circle cx="30.5" cy="65.5" r="2.6" fill="#ffffff" opacity="0.46" />
-              {/* Sutil reflejo inferior de rebote en vidrio */}
-              <path
-                d="M46 110.5 Q64 115.5 82 110.5"
-                stroke="#aafbf0"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                opacity="0.24"
-              />
-
-              {/* Mejillas (se sonrojan suavemente en happy) */}
+              {/* Mejillas */}
               <ellipse
                 cx="35.5"
                 cy="84"
                 rx={happy ? 9.5 : 7}
                 ry={happy ? 5.2 : 3.8}
-                fill={`url(#blush-${uid})`}
+                fill="var(--color-volt)"
+                opacity={happy ? 0.24 : 0.12}
               />
               <ellipse
                 cx="92.5"
                 cy="84"
                 rx={happy ? 9.5 : 7}
                 ry={happy ? 5.2 : 3.8}
-                fill={`url(#blush-${uid})`}
+                fill="var(--color-volt)"
+                opacity={happy ? 0.24 : 0.12}
               />
 
               {/* Cejas expresivas según mood/fase */}
@@ -494,7 +445,7 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
               {speaking ? (
                 <g>
                   <ellipse ref={mouthOuterRef} cx="64" cy="90.5" rx="6.6" ry="2.1" fill="var(--color-ink)" />
-                  <ellipse ref={mouthInnerRef} cx="64" cy="93.4" rx="3.6" ry="0.6" fill="#2c8c8e" opacity="0" />
+                  <ellipse ref={mouthInnerRef} cx="64" cy="93.4" rx="3.6" ry="0.6" fill="var(--color-volt)" opacity="0" />
                 </g>
               ) : happy ? (
                 <g>
@@ -505,7 +456,7 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
                     strokeWidth="1.6"
                     strokeLinejoin="round"
                   />
-                  <path d="M58 90.8 Q64 95 70 90.8" stroke="#2c8c8e" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M58 90.8 Q64 95 70 90.8" stroke="var(--color-volt)" strokeWidth="2" strokeLinecap="round" />
                 </g>
               ) : concerned ? (
                 /* Boca serena ligeramente reflexiva (sin gesto de susto) */
@@ -525,7 +476,7 @@ export function Mascot({ size = 100, phase, mood, inviting = false, className }:
       {/* Puntitos en azul frío orbitando arriba-derecha cuando está pensando (legibles a 2 m) */}
       {thinking && (
         <g aria-hidden="true">
-          <circle cx="98" cy="30" r="3.1" fill="#a8eeff" className="vatio-mascot-orbit-1" />
+          <circle cx="98" cy="30" r="3.1" fill="var(--color-volt-fill)" className="vatio-mascot-orbit-1" />
           <circle cx="109" cy="21" r="3.9" fill="var(--color-volt-dim)" className="vatio-mascot-orbit-2" />
           <circle cx="118" cy="32" r="2.7" fill="var(--color-cool)" className="vatio-mascot-orbit-3" />
         </g>
@@ -558,15 +509,14 @@ export function MascotMini({
     >
       <defs>
         <linearGradient id={`mini-${uid}`} x1="7" y1="8" x2="25" y2="29" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#aafbf0" />
-          <stop offset="55%" stopColor="var(--color-volt-fill)" />
-          <stop offset="100%" stopColor="#60cfd6" />
+          <stop offset="0%" stopColor={BODY_CYAN} />
+          <stop offset="100%" stopColor="var(--color-volt-fill)" />
         </linearGradient>
       </defs>
       {/* Rayito superior */}
       <path
         d="M15.4 9.2 L13.4 5.5 L15.9 5.6 L14.9 2.1 L19.2 6.3 L16.8 6.2 L17.9 9.2 Z"
-        fill="#aafbf0"
+        fill="var(--color-volt-fill)"
         stroke="var(--color-ink)"
         strokeWidth="0.4"
         strokeLinejoin="round"

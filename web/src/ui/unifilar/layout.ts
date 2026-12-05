@@ -1,6 +1,6 @@
 import type { Topology, TopologyNode } from '@shared/types'
 
-export const NODE_W = 196
+export const NODE_W = 220
 export const NODE_H = 52
 const COL_GAP = 36
 export const COL_STEP = NODE_W + COL_GAP

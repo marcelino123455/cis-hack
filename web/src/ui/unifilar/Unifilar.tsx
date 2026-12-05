@@ -6,7 +6,7 @@ import type { Equipment, Profiles, Topology } from '@shared/types'
 import { useUI } from '../../store'
 import type { DayType } from '../../store'
 import { useDataset, useMonthFacts } from '../../data/useDataset'
-import { GROUP_COLOR, HEAT_STOPS, fmtKw, fmtPEN, heat } from '../../theme'
+import { GROUP_COLOR, fmtKw, fmtPEN } from '../../theme'
 import { EquipmentIcon } from './icons'
 import { useHud } from '../hud/layout'
 import { CHAT_W, EDGE, LEFT_W } from '../hud/model'
@@ -15,14 +15,16 @@ import { plainDescription, plainName, plainShort } from '../plainNames'
 import { COL_STEP, NODE_W, computeUnifilarLayout } from './layout'
 import './unifilar.css'
 
-// Las etiquetas de 15 unidades SVG se mantienen por encima de 13 px al reducir el diagrama.
-const MIN_DIAGRAM_SCALE = 0.87
+// A esta escala las etiquetas de 15 unidades SVG conservan al menos 13 px.
+const MIN_DIAGRAM_SCALE = 0.9
 const ACCENT = 'var(--color-volt)'
-const GRID_LINE = 'rgb(31 41 46 / 0.12)'
+const GRID_LINE = 'var(--color-line)'
+const FLOW_LINE = 'var(--color-ink-2)'
+const LOW_LOAD = 'var(--color-volt-fill)'
+const HIGH_LOAD = 'var(--color-zeia-blue)'
 
-const HEAT_GRADIENT_CSS = `linear-gradient(90deg, ${HEAT_STOPS.map(
-  ([stop, color]) => `${color} ${Math.round(stop * 100)}%`,
-).join(', ')})`
+const loadColor = (ratio: number) =>
+  `color-mix(in srgb, ${LOW_LOAD}, ${HIGH_LOAD} ${ratio * 100}%)`
 
 function sampleProfileKw(
   profiles: Profiles | undefined,
@@ -44,9 +46,9 @@ function sampleProfileKw(
 }
 
 /**
- * Máximo global para normalizar la rampa de calor del diagrama.
+ * Máximo global para normalizar la escala de consumo del diagrama.
  * Usa `profilesAll` (todo el periodo) y toma el máximo con el mes activo para que la escala
- * de colores sea comparable entre meses (un mes tranquilo no se «infla» al rojo) sin pasar de 1.
+ * de colores sea comparable entre meses sin pasar de 1.
  */
 function computeGlobalKwMax(profilesAll: Profiles | undefined, profiles: Profiles | undefined): number {
   let maxVal = 0
@@ -63,11 +65,6 @@ function computeGlobalKwMax(profilesAll: Profiles | undefined, profiles: Profile
     }
   }
   return maxVal > 0 ? maxVal : 100
-}
-
-function truncateText(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text
-  return `${text.slice(0, maxChars - 1).trimEnd()}…`
 }
 
 /**
@@ -303,12 +300,6 @@ export function UnifilarView(): JSX.Element {
             bottom: advanced ? 156 : 122,
           }}
         >
-          {/* Línea sutil superior */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-volt/35 to-transparent"
-          />
-
           {/* Cabecera y leyenda mínima */}
           <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
             <h2 className="text-[16px] font-semibold text-ink">Diagrama eléctrico</h2>
@@ -318,7 +309,7 @@ export function UnifilarView(): JSX.Element {
                   type="button"
                   onClick={clearHighlight}
                   title="Quitar resaltado"
-                  className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-volt/40 bg-volt-fill/20 px-2.5 py-0.5 text-[13px] font-medium text-[#0f171b] transition-colors hover:bg-volt-fill/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                  className="inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-volt/40 bg-volt-fill/20 px-2.5 py-0.5 text-[13px] font-medium text-ink transition-colors hover:bg-volt-fill/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
                 >
                   <span className="max-w-[180px] truncate">{highlightLabel}</span>
                   <X className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -332,7 +323,7 @@ export function UnifilarView(): JSX.Element {
                 <span>Bajo</span>
                 <div
                   className="h-[5px] w-16 rounded-full border border-line"
-                  style={{ background: HEAT_GRADIENT_CSS }}
+                  style={{ background: `linear-gradient(90deg in srgb, ${LOW_LOAD}, ${HIGH_LOAD})` }}
                 />
                 <span>Alto</span>
               </div>
@@ -340,7 +331,7 @@ export function UnifilarView(): JSX.Element {
           </header>
 
           {/* Área principal del diagrama SVG */}
-          <div ref={containerRef} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div ref={containerRef} className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-bg">
             {!layout || !profiles ? (
               <UnifilarSkeleton />
             ) : (
@@ -364,7 +355,7 @@ export function UnifilarView(): JSX.Element {
                             width={NODE_W + 24 + (col.span - 1) * COL_STEP}
                             height={layout.height - 20}
                             rx={14}
-                            fill="rgb(31 41 46 / 0.035)"
+                            fill="var(--color-bg-2)"
                           />
                         )}
                         <text
@@ -387,7 +378,6 @@ export function UnifilarView(): JSX.Element {
                       const childFlowKw = effectiveFlowByNode[edge.to] ?? 0
                       const isActive = childFlowKw > 0.05
                       const ratio = Math.min(1, childFlowKw / kwMax)
-                      const strokeColor = heat(ratio)
                       const strokeWidth = isActive ? 1.5 + Math.pow(ratio, 0.7) * 2.5 : 1.3
                       const durationSec = Math.max(0.65, 3.4 - Math.pow(ratio, 0.65) * 2.75)
 
@@ -411,8 +401,8 @@ export function UnifilarView(): JSX.Element {
                           <path
                             d={edge.path}
                             fill="none"
-                            stroke={edgeSelected || edgeHighlighted ? ACCENT : 'var(--color-ink-2)'}
-                            strokeOpacity={isActive ? 0.42 : 0.45}
+                            stroke={FLOW_LINE}
+                            strokeOpacity={edgeSelected || edgeHighlighted ? 0.78 : 0.58}
                             strokeWidth={strokeWidth + (edgeSelected ? 1 : 0)}
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -423,7 +413,7 @@ export function UnifilarView(): JSX.Element {
                             <path
                               d={edge.path}
                               fill="none"
-                              stroke={edgeHighlighted ? ACCENT : strokeColor}
+                              stroke={loadColor(ratio)}
                               strokeWidth={Math.max(1.1, strokeWidth - 1)}
                               strokeLinecap="round"
                               strokeLinejoin="round"
@@ -441,11 +431,8 @@ export function UnifilarView(): JSX.Element {
                     {layout.nodes.map((ln) => {
                       const { node } = ln
                       const eq: Equipment | undefined = byId[node.equipmentId]
-                      const isMeasured = eq ? eq.measured : measuredKwByNode[node.id] !== null
                       const kw = measuredKwByNode[node.id]
-                      const isActive = isMeasured && kw !== null && kw > 0.05
-                      const ratio = isMeasured && kw !== null ? Math.min(1, kw / kwMax) : 0
-                      const heatColor = isActive ? heat(ratio) : 'var(--color-ink-3)'
+                      const loadFill = kw != null && kw > 0.05 ? loadColor(Math.min(1, kw / kwMax)) : 'var(--color-line-strong)'
                       const groupAccent = eq ? GROUP_COLOR[eq.group] : 'var(--color-ink-3)'
 
                       const isSelected = selectedId === node.equipmentId
@@ -455,10 +442,10 @@ export function UnifilarView(): JSX.Element {
 
                       const borderColor = isSelected || isHighlighted
                         ? ACCENT
-                        : isHovered ? 'var(--color-ink-3)' : 'var(--color-line-strong)'
+                        : isHovered ? 'var(--color-line-strong)' : 'var(--color-line)'
 
                       const name = plainName(eq, node.label).replace(/^Chiller /, 'Enfriador ')
-                      const label = truncateText(plainShort(eq, node.label).replace(/^Chiller /, 'Enfriador '), 19)
+                      const label = plainShort(eq, node.label).replace(/^Chiller /, 'Enfriador ')
                       const reading = advanced && kw != null
                         ? metric === 'cost' && marginalPrice != null
                           ? `${fmtPEN(kw * marginalPrice)}/h`
@@ -518,7 +505,7 @@ export function UnifilarView(): JSX.Element {
                             width={ln.width}
                             height={ln.height}
                             rx={12}
-                            fill={dimmed ? 'var(--color-bg)' : 'var(--color-panel-solid)'}
+                            fill="var(--color-panel-solid)"
                             stroke={borderColor}
                             strokeWidth={isSelected ? 1.8 : isHovered ? 1.5 : 1.15}
                           />
@@ -529,7 +516,7 @@ export function UnifilarView(): JSX.Element {
                             width={3}
                             height={ln.height - 18}
                             rx={1.5}
-                            fill={isActive ? heatColor : groupAccent}
+                            fill={loadFill}
                             fillOpacity={dimmed ? 0.38 : 1}
                           />
 
@@ -550,21 +537,19 @@ export function UnifilarView(): JSX.Element {
                             y={ln.y + 16}
                           />
 
-                          <text
+                          <foreignObject
                             x={ln.x + 45}
-                            y={reading ? ln.y + 20 : ln.cy}
-                            dominantBaseline={reading ? undefined : 'central'}
-                            fill={dimmed ? 'var(--color-ink-2)' : 'var(--color-ink)'}
-                            fontSize={15}
-                            fontWeight={600}
+                            y={ln.y}
+                            width={ln.width - 57}
+                            height={ln.height}
+                            aria-hidden="true"
+                            pointerEvents="none"
                           >
-                            {label}
-                          </text>
-                          {reading && (
-                            <text x={ln.x + 45} y={ln.y + 40} fill="var(--color-ink-2)" fontSize={15} className="num">
-                              {reading}
-                            </text>
-                          )}
+                            <div className="flex h-full flex-col justify-center text-[15px] leading-5">
+                              <span className={`truncate font-semibold ${dimmed ? 'text-ink-2' : 'text-ink'}`}>{label}</span>
+                              {reading && <span className="num truncate text-ink-2">{reading}</span>}
+                            </div>
+                          </foreignObject>
 
                           {isSelected && (
                             <circle cx={ln.x + ln.width - 9} cy={ln.y + 9} r={3} fill={ACCENT} />

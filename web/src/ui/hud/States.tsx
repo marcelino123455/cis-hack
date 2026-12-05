@@ -27,8 +27,8 @@ export function ErrorState() {
           <motion.div
             initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="hud-panel pointer-events-auto w-full max-w-[420px] border border-line bg-panel-solid bg-none p-7 text-center shadow-[0_20px_50px_-22px_rgb(31_41_46/0.25)]"
-            style={{ borderRadius: 24 }}
+            className="hud-panel pointer-events-auto w-full max-w-[420px] border border-line bg-panel-solid bg-none p-7 text-center shadow-[var(--shadow-glass)]"
+            style={{ borderRadius: 18 }}
           >
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-[14px] border border-[rgb(180_83_9/0.28)] bg-[rgb(180_83_9/0.10)] text-warn"><WifiOff size={21} /></span>
             <h2 className="mt-5 text-[20px] font-semibold tracking-[-0.02em] text-ink">No pudimos cargar los datos</h2>
@@ -39,7 +39,7 @@ export function ErrorState() {
             <button
               type="button" onClick={retryLoad} autoFocus
               style={{ background: 'var(--gradient-zeia)' }}
-              className="mt-6 inline-flex h-11 items-center gap-2 rounded-[13px] px-5 text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.28)] transition-all hover:brightness-95 active:scale-[0.98]"
+              className="hud-pressable mt-6 inline-flex h-11 items-center gap-2 rounded-[12px] px-5 text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96]"
             >
               <RotateCcw size={16} strokeWidth={2.4} /> Reintentar
             </button>

@@ -37,3 +37,6 @@ data/raw/*
 
 # Vercel (enlace local del proyecto)
 .vercel
+
+# Entregables con datos reales (demo, láminas, capturas): confidenciales, nunca se versionan
+entrega-real/

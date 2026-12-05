@@ -51,15 +51,15 @@ export function ChartEditorModal({ initial, storeKey, onClose }: { initial: BiCh
   const reset = () => { setRevision(++activeRevision.current); setValue(initial); store(initial, storeKey) }
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-label="Editar gráfico"
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[6px]" role="dialog" aria-modal="true" aria-label="Editar gráfico"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="flex max-h-[92vh] w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl bg-[#F5F6F9] shadow-2xl">
-        <header className="flex items-center justify-between border-b border-line px-5 py-3">
+      <div className="flex max-h-[92vh] w-full max-w-[1200px] flex-col overflow-hidden rounded-[18px] border border-line bg-bg shadow-[0_24px_60px_-20px_rgb(31_41_46/0.35)]">
+        <header className="flex items-center justify-between border-b border-line bg-panel-solid px-5 py-3.5">
           <div>
-            <h2 className="text-[16px] font-medium text-ink">Editar gráfico</h2>
+            <h2 className="text-[16px] font-semibold text-ink">Editar gráfico</h2>
             <p className="text-[13px] text-ink-2">Los cambios se guardan solos en «Mi tablero».</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-lg p-2 text-ink-2 hover:bg-ink/5 hover:text-ink">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-[10px] text-ink-2 transition-colors duration-150 hover:bg-ink/[0.07] hover:text-ink">
             <X size={18} />
           </button>
         </header>

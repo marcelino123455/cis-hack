@@ -76,9 +76,9 @@ export function FindingsList() {
               onMouseEnter={() => useUI.getState().hover(finding.equipmentIds[0] ?? null)}
               onMouseLeave={() => useUI.getState().hover(null)}
               className={cx(
-                'hud-card hud-card-hover group flex min-h-[72px] w-full items-center gap-3 rounded-[14px] border px-4 py-3.5 text-left shadow-[0_2px_10px_-4px_rgb(31_41_46/0.08)]',
+                'hud-card hud-card-hover group flex min-h-[72px] w-full items-center gap-3 rounded-[14px] border px-4 py-3.5 text-left shadow-[var(--shadow-card)]',
                 i === 0
-                  ? 'border-[rgb(11_143_124/0.35)] bg-[rgb(56_229_196/0.08)] hover:bg-[rgb(56_229_196/0.14)]'
+                  ? 'border-[rgb(9_121_106/0.32)] bg-[rgb(56_229_196/0.08)] hover:bg-[rgb(56_229_196/0.14)]'
                   : 'border-line bg-panel-solid hover:border-line-strong hover:bg-bg',
               )}
             >
@@ -117,9 +117,9 @@ function SavingsCard({ finding }: { finding: Finding }) {
   return (
     <section
       className={cx(
-        'rounded-[14px] border px-4 py-3.5 shadow-[0_2px_12px_-4px_rgb(31_41_46/0.08)]',
+        'rounded-[14px] border px-4 py-3.5 shadow-[var(--shadow-card)]',
         direct
-          ? 'border-[rgb(11_143_124/0.28)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff]'
+          ? 'border-[rgb(9_121_106/0.26)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff]'
           : 'border-line bg-panel-solid',
       )}
       aria-label="Ahorro estimado"
@@ -313,7 +313,7 @@ export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
       <div className="hud-scroll min-h-0 flex-1">
         <div className="flex flex-col gap-3.5 px-4 pb-4 pt-2.5">
           <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={closeFinding} className="hud-pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-1 text-[14px] font-medium text-ink-2 hover:text-ink">
+            <button type="button" onClick={closeFinding} className="hud-pressable -ml-1.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-2 text-[14px] font-medium text-ink-2 hover:bg-ink/[0.06] hover:text-ink">
               <ArrowLeft size={16} aria-hidden="true" /> {openedFromAttention ? 'Volver' : 'Recomendaciones'}
             </button>
             <div className="flex gap-1">
@@ -371,13 +371,13 @@ export function FindingDetail({ finding, m }: { finding: Finding; m: Model }) {
             if (!finding.equipmentIds.length) ui.flyTo('building')
           }}
           style={{ background: 'var(--gradient-zeia)' }}
-          className="hud-pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[12px] px-3 text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.26)] hover:brightness-95"
+          className="hud-pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[12px] px-3 text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96]"
         >
           <Eye size={16} aria-hidden="true" /> Ver en el edificio
         </button>
         <button
           type="button" onClick={() => askAbout(finding)}
-          className="hud-pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[12px] border border-line bg-ink/[0.06] px-3 text-[14px] font-medium text-ink hover:bg-ink/[0.11]"
+          className="hud-pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[12px] border border-line bg-panel-solid px-3 text-[14px] font-medium text-ink shadow-[var(--shadow-card)] hover:border-line-strong hover:bg-bg"
         >
           <MessageCircle size={16} aria-hidden="true" /> Preguntar
         </button>

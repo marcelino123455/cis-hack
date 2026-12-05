@@ -309,7 +309,7 @@ export function UnifilarView(): JSX.Element {
                   type="button"
                   onClick={clearHighlight}
                   title="Quitar resaltado"
-                  className="inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-volt/40 bg-volt-fill/20 px-2.5 py-0.5 text-[13px] font-medium text-ink transition-colors hover:bg-volt-fill/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                  className="inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-volt/35 bg-volt-fill/18 px-3 py-1 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-volt-fill/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
                 >
                   <span className="max-w-[180px] truncate">{highlightLabel}</span>
                   <X className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -573,7 +573,7 @@ export function UnifilarView(): JSX.Element {
                   exit={{ opacity: 0 }}
                   transition={{ duration: reducedMotion ? 0.05 : 0.14 }}
                   style={{ left: tooltipLeft, top: tooltipTop }}
-                  className="pointer-events-none absolute z-30 w-[calc(100%-24px)] max-w-[280px] rounded-[14px] border border-line-strong bg-panel-solid p-3 shadow-[0_6px_18px_rgb(31_41_46_/_0.18)]"
+                  className="pointer-events-none absolute z-30 w-[calc(100%-24px)] max-w-[280px] rounded-[14px] border border-line-strong bg-panel-solid p-3.5 shadow-[var(--shadow-pill)]"
                 >
                   <p className="text-[15px] font-semibold text-ink">
                     {plainName(hoveredEquipment).replace(/^Chiller /, 'Enfriador ')}

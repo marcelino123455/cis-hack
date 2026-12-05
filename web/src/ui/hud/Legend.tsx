@@ -37,12 +37,12 @@ export function Legend() {
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: -8, scale: 0.96 }}
           transition={{ duration: 0.2 }}
-          className="hud-pill pointer-events-auto flex h-10 max-w-[300px] items-center gap-2 rounded-[14px] border border-[rgb(11_143_124/0.35)] bg-panel pl-3.5 pr-1.5 text-[13.5px] text-volt shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)]"
+          className="hud-pill pointer-events-auto flex h-10 max-w-[300px] items-center gap-2 rounded-[14px] border border-[rgb(9_121_106/0.35)] bg-panel pl-3.5 pr-1.5 text-[13.5px] text-volt shadow-[var(--shadow-pill)]"
         >
           <span
             aria-hidden="true"
             className="hud-dot-live h-2 w-2 shrink-0 rounded-full bg-volt-fill ring-1 ring-volt/30"
-            style={{ ['--pulse' as string]: 'rgb(11 143 124 / 0.45)' }}
+            style={{ ['--pulse' as string]: 'rgb(9 121 106 / 0.42)' }}
           />
           <span className="min-w-0 truncate font-medium" title={label ?? undefined}>
             {label ?? `${ids.length} equipos resaltados`}
@@ -51,7 +51,7 @@ export function Legend() {
             type="button"
             onClick={clear}
             aria-label="Quitar resaltado"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-volt/85 transition-colors hover:bg-[rgb(11_143_124/0.12)] hover:text-volt"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-volt transition-colors duration-150 hover:bg-[rgb(9_121_106/0.12)]"
           >
             <X size={15} />
           </button>

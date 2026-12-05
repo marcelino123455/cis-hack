@@ -16,31 +16,39 @@
 
   --color-bg: #f5f6f9;
   --color-bg-2: #eaf0f6;
-  --color-panel: rgb(255 255 255 / 0.9);
+  --color-panel: rgb(255 255 255 / 0.92);
   --color-panel-solid: #ffffff;
-  --color-line: rgb(31 41 46 / 0.10);
+  --color-line: rgb(31 41 46 / 0.11);
   --color-line-strong: rgb(31 41 46 / 0.22);
   --color-ink: #1f292e;
   --color-ink-2: #475569;
-  --color-ink-3: #64748b;
+  --color-ink-3: #5b6b7f;          /* texto secundario (AA: 5,45 sobre blanco, 5,04 sobre #f5f6f9, 4,75 sobre #eaf0f6) */
 
   /* marca Zeia (el nombre «volt» se conserva para no tocar todo el código) */
-  --color-volt: #0b8f7c;          /* teal profundo: texto, líneas, iconos (AA sobre blanco) */
-  --color-volt-fill: #38e5c4;     /* teal Zeia: rellenos, con texto #0f171b encima */
-  --color-volt-dim: #0e7490;      /* cian profundo */
+  --color-volt: #09796a;           /* teal profundo: texto, líneas, iconos (AA: 5,31 sobre blanco, 4,91 sobre #f5f6f9, 4,63 sobre #eaf0f6) */
+  --color-volt-fill: #38e5c4;      /* teal Zeia: rellenos, con texto #0f171b encima */
+  --color-volt-dim: #0e7490;       /* cian profundo (AA sobre blanco y #f5f6f9) */
   --color-zeia-blue: #046bd2;
   --gradient-zeia: linear-gradient(90deg, #00b7d7 0%, #38e5c4 100%);
   /* semánticos (versiones legibles sobre fondo claro) */
-  --color-save: #15803d;     /* ahorro */
-  --color-warn: #b45309;     /* atención */
-  --color-hot: #dc2626;      /* problema / dónde actuar */
-  --color-cool: #0891b2;     /* consumo bajo / frío */
+  --color-save: #15803d;           /* ahorro */
+  --color-warn: #b45309;           /* atención */
+  --color-hot: #dc2626;            /* problema / dónde actuar */
+  --color-cool: #0891b2;           /* consumo bajo / frío (solo rellenos y gráficos; para texto usar --color-cool-text) */
+  --color-cool-text: #0b7a96;      /* cian legible para texto (AA: 4,95 sobre #f5f6f9) */
   --color-hvac: #046bd2;
-  --color-light: #b7791f;
+  --color-light: #b7791f;          /* iluminación (solo rellenos y gráficos; para texto usar --color-light-text) */
+  --color-light-text: #9a6412;     /* ámbar legible para texto (AA: 4,99 sobre #f5f6f9) */
   --color-emerg: #7c3aed;
 
   --radius-card: 18px;
-  --shadow-glass: 0 1px 0 0 rgb(255 255 255 / 0.9) inset, 0 18px 50px -22px rgb(31 41 46 / 0.30);
+  --radius-inner: 14px;
+  --radius-control: 12px;
+  --shadow-glass: 0 1px 0 0 rgb(255 255 255 / 0.92) inset, 0 18px 46px -20px rgb(31 41 46 / 0.24);
+  --shadow-pill: 0 1px 0 0 rgb(255 255 255 / 0.88) inset, 0 10px 26px -12px rgb(31 41 46 / 0.20);
+  --shadow-card: 0 1px 2px rgb(31 41 46 / 0.04), 0 4px 12px -4px rgb(31 41 46 / 0.08);
+  --shadow-cta: 0 1px 0 0 rgb(255 255 255 / 0.35) inset, 0 8px 20px -10px rgb(9 121 106 / 0.36);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 :root { color-scheme: light; }
@@ -50,10 +58,24 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 .num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -0.01em; }
+
+/* Estados base consistentes en todas las vistas (incluidos modales y portales) */
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+button:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+:is(button, a, input, textarea, select, [tabindex], [role='tab'], [role='radio'], [role='slider']):focus-visible {
+  outline: 2px solid var(--color-volt);
+  outline-offset: 2px;
+}
 
 /* Vidrio: úsalo en TODOS los paneles flotantes */
 .glass {
@@ -67,5 +89,12 @@ body {
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: rgb(31 41 46 / 0.22); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(31 41 46 / 0.34); }
 ::-webkit-scrollbar-track { background: transparent; }
 ::selection { background: rgb(56 229 196 / 0.35); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
+}

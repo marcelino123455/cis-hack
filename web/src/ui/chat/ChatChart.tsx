@@ -56,14 +56,14 @@ export function ChatChart({ chart: original }: { chart: Chart }) {
   }
 
   return (
-    <figure className="mt-1 rounded-xl border border-line bg-white/60 p-3" aria-label={chart.spec.title}>
+    <figure className="mt-1 rounded-[14px] border border-line bg-panel-solid p-3 shadow-[var(--shadow-card)]" aria-label={chart.spec.title}>
       <div className="mb-2 flex items-start justify-between gap-2">
-        <figcaption className="text-[14px] font-medium leading-snug text-ink">{chart.spec.title}</figcaption>
+        <figcaption className="text-[14px] font-semibold leading-snug text-ink">{chart.spec.title}</figcaption>
         {canSwitch && (
-          <div className="flex shrink-0 rounded-[10px] border border-line p-0.5" role="group" aria-label="Tipo de gráfico">
+          <div className="flex shrink-0 rounded-[10px] border border-line bg-ink/[0.05] p-0.5" role="group" aria-label="Tipo de gráfico">
             {([['line', 'Líneas', LineChart], ['bar', 'Barras', BarChart3]] as const).map(([k, label, Icon]) => (
               <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} title={label}
-                className={`inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[13px] ${kind === k ? 'bg-ink/8 text-ink' : 'text-ink-2 hover:text-ink'}`}>
+                className={`inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-[13px] font-medium transition-colors duration-150 ${kind === k ? 'bg-panel-solid text-ink shadow-[0_1px_2px_rgb(31_41_46/0.10)]' : 'text-ink-2 hover:text-ink'}`}>
                 <Icon size={14} aria-hidden="true" /> {label}
               </button>
             ))}
@@ -83,18 +83,18 @@ export function ChatChart({ chart: original }: { chart: Chart }) {
           </span>
         ) : (
           <button type="button" onClick={add}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-white">
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-panel-solid px-3 text-[13px] font-medium text-ink transition-colors duration-150 hover:border-line-strong hover:bg-bg">
             <Plus size={14} aria-hidden="true" /> Añadir a mi tablero
           </button>
         )}
         <span className="flex flex-wrap items-center gap-3">
         
           <button type="button" onClick={edit}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-white">
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-panel-solid px-3 text-[13px] font-medium text-ink transition-colors duration-150 hover:border-line-strong hover:bg-bg">
             <Pencil size={14} aria-hidden="true" /> Editar
           </button>
 
-        <a href="/bi#tablero" className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+        <a href="/bi#tablero" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-volt-dim underline-offset-2 transition-colors duration-150 hover:text-ink hover:underline">
           <LayoutDashboard size={14} aria-hidden="true" /> Ver mi tablero
         </a>
         </span>

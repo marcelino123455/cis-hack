@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BarChart3, Box, Building2, Network, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, Building2, Mic, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import type { BiChartResponse, BiChartSpec } from '@shared/bi'
 import { measuredCostCopy } from '@shared/chartCopy'
 import type { Bill, Equipment, Summary } from '@shared/types'
 import { monthFacts, monthLongLabel, monthRangeDates, type MonthFacts } from '@shared/months'
+import { PILOT_SITE_ID, siteById } from '@shared/sites'
 import { api } from '../data/api'
-import { hrefToBuilding, readNavContext, writeMonthToUrl, type NavContext } from '../nav'
+import { hrefToBuilding, hrefToPortfolio, readNavContext, writeMonthToUrl, type Lens, type NavContext } from '../nav'
 import { fmtKw, fmtKwh, fmtNum, fmtPEN } from '../theme'
-import { Disclosure, Segmented, cx } from '../ui/hud/kit'
-import { BrandMark } from '../ui/hud/TopBar'
+import { Disclosure, Segmented, cx, useViewport } from '../ui/hud/kit'
+import { LensSelector } from '../ui/hud/TopBar'
 import '../ui/hud.css'
 import './bi.css'
 import { biApi } from './api'
@@ -28,10 +29,9 @@ const START: BiChartSpec = { title: 'Consumo por mes', equipmentIds: ['chiller-1
 const STORE_KEY = 'vatio-bi-tablero'
 type Saved = BiChartResponse & { key: string }
 type View = 'panorama' | 'ia' | 'tablero'
-type Lens = 'building' | 'unifilar' | 'bi'
 type ChartSlot = { result: BiChartResponse } | { error: string }
 const monthName = (month: string) => monthLongLabel(month).toLowerCase()
-const errorText = (error: unknown) => error instanceof Error ? error.message : 'No pudimos cargar el gráfico.'
+const CHART_ERROR = 'No pudimos cargar el gráfico. Puedes volver a intentarlo.'
 const specForMonth = (spec: BiChartSpec, month: string | null): BiChartSpec => ({
   ...spec,
   ...(month && spec.groupBy !== 'month' ? monthRangeDates(month) : { startDate: undefined, endDate: undefined }),
@@ -106,7 +106,7 @@ function ChartCard({ result, context, onEdit, onRemove, compact, title }: {
         <div className="flex flex-wrap gap-1">
           <button type="button" onClick={onEdit} className="bi-quiet-button">
             {onRemove ? <SlidersHorizontal size={14} /> : <Sparkles size={14} />}
-            {onRemove ? 'Editar' : 'Pregúntale a Vatio'}
+            {onRemove ? 'Editar' : 'Abrir en el analizador'}
           </button>
           {onRemove && <button type="button" onClick={onRemove} className="bi-quiet-button"><X size={14} /> Quitar</button>}
         </div>
@@ -121,10 +121,16 @@ function SectionTitle({ children }: { children: ReactNode }) {
 
 export default function BiApp() {
   const [entry] = useState(readNavContext)
+  const site = siteById(entry.siteId) ?? siteById(PILOT_SITE_ID)!
+  const { w } = useViewport()
+  const compact = w <= 540
+  const compactActions = compact || (w > 800 && w < 1080)
   const [month, setMonth] = useState<string | null>(entry.month ?? null)
   const [details, setDetails] = useState<{ summary: Summary; bills: Bill[]; facts: MonthFacts[] }>()
-  const [detailsError, setDetailsError] = useState('')
+  const [detailsError, setDetailsError] = useState(false)
   const [equipment, setEquipment] = useState<Equipment[] | null>(null)
+  const [equipmentError, setEquipmentError] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [ia, setIa] = useState<boolean>()
   const [monthly, setMonthly] = useState<ChartSlot>()
   const [periodCharts, setPeriodCharts] = useState<{ month: string | null; slots: ChartSlot[] }>()
@@ -141,8 +147,14 @@ export default function BiApp() {
   const [undo, setUndo] = useState<{ item: Saved; index: number } | null>(null)
   const [view, setViewState] = useState(() => readView(entry))
   const scroller = useRef<HTMLDivElement>(null)
+  const analyzerHeading = useRef<HTMLHeadingElement>(null)
   const initialized = useRef(false)
   const restoreMonth = useRef<(month: string | null) => void>(setMonth)
+  const focusAnalyzer = () => requestAnimationFrame(() => {
+    const input = scroller.current?.querySelector<HTMLTextAreaElement>('[data-bi-input]:enabled')
+    if (input) input.focus()
+    else analyzerHeading.current?.focus()
+  })
 
   const setView = (next: View) => {
     const hash = next === 'panorama' && !entry.equipmentIds?.length ? '' : `#${next}`
@@ -161,26 +173,33 @@ export default function BiApp() {
     setCurrentError('')
     void biApi.spec(spec, request.signal).then((result) => {
       if (!request.signal.aborted) setCurrent(result)
-    }).catch((error: unknown) => {
-      if (!request.signal.aborted) { setCurrent(null); setCurrentError(errorText(error)) }
+    }).catch(() => {
+      if (!request.signal.aborted) { setCurrent(null); setCurrentError(CHART_ERROR) }
     }).finally(() => {
       if (!request.signal.aborted) setCurrentBusy(false)
     })
   }
 
   useEffect(() => {
-    document.title = 'Vatio · Tablero de energía'
     const controller = new AbortController()
     let active = true
+    setDetailsError(false)
+    setEquipmentError(false)
+    setMonthly((previous) => previous && 'result' in previous ? previous : undefined)
     void Promise.all([api.summary(), api.bills()]).then(([summary, bills]) => {
       if (active) setDetails({ summary, bills, facts: monthFacts(bills, summary.money.fxPENperUSD) })
-    }).catch(() => { if (active) setDetailsError('No pudimos cargar los recibos de la tienda.') })
+    }).catch(() => { if (active) setDetailsError(true) })
     void api.catalog().then((catalog) => {
       if (active) setEquipment(catalog.equipment.filter((item) => item.measured && item.kind !== 'transfer'))
-    }).catch(() => { if (active) setEquipment([]) })
+    }).catch(() => { if (active) setEquipmentError(true) })
     void biApi.health().then((health) => { if (active) setIa(health.ia) })
-    void biApi.spec(PANORAMA[0], controller.signal).then((result) => setMonthly({ result }))
-      .catch((error: unknown) => { if (active) setMonthly({ error: errorText(error) }) })
+    void biApi.spec(PANORAMA[0], controller.signal).then((result) => { if (active) setMonthly({ result }) })
+      .catch(() => { if (active) setMonthly({ error: CHART_ERROR }) })
+    return () => { active = false; controller.abort() }
+  }, [loadAttempt])
+
+  useEffect(() => {
+    document.title = 'Vatio · Tablero de energía'
     const onPop = () => {
       const context = readNavContext()
       const next = context.month ?? null
@@ -194,13 +213,11 @@ export default function BiApp() {
       if (location.hash !== '#ia') history.pushState(null, '', '#ia')
       setViewState('ia')
       scroller.current?.scrollTo(0, 0)
-      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-bi-input]')?.focus())
+      focusAnalyzer()
     }
     window.addEventListener('popstate', onPop)
     window.addEventListener('keydown', onKey)
     return () => {
-      active = false
-      controller.abort()
       currentRequest.current?.abort()
       initialized.current = false
       window.removeEventListener('popstate', onPop)
@@ -221,14 +238,15 @@ export default function BiApp() {
       const scoped = specForMonth(spec, month)
       return spec.groupBy === 'hourOfDay' ? { ...scoped, days: entry.dayType ?? undefined } : scoped
     })
+    setPeriodCharts(undefined)
     void Promise.all(specs.map(async (spec): Promise<ChartSlot> => {
       try { return { result: await biApi.spec(spec, controller.signal) } }
-      catch (error) { return { error: errorText(error) } }
+      catch { return { error: CHART_ERROR } }
     })).then((slots) => {
       if (!controller.signal.aborted) setPeriodCharts({ month, slots })
     })
     return () => controller.abort()
-  }, [month, entry.dayType])
+  }, [month, entry.dayType, loadAttempt])
 
   useEffect(() => {
     if (initialized.current || !equipment || view !== 'ia') return
@@ -248,7 +266,7 @@ export default function BiApp() {
   useEffect(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)) } catch { /* Sin almacenamiento. */ } }, [saved])
   useEffect(() => { if (!undo) return; const timer = setTimeout(() => setUndo(null), 6000); return () => clearTimeout(timer) }, [undo])
 
-  const context: NavContext = { ...entry, month }
+  const context: NavContext = { ...entry, siteId: site.id, month }
   const changeMonth = (next: string | null, animate: boolean, writeUrl = true) => {
     if (next === month) return
     setAnimateMonth(animate)
@@ -300,36 +318,43 @@ export default function BiApp() {
     if (editingKey === key) setEditingKey(null)
     setSaved((items) => items.filter((item) => item.key !== key))
   }
+  const equipmentId = view === 'ia' ? current?.chart.spec.equipmentIds[0] ?? entry.equipmentId : entry.equipmentId
+  const visibleContext = { ...context, equipmentId }
   const navigate = (lens: Lens) => {
-    if (lens === 'bi') return
-    const equipmentId = view === 'ia' ? current?.chart.spec.equipmentIds[0] ?? entry.equipmentId : entry.equipmentId
-    const href = hrefToBuilding({ month, equipmentId, dayType: entry.dayType })
-    location.assign(lens === 'unifilar' ? `${href}&view=unifilar` : href)
+    if (lens !== 'bi') location.assign(hrefToBuilding(visibleContext, { view: lens }))
   }
+  const voiceHref = hrefToBuilding(visibleContext, { assistant: 'voice' })
+  const retryLoading = () => setLoadAttempt((attempt) => attempt + 1)
+  const failedSpec = currentError ? requestedSpec.current : undefined
 
   const fact = details?.facts.find((item) => item.month === month)
   const bill = details?.bills.find((item) => item.month === month)
   const slots = [monthly, ...PANORAMA.slice(1).map((_, index) => periodCharts?.month === month ? periodCharts.slots[index] : undefined)]
   return (
     <div ref={scroller} className="hud-root bi-root h-full w-full overflow-y-auto bg-bg">
-      <header className="bi-header">
+      <header className="bi-header" onKeyDown={(event) => {
+        if (event.key.toLowerCase() !== 'v' || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        location.assign(voiceHref)
+      }}>
         <div className="bi-shell bi-header-row">
           <div className="bi-brand">
-            <BrandMark size={28} />
-            <span className="font-semibold tracking-tight text-ink">Vatio</span>
-            {details && <span className="bi-site"><Building2 size={14} aria-hidden="true" />{details.summary.site.name}</span>}
+            <a href={hrefToPortfolio(visibleContext)} className="bi-quiet-button min-w-11 shrink-0" style={{ minHeight: 44 }}
+              aria-label="Volver a todas mis tiendas" title="Mis tiendas">
+              <ArrowLeft size={16} aria-hidden="true" /> <span className={cx(compact && 'sr-only')}>Mis tiendas</span>
+            </a>
+            <span className="bi-site"><Building2 size={14} aria-hidden="true" />{site.name}</span>
           </div>
-          <Segmented<Lens> id="bi-lens" ariaLabel="Vista" value="bi" onChange={navigate}
-            options={[
-              { value: 'building', label: <><Box size={14} aria-hidden="true" />Edificio 3D</> },
-              { value: 'unifilar', label: <><Network size={14} aria-hidden="true" />Diagrama</> },
-              { value: 'bi', label: <><BarChart3 size={14} aria-hidden="true" />Tablero</> },
-            ]} />
-          <button type="button" onClick={() => setView(view === 'ia' ? 'panorama' : 'ia')}
-            className="bi-ask" aria-pressed={view === 'ia'} title="Pregúntale a Vatio ( / )">
-            <Sparkles size={15} aria-hidden="true" /> <span>Pregúntale a Vatio</span>
-            <kbd className="kbd" aria-hidden="true">/</kbd>
-          </button>
+          <LensSelector id="bi-lens" view="bi" onChange={navigate} />
+          <div className="flex items-center justify-end gap-2">
+            <a href={voiceHref} className="bi-ask min-w-11" style={{ minHeight: 44 }} aria-keyshortcuts="V" title="Hablar en el edificio 3D (V desde la barra superior)">
+              <Mic size={15} aria-hidden="true" /> <span className={cx(compactActions && 'sr-only')}>Hablar</span>
+              {w >= 1200 && <kbd className="kbd" aria-hidden="true">V</kbd>}
+            </a>
+            <a href={hrefToBuilding(visibleContext, { assistant: 'chat' })} className="bi-ask min-w-11" style={{ minHeight: 44 }} title="Abrir el chat de Vatio en el edificio 3D">
+              <Sparkles size={15} aria-hidden="true" /> <span className={cx(compactActions && 'sr-only')}>Pregúntale a Vatio</span>
+            </a>
+          </div>
         </div>
       </header>
 
@@ -337,10 +362,23 @@ export default function BiApp() {
         <div className="bi-heading">
           <h1>Tablero de energía</h1>
           <Segmented<View> id="bi-view" role="tablist" ariaLabel="Vistas del tablero" value={view} onChange={setView}
-            options={[{ value: 'panorama', label: 'Panorama' }, { value: 'tablero', label: 'Mi tablero' }]} />
+            options={[
+              { value: 'panorama', label: 'Panorama' },
+              { value: 'ia', label: 'Analizador', title: 'Crear o ajustar gráficos (/)' },
+              { value: 'tablero', label: 'Mi tablero' },
+            ]} />
         </div>
-        <MonthStrip facts={details?.facts ?? []} month={month} ready={!!monthly} onChange={changeMonth} />
-        {detailsError && <p role="status" className="bi-status">{detailsError}</p>}
+        {compact && <p className="text-[13px] text-ink-2">{site.name}</p>}
+        {!site.connected && <p className="bi-status">Tienda de demostración. El tablero usa datos de Centro Cívico.</p>}
+        <MonthStrip facts={details?.facts ?? []} month={month} ready={!!details} onChange={changeMonth} />
+        <p role="status" className="text-[13px] text-ink-2">{month ? `Mostrando ${monthName(month)}` : 'Todo el periodo'}</p>
+        {detailsError ? (
+          <div className="bi-status">
+            <p role="status">No pudimos cargar el resumen y los recibos de la tienda.</p>
+            <button type="button" className="bi-text-button" onClick={retryLoading}>Reintentar</button>
+          </div>
+        ) : !details && <p role="status" className="bi-status">Cargando el resumen y los recibos…</p>}
+        {view !== 'panorama' && details?.facts.length === 0 && <p role="status" className="bi-status">Todavía no hay recibos para esta tienda.</p>}
 
         {view === 'panorama' && (
           <section aria-label="Panorama de la tienda" className="bi-panorama">
@@ -351,7 +389,7 @@ export default function BiApp() {
                   bills={details.bills}
                   fx={details.summary.money.fxPENperUSD}
                   month={month}
-                  ready={!!monthly}
+                  ready
                   onChange={changeMonth}
                 />
                 <div key={month ?? 'all'} className={cx('min-w-0', animateMonth && 'bi-period-enter')}>
@@ -365,11 +403,12 @@ export default function BiApp() {
                 const title = index !== 0 && month ? `${base} · ${monthName(month)}` : base
                 return slot && 'result' in slot
                   ? <div key={`${index}-${index === 0 ? 'all' : month}`} className={cx('min-w-0', animateMonth && index !== 0 && 'bi-period-enter')}>
-                    <ChartCard result={slot.result} title={title} context={context} onEdit={() => openInAnalyzer(slot.result, null)} />
+                    <ChartCard result={slot.result} title={title} context={context} onEdit={() => { openInAnalyzer(slot.result, null); focusAnalyzer() }} />
                   </div>
                   : <div key={index} className="glass bi-chart-card">
                     <h3>{title}</h3>
                     <p role="status" className="bi-status">{slot?.error ?? 'Cargando el gráfico…'}</p>
+                    {slot && <button type="button" className="bi-text-button" onClick={retryLoading}>Reintentar cargar {base.toLowerCase()}</button>}
                   </div>
               })}
             </div>
@@ -377,11 +416,18 @@ export default function BiApp() {
         )}
 
         <div hidden={view !== 'ia'} className="bi-workspace">
-          <SectionTitle>Analizador</SectionTitle>
+          <h2 ref={analyzerHeading} tabIndex={-1} className="mb-4 text-[20px] font-semibold tracking-tight text-ink">Analizador</h2>
+          {equipmentError && (
+            <div className="bi-status">
+              <p role="status">No pudimos cargar la lista de equipos.</p>
+              <button type="button" className="bi-text-button" onClick={retryLoading}>Reintentar</button>
+            </div>
+          )}
           <Analyzer value={current} onValue={updateAnalyzer} editingSaved={!!editingKey} revision={revision}
             loading={currentBusy} loadError={currentError} context={context}
             onSave={saveCurrent} onNew={() => { setEditingKey(null); loadAnalyzer(START) }}
             equipment={equipment ?? []} ia={ia} />
+          {failedSpec && <button type="button" className="bi-text-button" onClick={() => loadAnalyzer(failedSpec)}>Reintentar cargar el gráfico</button>}
         </div>
 
         {view === 'tablero' && (
@@ -389,12 +435,12 @@ export default function BiApp() {
             <SectionTitle>Mi tablero</SectionTitle>
             {saved.length === 0 ? (
               <div className="glass p-6 text-[14px] text-ink-2">
-                Aún no hay gráficos guardados. <button type="button" className="bi-text-button" onClick={() => setView('ia')}>Crear un gráfico</button>
+                Aún no hay gráficos guardados. <button type="button" className="bi-text-button" onClick={() => { setView('ia'); focusAnalyzer() }}>Crear un gráfico</button>
               </div>
             ) : (
               <div className="bi-chart-grid bi-saved-grid">
                 {saved.map((item) => <ChartCard key={item.key} result={item} context={context} compact
-                  onEdit={() => openInAnalyzer(item, item.key)} onRemove={() => remove(item.key)} />)}
+                  onEdit={() => { openInAnalyzer(item, item.key); focusAnalyzer() }} onRemove={() => remove(item.key)} />)}
               </div>
             )}
           </section>

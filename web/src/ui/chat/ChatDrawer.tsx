@@ -12,10 +12,11 @@ import {
   X,
 } from 'lucide-react'
 import { useUI } from '../../store'
-import { useDataset } from '../../data/useDataset'
+import { selectMonth, useDataset } from '../../data/useDataset'
+import { monthLongLabel } from '@shared/months'
 import { EXPLAIN_SIMPLER } from '@shared/chatPrompts'
 import { findingTitle } from '@shared/findingCopy'
-import { Disclosure } from '../hud/kit'
+import { Chip, Disclosure } from '../hud/kit'
 import { plainShort } from '../plainNames'
 import { useChatStore } from './chatStore'
 import { useVoice } from '../../voice/voiceStore'
@@ -157,7 +158,7 @@ function MessageItem({
     return (
       <div className="flex justify-end">
         <div className="max-w-[84%] rounded-2xl rounded-br-[6px] [background:var(--gradient-zeia)] px-3.5 py-2 text-[15px] leading-[1.48] text-[#0f171b]">
-          {message.content}
+          <span className="sr-only">Tú. </span>{message.content}
         </div>
       </div>
     )
@@ -174,12 +175,14 @@ function MessageItem({
   const thinkingLabel = message.tools.length === 0 ? 'Vatio está pensando…' : 'Vatio está analizando los datos…'
 
   const suggestions = message.suggestions.slice(0, 3)
+  const stopped = !message.streaming && !message.completed && !message.error
   const sources = message.completed && !message.error ? [
     ...new Set(message.tools.flatMap(({ source, status }) => status === 'ok' && source ? [source] : [])),
   ] : []
 
   return (
     <div className="mr-3 space-y-2 rounded-2xl rounded-bl-[6px] border border-line bg-panel-solid px-3.5 py-2.5">
+      <span className="sr-only">Vatio. </span>
       <ToolStatusLine tools={message.tools} />
 
       {showThinking && (
@@ -206,7 +209,7 @@ function MessageItem({
                 type="button"
                 disabled={streamingGlobal}
                 onClick={() => onRetry(message.id)}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-ink/8 px-2.5 py-1 text-[14px] font-medium text-ink transition-colors hover:border-volt/50 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-ink/8 px-2.5 py-1 text-[14px] font-medium text-ink transition-colors hover:border-volt/50 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reintentar</span>
@@ -214,6 +217,14 @@ function MessageItem({
             </div>
           </div>
         </div>
+      )}
+
+      {stopped && (
+        <p className="text-[14px] text-ink-2">
+          Respuesta detenida.
+          {' '}
+          <button type="button" className="min-h-11 underline" disabled={streamingGlobal} onClick={() => onRetry(message.id)}>Reintentar</button>
+        </p>
       )}
 
       {sources.length > 0 && (
@@ -235,13 +246,13 @@ function MessageItem({
           type="button"
           disabled={streamingGlobal}
           onClick={() => onSuggestionClick(EXPLAIN_SIMPLER)}
-          className="inline-flex min-h-9 max-w-full cursor-pointer items-center rounded-full px-2.5 py-1 text-left text-[13px] leading-snug text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 max-w-full cursor-pointer items-center rounded-full px-2.5 py-1 text-left text-[13px] leading-snug text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
         >
           {EXPLAIN_SIMPLER}
         </button>
       )}
 
-      {isLast && !message.streaming && suggestions.length > 0 && (
+      {isLast && message.completed && suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {suggestions.map((item) => (
             <button
@@ -249,7 +260,7 @@ function MessageItem({
               type="button"
               disabled={streamingGlobal}
               onClick={() => onSuggestionClick(item)}
-              className="group inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-full border border-line-strong bg-ink/5 px-2.5 py-1 text-left text-[14px] leading-snug text-ink-2 transition-colors hover:border-volt/45 hover:bg-volt-fill/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
+              className="group inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-line-strong bg-ink/5 px-2.5 py-1 text-left text-[14px] leading-snug text-ink-2 transition-colors hover:border-volt/45 hover:bg-volt-fill/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>{item}</span>
               <ArrowUpRight
@@ -273,8 +284,10 @@ export function ChatDrawer(): JSX.Element {
   const setChatOpen = useUI((s) => s.setChatOpen)
   const selectedId = useUI((s) => s.selectedId)
   const activeFindingId = useUI((s) => s.activeFindingId)
+  const month = useUI((s) => s.month)
 
   const llm = useDataset((s) => s.llm)
+  const status = useDataset((s) => s.status)
   const byId = useDataset((s) => s.byId)
   const findings = useDataset((s) => s.findings)
 
@@ -283,10 +296,14 @@ export function ChatDrawer(): JSX.Element {
   const clearMessages = useChatStore((s) => s.clear)
 
   const [draft, setDraft] = useState('')
+  const visible = chatOpen && !voiceActive
+  const onMap = screen === 'map'
+  const waitingForSite = !onMap && (status === 'idle' || status === 'loading')
 
   const sendMessageRef = useRef<((text: string) => Promise<void>) | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
   const stickToBottomRef = useRef(true)
 
   // Abre el cajón automáticamente si ?chat=1 está en la URL (depuración)
@@ -301,7 +318,7 @@ export function ChatDrawer(): JSX.Element {
   // Atajo global "/": abre el cajón y enfoca el campo de texto
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || useVoice.getState().active) return
       if (isEditableTarget(e.target)) return
       e.preventDefault()
       useUI.getState().setChatOpen(true)
@@ -315,12 +332,25 @@ export function ChatDrawer(): JSX.Element {
 
   // Enfocar el textarea al abrir el cajón
   useEffect(() => {
-    if (!chatOpen) return
+    if (!visible) return
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      returnFocusRef.current = document.activeElement
+    }
     const timer = window.setTimeout(() => {
       textareaRef.current?.focus()
     }, 80)
     return () => window.clearTimeout(timer)
-  }, [chatOpen])
+  }, [visible])
+
+  const closeChat = () => {
+    setChatOpen(false)
+    requestAnimationFrame(() => {
+      const trigger = returnFocusRef.current
+      if (trigger?.isConnected && trigger.getClientRects().length && !trigger.closest('[inert]')) trigger.focus()
+      else document.querySelector<HTMLElement>('[data-vatio-chat-toggle]')?.focus()
+      returnFocusRef.current = null
+    })
+  }
 
   // Los botones «Preguntar a Vatio» del HUD dejan una pregunta lista en el store: se precarga y se enfoca el campo.
   const chatDraft = useUI((s) => s.chatDraft)
@@ -342,14 +372,14 @@ export function ChatDrawer(): JSX.Element {
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`
-  }, [draft, chatOpen])
+  }, [draft, visible])
 
   // Scroll automático mientras llegan mensajes o deltas (si el usuario sigue abajo)
   useEffect(() => {
     const el = listRef.current
     if (!el || !stickToBottomRef.current) return
     el.scrollTop = el.scrollHeight
-  }, [messages, chatOpen])
+  }, [messages, visible])
 
   // Pregunta desde fuera del cajón (vatio:ask usado por demo.tsx y ?ask=…)
   useEffect(() => {
@@ -375,7 +405,10 @@ export function ChatDrawer(): JSX.Element {
     stickToBottomRef.current = distanceFromBottom < 48
   }, [])
 
-  const stopStreaming = useCallback(() => abortChat(), [])
+  const stopStreaming = () => {
+    abortChat()
+    textareaRef.current?.focus()
+  }
 
   const sendMessage = useCallback(async (rawText: string, options?: { skipUserAdd?: boolean }) => {
     if (!rawText.trim() || chatBusy()) return
@@ -385,11 +418,11 @@ export function ChatDrawer(): JSX.Element {
   sendMessageRef.current = (text: string) => sendMessage(text)
 
   const handleSubmit = useCallback(() => {
-    if (!draft.trim() || streaming) return
+    if (!draft.trim() || chatBusy() || waitingForSite) return
     const text = draft
     setDraft('')
     void sendMessage(text)
-  }, [draft, streaming, sendMessage])
+  }, [draft, waitingForSite, sendMessage])
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -404,15 +437,17 @@ export function ChatDrawer(): JSX.Element {
   const handleRetry = useCallback(
     (failedAssistantId: string) => {
       const store = useChatStore.getState()
-      const prompt = store.lastPrompt
-      if (!prompt || store.streaming) return
-      store.removeMessage(failedAssistantId)
-      void sendMessage(prompt, { skipUserAdd: true })
+      const question = store.getRetryQuestion(failedAssistantId)
+      if (!question || store.streaming) return
+      if (question.latest) store.removeMessage(failedAssistantId)
+      textareaRef.current?.focus()
+      void sendMessage(question.text, { skipUserAdd: question.latest })
     },
     [sendMessage],
   )
 
-  const onMap = screen === 'map'
+  const lastMessage = messages.at(-1)
+  const periodLabel = month ? `Mostrando ${monthLongLabel(month).toLowerCase()}` : 'Todo el periodo'
   const latestCompletedId = messages.findLast(({ completed, error, content }) => completed && !error && content.trim())?.id
   const starterQuestions = onMap ? STARTER_QUESTIONS_MAP : STARTER_QUESTIONS_SITE
   const selectedEquipment = !onMap && selectedId ? byId[selectedId] : undefined
@@ -422,10 +457,22 @@ export function ChatDrawer(): JSX.Element {
 
   return (
     <AnimatePresence>
-      {chatOpen && !voiceActive && (
+      {visible && (
         <motion.aside
           key="vatio-chat-drawer"
+          id="vatio-chat-drawer"
           aria-label="Asesor de energía Vatio"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing
+              && !(event.target instanceof Element && event.target.closest('[aria-modal="true"]'))) {
+              event.preventDefault()
+              event.stopPropagation()
+              closeChat()
+            } else if (event.key === ' ' && event.target instanceof HTMLButtonElement) event.stopPropagation()
+          }}
+          onKeyUp={(event) => {
+            if (event.key === ' ' && event.target instanceof HTMLButtonElement) event.stopPropagation()
+          }}
           initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 28, scale: 0.99 }}
           animate={reducedMotion ? { opacity: 1 } : { opacity: 1, x: 0, scale: 1 }}
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.99 }}
@@ -446,7 +493,7 @@ export function ChatDrawer(): JSX.Element {
                 <h2 className="truncate text-[16px] font-semibold tracking-[-0.015em] text-ink">
                   Vatio
                 </h2>
-                {llm !== 'anthropic' && <span className="text-[13px] text-ink-2">Modo local</span>}
+                {llm === 'offline' && <span className="text-[13px] text-ink-2" title="Vatio puede responder preguntas básicas con los datos disponibles">Respuestas básicas</span>}
               </div>
             </div>
 
@@ -454,32 +501,55 @@ export function ChatDrawer(): JSX.Element {
               {messages.length > 0 && !streaming && (
                 <button
                   type="button"
-                  onClick={clearMessages}
+                  onClick={() => { clearMessages(); textareaRef.current?.focus() }}
                   title="Nueva conversación"
-                  aria-label="Nueva conversación"
-                  className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-ink-3 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                  aria-label="Borrar mensajes y empezar una conversación nueva"
+                  className="grid size-11 cursor-pointer place-items-center rounded-lg text-ink-3 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
               <button
                 type="button"
-                onClick={() => setChatOpen(false)}
-                title="Cerrar chat"
+                onClick={closeChat}
+                title="Cerrar chat (Esc)"
                 aria-label="Cerrar chat"
-                className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-ink-3 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                aria-keyshortcuts="Escape"
+                className="grid size-11 cursor-pointer place-items-center rounded-lg text-ink-3 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </header>
 
+          {!onMap && (
+            <div id="vatio-chat-period" className="flex min-h-11 shrink-0 items-center px-4">
+              {waitingForSite ? (
+                <span role="status" className="text-[13px] text-ink-2">Cargando los datos de la tienda…</span>
+              ) : month ? (
+                  <button type="button" className="hud-pressable min-h-11 rounded-full" disabled={streaming}
+                    aria-label={`${periodLabel}. Mostrar todo el periodo`} title="Mostrar todo el periodo"
+                    onClick={() => { selectMonth(null); textareaRef.current?.focus() }}>
+                    <Chip>{periodLabel}<X size={15} aria-hidden="true" /></Chip>
+                  </button>
+                ) : <Chip>{periodLabel}</Chip>}
+            </div>
+          )}
+
+          <span role="status" className="sr-only">
+            {lastMessage?.completed ? 'Vatio respondió. Puedes leer la respuesta en la conversación.'
+              : lastMessage?.role === 'assistant' && !lastMessage.streaming && !lastMessage.error ? 'Respuesta detenida.' : ''}
+          </span>
+
           {/* Lista de mensajes o estado vacío mínimo */}
           <div
             ref={listRef}
             onScroll={handleScroll}
             className="hud-scroll flex-1 bg-bg px-4 py-4"
-            aria-live="polite"
+            role="log"
+            aria-label="Conversación con Vatio"
+            aria-live="off"
+            tabIndex={messages.length > 0 ? 0 : undefined}
           >
             {messages.length === 0 ? (
               <div className="flex h-full flex-col justify-center gap-4 pb-6">
@@ -491,8 +561,9 @@ export function ChatDrawer(): JSX.Element {
                     <button
                       key={question}
                       type="button"
+                      disabled={waitingForSite}
                       onClick={() => void sendMessage(question)}
-                      className="hud-pressable group flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-ink/5 px-3.5 py-2.5 text-left text-[14px] leading-snug text-ink-2 hover:border-volt/40 hover:bg-volt-fill/[0.07] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                      className="hud-pressable group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-ink/5 px-3.5 py-2.5 text-left text-[14px] leading-snug text-ink-2 hover:border-volt/40 hover:bg-volt-fill/[0.07] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:opacity-50"
                     >
                       <span>{question}</span>
                       <ArrowUpRight
@@ -534,12 +605,14 @@ export function ChatDrawer(): JSX.Element {
               <textarea
                 ref={textareaRef}
                 rows={1}
+                maxLength={8000}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Pregúntale a Vatio…"
                 aria-label="Escribe tu pregunta para Vatio"
-                className="max-h-[120px] min-h-10 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
+                aria-describedby={onMap ? undefined : 'vatio-chat-period'}
+                className="max-h-[120px] min-h-11 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
               />
 
               {streaming ? (
@@ -548,7 +621,7 @@ export function ChatDrawer(): JSX.Element {
                   onClick={stopStreaming}
                   title="Detener respuesta"
                   aria-label="Detener respuesta"
-                  className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-strong bg-ink/8 px-2.5 text-[14px] font-medium text-ink transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+                  className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-strong bg-ink/8 px-2.5 text-[14px] font-medium text-ink transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
                 >
                   <Square className="h-3 w-3 fill-current" aria-hidden="true" />
                   <span>Detener</span>
@@ -557,10 +630,10 @@ export function ChatDrawer(): JSX.Element {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={!draft.trim()}
+                  disabled={!draft.trim() || waitingForSite}
                   title="Enviar pregunta"
                   aria-label="Enviar pregunta"
-                  className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl [background:var(--gradient-zeia)] text-[#0f171b] transition-[transform,filter,background-color] duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:[background:var(--color-bg-2)] disabled:text-ink-3"
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl [background:var(--gradient-zeia)] text-[#0f171b] transition-[transform,filter,background-color] duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt disabled:cursor-not-allowed disabled:[background:var(--color-bg-2)] disabled:text-ink-3"
                 >
                   <ArrowUp className="h-4 w-4 stroke-[2.25]" aria-hidden="true" />
                 </button>

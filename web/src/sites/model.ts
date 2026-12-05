@@ -29,11 +29,15 @@ export function rankedSites(portfolio: Portfolio): PortfolioSite[] {
 
 export const monthlyMoney = (amount: number) => `${fmtPEN(amount)}/mes`
 
-export function sourceLabel(site: PortfolioSite, pilotReady: boolean) {
-  return site.connected && pilotReady && !site.figures.illustrative ? 'Datos de muestra' : 'Cifras de demostración'
+/** De dónde salen las cifras conectadas de la tienda piloto: los datos reales del reto, la muestra anonimizada o nada aún. */
+export type PilotSource = 'processed' | 'sample' | null
+
+export function sourceLabel(site: PortfolioSite, pilotReady: PilotSource) {
+  if (!(site.connected && pilotReady && !site.figures.illustrative)) return 'Cifras de demostración'
+  return pilotReady === 'processed' ? 'Datos reales' : 'Datos de muestra'
 }
 
-export function siteLabel(site: PortfolioSite, pilotReady: boolean) {
+export function siteLabel(site: PortfolioSite, pilotReady: PilotSource) {
   return `${site.name}, puedes evitar ${fmtPEN(site.figures.avoidableMonthlyPEN)} al mes, nivel ${site.figures.level}. ${sourceLabel(site, pilotReady)}.`
 }
 

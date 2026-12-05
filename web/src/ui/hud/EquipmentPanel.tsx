@@ -187,7 +187,7 @@ function Body({ m, id }: { m: Model; id: string }) {
         <button
           type="button"
           onClick={() => openRelated(topRelated)}
-          className="hud-card hud-card-hover group flex min-h-[68px] w-full items-center gap-3 rounded-[14px] border border-[rgb(11_143_124/0.30)] bg-panel-solid px-4 py-3 text-left shadow-[0_2px_10px_-4px_rgb(31_41_46/0.08)] hover:bg-bg"
+          className="hud-card hud-card-hover group flex min-h-[68px] w-full items-center gap-3 rounded-[14px] border border-[rgb(9_121_106/0.28)] bg-panel-solid px-4 py-3 text-left shadow-[var(--shadow-card)] hover:bg-bg"
         >
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold leading-snug text-ink">{findingCopy(topRelated).title}</span>
@@ -283,7 +283,7 @@ function Body({ m, id }: { m: Model; id: string }) {
                         <ChevronRight size={13} className="text-ink-3" />
                       </span>
                     ))}
-                    <span className="rounded-lg border border-[rgb(11_143_124/0.30)] bg-[rgb(11_143_124/0.10)] px-2.5 py-1.5 text-[13px] font-medium leading-none text-volt">
+                    <span className="rounded-lg border border-[rgb(9_121_106/0.28)] bg-[rgb(9_121_106/0.10)] px-2.5 py-1.5 text-[13px] font-medium leading-none text-volt">
                       {plainShort(e)}
                     </span>
                   </div>
@@ -375,7 +375,7 @@ export function EquipmentPanel() {
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: 24, scale: 0.985 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="hud-panel pointer-events-auto absolute z-[25] flex flex-col overflow-hidden rounded-[18px] border border-line bg-panel bg-none shadow-[0_18px_46px_-22px_rgb(31_41_46/0.22)]"
+          className="hud-panel pointer-events-auto absolute z-[25] flex flex-col overflow-hidden rounded-[18px] border border-line bg-panel bg-none shadow-[var(--shadow-glass)]"
           style={{ right: EDGE, top, width: EQUIP_PANEL_W, maxWidth: `calc(100vw - ${EDGE * 2}px)`, maxHeight: `calc(100% - ${top + EDGE}px)` }}
         >
           {/* Cabecera */}
@@ -430,7 +430,7 @@ export function EquipmentPanel() {
                   type="button"
                   onClick={() => askAboutEquipment(displayName)}
                   style={{ background: 'var(--gradient-zeia)' }}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.26)] transition-[transform,filter] duration-150 hover:brightness-95 active:scale-[0.97]"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] transition-[transform,filter] duration-150 hover:brightness-[0.96] active:scale-[0.98]"
                 >
                   <MessageCircle size={16} strokeWidth={2.2} /> Preguntar sobre este equipo
                 </button>

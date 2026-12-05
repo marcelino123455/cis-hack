@@ -115,7 +115,7 @@ export function AttentionHeader() {
         <button
           type="button"
           onClick={() => setAttentionMode(true)}
-          className="hud-pill hud-pressable pointer-events-auto inline-flex h-11 items-center gap-2 rounded-[14px] border border-line bg-panel px-4 text-[14px] font-medium text-ink shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)] hover:bg-panel-solid"
+          className="hud-pill hud-pressable pointer-events-auto inline-flex h-11 items-center gap-2 rounded-[12px] border border-line bg-panel px-4 text-[14px] font-medium text-ink shadow-[var(--shadow-pill)] hover:border-line-strong hover:bg-panel-solid"
         >
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-hot" aria-hidden="true" />
           <Target size={15} className="shrink-0 text-hot" aria-hidden="true" />
@@ -136,8 +136,7 @@ export function AttentionHeader() {
       style={{ left: EDGE, right: narrow ? EDGE : undefined, top, maxWidth: narrow ? undefined : 680 }}
     >
       <div
-        className="inline-block max-w-full rounded-2xl px-1 py-0.5"
-        style={{ textShadow: '0 1px 12px rgb(255 255 255 / 0.92), 0 0 3px rgb(245 246 249 / 0.95)' }}
+        className="hud-scrim inline-block max-w-full px-4 py-2.5"
       >
         {veryNarrow && site && (
           <p className="mb-0.5 text-[13.5px] font-medium text-ink-2">{site.name}</p>
@@ -167,7 +166,7 @@ export function AttentionHeader() {
         </p>
       </div>
 
-      <div className="pointer-events-auto mt-3 flex flex-wrap items-center gap-2.5">
+      <div className="pointer-events-auto mt-2.5 flex flex-wrap items-center gap-2">
         {findingsCount > 0 && (
           <button
             type="button"
@@ -176,7 +175,7 @@ export function AttentionHeader() {
               setLeftOpen(true)
             }}
             style={{ background: 'var(--gradient-zeia)' }}
-            className="hud-pressable inline-flex h-11 items-center gap-2 rounded-[13px] px-4 text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.28)] hover:brightness-95"
+            className="hud-pressable inline-flex h-11 items-center gap-2 rounded-[12px] px-4 text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96]"
           >
             <ListChecks size={16} className="shrink-0" aria-hidden="true" />
             <span>
@@ -187,7 +186,7 @@ export function AttentionHeader() {
         <button
           type="button"
           onClick={() => setAttentionMode(false)}
-          className="hud-pill hud-pressable inline-flex h-11 items-center gap-2 rounded-[14px] border border-line bg-panel px-4 text-[14px] font-medium text-ink-2 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)] hover:bg-panel-solid hover:text-ink"
+          className="hud-pill hud-pressable inline-flex h-11 items-center gap-2 rounded-[12px] border border-line bg-panel px-4 text-[14px] font-medium text-ink-2 shadow-[var(--shadow-pill)] hover:border-line-strong hover:bg-panel-solid hover:text-ink"
         >
           <Eye size={16} className="shrink-0" aria-hidden="true" />
           <span>{veryNarrow ? 'Edificio' : 'Ver edificio completo'}</span>
@@ -197,7 +196,7 @@ export function AttentionHeader() {
           <button
             type="button"
             onClick={startBriefing}
-            className="hud-pill hud-pressable inline-flex h-11 items-center gap-2 rounded-[14px] border border-line bg-panel px-4 text-[14px] font-medium text-ink-2 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)] hover:bg-panel-solid hover:text-ink"
+            className="hud-pill hud-pressable inline-flex h-11 items-center gap-2 rounded-[12px] border border-line bg-panel px-4 text-[14px] font-medium text-ink-2 shadow-[var(--shadow-pill)] hover:border-line-strong hover:bg-panel-solid hover:text-ink"
           >
             <Play size={15} className="shrink-0" aria-hidden="true" />
             <span>{veryNarrow ? 'Resumen' : 'Resumen en 30 s'}</span>

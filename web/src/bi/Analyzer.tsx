@@ -66,8 +66,8 @@ type Msg =
 function Pill({ on, onClick, children, disabled, title }: { on: boolean; onClick: () => void; children: ReactNode; disabled?: boolean; title?: string }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on} title={title}
-      className={cx('min-h-10 rounded-xl px-2.5 text-[13px] disabled:opacity-35',
-        on ? 'bg-ink/8 text-ink ring-1 ring-inset ring-line' : 'text-ink-2 hover:bg-ink/5 hover:text-ink')}>
+      className={cx('min-h-10 rounded-[10px] px-3 text-[13px] font-medium transition-colors duration-150 disabled:opacity-35',
+        on ? 'bg-volt-fill/18 text-ink ring-1 ring-inset ring-volt/35' : 'text-ink-2 hover:bg-ink/[0.06] hover:text-ink')}>
       {children}
     </button>
   )
@@ -187,50 +187,50 @@ export function Analyzer({
 
         <div ref={list} className="bi-messages flex-1 space-y-3 overflow-y-auto bg-bg px-4 py-4" aria-live="polite">
           {msgs.length === 0 && (
-            <div className="text-[13px] leading-relaxed text-ink-2">
+            <div className="text-[13.5px] leading-relaxed text-ink-2">
               <p>Pide un gráfico sobre tu tienda.</p>
-              <div className="mt-3 flex flex-col gap-1.5">
+              <div className="mt-3 flex flex-col gap-2">
                 {starters.map((t) => (
                   <button key={t} type="button" disabled={locked} onClick={() => ask(t)}
-                    className="rounded-[10px] border border-line bg-panel-solid px-3 py-2 text-left text-[14px] text-ink-2 hover:border-line-strong hover:text-ink disabled:opacity-40">{t}</button>
+                    className="rounded-[12px] border border-line bg-panel-solid px-3.5 py-2.5 text-left text-[14px] text-ink-2 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-line-strong hover:text-ink disabled:opacity-40">{t}</button>
                 ))}
               </div>
             </div>
           )}
           {msgs.map((m) => m.role === 'user' ? (
-            <div key={m.id} className="ml-8 rounded-[14px] rounded-br-[4px] [background:var(--gradient-zeia)] px-3 py-2 text-[13px] text-[#0f171b]">{m.text}</div>
+            <div key={m.id} className="ml-8 rounded-[14px] rounded-br-[4px] [background:var(--gradient-zeia)] px-3.5 py-2 text-[14px] font-medium text-[#0f171b]">{m.text}</div>
           ) : m.role === 'event' ? (
-            <div key={m.id} className="text-center text-[13px] text-ink-2">{m.text}</div>
+            <div key={m.id} className="text-center text-[13px] text-ink-3">{m.text}</div>
           ) : (
-            <div key={m.id} className="mr-4 rounded-[14px] rounded-bl-[4px] border border-line bg-panel-solid px-3 py-2 text-[13px] leading-relaxed">
-              <p className="text-ink">{m.headline}</p>
+            <div key={m.id} className="mr-4 rounded-[14px] rounded-bl-[4px] border border-line bg-panel-solid px-3.5 py-2.5 text-[14px] leading-[1.56] shadow-[var(--shadow-card)]">
+              <p className="font-medium text-ink">{m.headline}</p>
               <p className="mt-1 text-ink-2">{m.text}</p>
               {value !== m.snapshot && (
-                <button type="button" onClick={() => restore(m.snapshot)} className="text-[13px] text-ink-2 underline-offset-2 hover:text-ink hover:underline">Volver a esta versión</button>
+                <button type="button" onClick={() => restore(m.snapshot)} className="mt-1 text-[13px] font-medium text-volt-dim underline-offset-2 hover:text-ink hover:underline">Volver a esta versión</button>
               )}
             </div>
           ))}
-          {busy && <div className="flex items-center gap-2 text-[13px] text-ink-2"><LoaderCircle size={14} className="animate-spin" />{busy}</div>}
-          {error && <div className="rounded-[10px] border border-hot/35 bg-hot/8 px-3 py-2 text-[13px] text-ink">{error}</div>}
+          {busy && <div className="flex items-center gap-2 text-[13.5px] text-ink-2"><LoaderCircle size={14} className="animate-spin text-volt" />{busy}</div>}
+          {error && <div className="rounded-[12px] border border-hot/35 bg-hot/8 px-3 py-2 text-[13.5px] text-ink">{error}</div>}
         </div>
 
-        <div className="border-t border-line p-3">
+        <div className="border-t border-line bg-panel-solid p-3">
           {msgs.length > 0 && !busy && (
             <div className="mb-2 flex gap-1.5 overflow-x-auto pb-0.5">
               {refine.map((t) => (
                 <button key={t} type="button" onClick={() => ask(t)}
-                  className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[14px] text-ink-2 hover:border-line-strong hover:text-ink">{t}</button>
+                  className="shrink-0 rounded-full border border-line bg-bg px-3 py-1 text-[13.5px] font-medium text-ink-2 transition-colors duration-150 hover:border-line-strong hover:bg-panel-solid hover:text-ink">{t}</button>
               ))}
             </div>
           )}
-          <form onSubmit={(e) => ask(prompt, e)} className="flex items-end gap-2 rounded-[12px] border border-line-strong bg-panel-solid p-1.5 focus-within:border-volt">
+          <form onSubmit={(e) => ask(prompt, e)} className="flex items-end gap-2 rounded-[12px] border border-line-strong bg-panel-solid p-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-volt focus-within:ring-2 focus-within:ring-volt/20">
             <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} disabled={locked} maxLength={500} rows={2} data-bi-input
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void ask(prompt) } }}
               aria-label="Pregúntale a Vatio"
               placeholder={msgs.length ? 'Pide un cambio…' : 'Pregúntale a Vatio…'}
               className="min-h-[40px] min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] text-ink outline-none placeholder:text-ink-3" />
             <button type="submit" disabled={locked || !prompt.trim()} aria-label="Enviar"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl [background:var(--gradient-zeia)] text-[#0f171b] disabled:opacity-25">
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] [background:var(--gradient-zeia)] text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96] disabled:opacity-30 disabled:shadow-none">
               {busy ? <LoaderCircle size={16} className="animate-spin" /> : <ArrowUp size={16} />}
             </button>
           </form>
@@ -245,22 +245,22 @@ export function Analyzer({
               <Segmented id="an-m" size="sm" ariaLabel="Qué medir" value={spec.metric} onChange={(metric) => edit({ metric })} options={METRICS} />
               <Segmented id="an-g" size="sm" ariaLabel="Cómo agrupar" value={spec.groupBy as BiGroupBy} onChange={(groupBy) => edit({ groupBy })} options={GROUPS} />
               <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more}
-                className={cx('inline-flex h-10 items-center gap-1 rounded-[8px] px-2.5 text-[13px]', more ? 'bg-ink/8 text-ink' : 'text-ink-2 hover:bg-ink/5')}>
-                Más ajustes <ChevronDown size={13} className={cx('transition-transform', more && 'rotate-180')} />
+                className={cx('inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium transition-colors duration-150', more ? 'bg-ink/[0.08] text-ink' : 'text-ink-2 hover:bg-ink/[0.06] hover:text-ink')}>
+                Más ajustes <ChevronDown size={13} className={cx('transition-transform duration-150', more && 'rotate-180')} />
               </button>
             </>)}
           </div>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button type="button" onClick={undo} disabled={!history.length || locked} title="Deshacer el último cambio"
-              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] text-ink-2 hover:bg-ink/5 disabled:opacity-30">
+              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-medium text-ink-2 hover:bg-ink/[0.06] hover:text-ink disabled:opacity-30">
               <RotateCcw size={14} /> Deshacer
             </button>
             <button type="button" onClick={() => { setHistory([]); setMsgs([]); onNew() }} disabled={locked} title="Empezar un gráfico nuevo"
-              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] text-ink-2 hover:bg-ink/5 disabled:opacity-30">
+              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-medium text-ink-2 hover:bg-ink/[0.06] hover:text-ink disabled:opacity-30">
               <Plus size={14} /> Nuevo
             </button>
             <button type="button" onClick={() => { onSave(); setSaved(true) }} disabled={!value || locked || saved}
-              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] [background:var(--gradient-zeia)] px-3 text-[13px] font-medium text-[#0f171b] disabled:opacity-40">
+              className="inline-flex h-10 items-center gap-1.5 rounded-[12px] [background:var(--gradient-zeia)] px-3.5 text-[13px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96] disabled:opacity-45 disabled:shadow-none">
               {saved ? <><Check size={14} /> Guardado</> : editingSaved ? 'Actualizar gráfico' : 'Guardar gráfico'}
             </button>
           </div>

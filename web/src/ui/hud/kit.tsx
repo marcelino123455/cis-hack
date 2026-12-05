@@ -92,10 +92,10 @@ export function Segmented<T extends string | number>({
             title={o.title}
             onClick={() => onChange(o.value)}
             className={cx(
-              'relative z-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] font-medium tracking-[-0.005em] transition-colors duration-150',
+              'relative z-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] tracking-[-0.005em] transition-colors duration-150',
               size === 'sm' ? 'h-9 px-3 text-[13px]' : 'h-10 px-3.5 text-[14px]',
               fill && 'flex-1',
-              active ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
+              active ? 'font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink',
             )}
           >
             {active && (
@@ -119,7 +119,7 @@ const TONE: Record<Tone, string> = {
   save: 'bg-[rgb(21_128_61/0.10)] text-save border border-[rgb(21_128_61/0.28)]',
   warn: 'bg-[rgb(180_83_9/0.10)] text-warn border border-[rgb(180_83_9/0.30)]',
   hot: 'bg-[rgb(220_38_38/0.08)] text-hot border border-[rgb(220_38_38/0.35)]',
-  volt: 'bg-[rgb(11_143_124/0.10)] text-volt border border-[rgb(11_143_124/0.28)]',
+  volt: 'bg-[rgb(9_121_106/0.10)] text-volt border border-[rgb(9_121_106/0.28)]',
   cool: 'bg-[rgb(8_145_178/0.10)] text-volt-dim border border-[rgb(8_145_178/0.28)]',
 }
 export const TONE_COLOR: Record<Tone, string> = {
@@ -159,7 +159,7 @@ export function IconButton({
       onClick={onClick}
       style={{ width: size, height: size }}
       className={cx(
-        'grid shrink-0 place-items-center rounded-[12px] text-ink-2 transition-colors duration-150 hover:bg-ink/[0.07] hover:text-ink active:scale-95',
+        'grid shrink-0 place-items-center rounded-[12px] text-ink-2 transition-[transform,background-color,color] duration-150 hover:bg-ink/[0.07] hover:text-ink active:scale-95',
         active && 'bg-ink/[0.10] text-ink',
         className,
       )}
@@ -181,12 +181,12 @@ export function Skeleton({ className, style }: { className?: string; style?: CSS
 export function Disclosure({ label, hint, children, defaultOpen = false }: { label: string; hint?: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div className="hud-card overflow-hidden rounded-[14px] border border-line bg-panel-solid shadow-[0_2px_10px_-4px_rgb(31_41_46/0.08)]">
+    <div className="hud-card overflow-hidden rounded-[14px] border border-line bg-panel-solid shadow-[var(--shadow-card)]">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[44px] w-full items-center gap-2 px-4 py-2.5 text-left text-[14px] font-medium text-ink-2 transition-colors hover:bg-ink/[0.03] hover:text-ink"
+        className="flex min-h-[44px] w-full items-center gap-2 px-4 py-2.5 text-left text-[14px] font-medium text-ink-2 transition-colors duration-150 hover:bg-bg/80 hover:text-ink"
       >
         <span className="flex-1">{label}</span>
         {hint && <span className="num text-[13px] font-normal text-ink-3">{hint}</span>}

@@ -45,14 +45,14 @@ function EnergySplit({ m }: { m: Model }) {
   useEffect(() => clearPreview, [])
 
   return (
-    <section className="rounded-[14px] border border-line bg-panel-solid px-4 py-3.5 shadow-[0_2px_10px_-4px_rgb(31_41_46/0.08)]" aria-labelledby="energy-split-title">
+    <section className="rounded-[14px] border border-line bg-panel-solid px-4 py-3.5 shadow-[var(--shadow-card)]" aria-labelledby="energy-split-title">
       <h2 id="energy-split-title" className="text-[15px] font-semibold text-ink">Dónde se va la luz</h2>
       <ul className="mt-2 divide-y divide-line">
         {MAIN_GROUPS.map((group) => (
           <li
             key={group}
             onMouseEnter={() => highlightGroup(group)} onMouseLeave={clearPreview}
-            className="flex items-center gap-2.5 py-2 text-[14px] hover:bg-ink/[0.04]"
+            className="-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-2 text-[14px] transition-colors duration-150 hover:bg-bg"
           >
             <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: SPLIT_COLOR[group] }} />
             <span className="flex-1 text-ink-2">{SPLIT_LABEL[group]}</span>
@@ -110,7 +110,7 @@ function StoreDetails({ m }: { m: Model }) {
                       ui.flyTo(id)
                     }}
                     onMouseEnter={() => useUI.getState().hover(id)} onMouseLeave={() => useUI.getState().hover(null)}
-                    className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg py-1.5 text-left hover:text-ink"
+                    className="-mx-2 flex min-h-[38px] w-[calc(100%+16px)] items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-150 hover:bg-bg hover:text-ink"
                   >
                     <span>{equipment.name}</span>
                     <span className="num shrink-0 font-semibold">{fmtPct(pct)}</span>
@@ -318,7 +318,7 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
 
         {/* Cifra 2: Ahorro anual */}
         <section
-          className="rounded-[14px] border border-[rgb(11_143_124/0.28)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff] px-4 py-3.5 shadow-[0_2px_12px_-4px_rgb(31_41_46/0.08)]"
+          className="rounded-[14px] border border-[rgb(9_121_106/0.26)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff] px-4 py-3.5 shadow-[var(--shadow-card)]"
           aria-labelledby="month-savings-title"
         >
           <h3 id="month-savings-title" className="text-[14px] font-medium text-ink-2">Puedes ahorrar</h3>
@@ -360,7 +360,7 @@ function MonthOverview({ m, facts }: { m: Model; facts: MonthFacts }) {
           type="button"
           onClick={() => { closeFinding(); setTab('findings') }}
           style={{ background: 'var(--gradient-zeia)' }}
-          className="hud-pressable group flex h-11 items-center justify-between gap-2 rounded-[12px] px-4 text-left text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.26)] hover:brightness-95"
+          className="hud-pressable group flex h-11 items-center justify-between gap-2 rounded-[12px] px-4 text-left text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96]"
         >
           {findingsCount === 1 ? 'Ver recomendación' : `Ver ${findingsCount} recomendaciones`}
           <ArrowRight size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
@@ -434,7 +434,7 @@ export function Overview({ m }: { m: Model }) {
         <AnimatedNumber value={money.avgMonthlyBillPEN} format={fmtPEN} className="num mt-1 block text-[38px] font-semibold leading-tight tracking-[-0.04em] text-ink" />
       </section>
       <section
-        className="rounded-[14px] border border-[rgb(11_143_124/0.28)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff] px-4 py-3.5 shadow-[0_2px_12px_-4px_rgb(31_41_46/0.08)]"
+        className="rounded-[14px] border border-[rgb(9_121_106/0.26)] bg-[radial-gradient(120%_90%_at_0%_0%,rgb(56_229_196/0.18),rgb(56_229_196/0)_65%),#ffffff] px-4 py-3.5 shadow-[var(--shadow-card)]"
         aria-labelledby="annual-savings-title"
       >
         <h2 id="annual-savings-title" className="text-[14px] font-medium text-ink-2">Puedes ahorrar</h2>
@@ -449,7 +449,7 @@ export function Overview({ m }: { m: Model }) {
           type="button"
           onClick={() => { closeFinding(); setTab('findings') }}
           style={{ background: 'var(--gradient-zeia)' }}
-          className="hud-pressable group flex h-11 items-center justify-between gap-2 rounded-[12px] px-4 text-left text-[14px] font-semibold text-[#0f171b] shadow-[0_8px_20px_-10px_rgb(31_41_46/0.26)] hover:brightness-95"
+          className="hud-pressable group flex h-11 items-center justify-between gap-2 rounded-[12px] px-4 text-left text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96]"
         >
           {findingsCount === 1 ? 'Ver recomendación' : `Ver ${findingsCount} recomendaciones`}
           <ArrowRight size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />

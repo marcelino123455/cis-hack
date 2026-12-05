@@ -191,6 +191,8 @@
 .vatio-subtitles > p {
   max-height: min(35dvh, 12rem);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
 .vatio-cursor {
@@ -215,32 +217,40 @@
 .vatio-think-dots span:nth-child(2) { animation-delay: 0.2s; }
 .vatio-think-dots span:nth-child(3) { animation-delay: 0.4s; }
 
-/* Superficies opacas para que la escena no interfiera con las cifras ni los subtítulos. */
+/* Superficies con alta opacidad y blur suave para que cifras y subtítulos se lean sobre cualquier fondo 3D o mapa. */
 .vatio-card-surface,
 .vatio-bubble-surface {
   --vatio-surface-line: var(--color-line);
-  background: var(--color-panel-solid);
-  border-radius: 18px;
+  background: rgb(255 255 255 / 0.96);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-radius: var(--radius-card);
   box-shadow:
     0 0 0 1px var(--vatio-surface-line) inset,
-    0 16px 38px -12px rgb(31 41 46 / 0.18);
+    0 18px 44px -16px rgb(31 41 46 / 0.24);
 }
 
 .vatio-card-surface[data-save='true'] {
-  --vatio-surface-line: color-mix(in srgb, var(--color-save) 25%, transparent);
+  --vatio-surface-line: color-mix(in srgb, var(--color-save) 28%, transparent);
 }
 
 .vatio-bubble-surface {
-  transition: box-shadow 240ms ease;
+  transition: box-shadow 180ms ease;
 }
 
 .vatio-bubble-surface[data-phase='listening'],
 .vatio-bubble-surface[data-phase='speaking'] {
-  --vatio-surface-line: color-mix(in srgb, var(--color-volt) 35%, transparent);
+  --vatio-surface-line: color-mix(in srgb, var(--color-volt) 42%, transparent);
+  box-shadow:
+    0 0 0 1.5px var(--vatio-surface-line) inset,
+    0 18px 44px -16px rgb(31 41 46 / 0.24);
 }
 
 .vatio-bubble-surface[data-phase='thinking'] {
-  --vatio-surface-line: color-mix(in srgb, var(--color-cool) 32%, transparent);
+  --vatio-surface-line: color-mix(in srgb, var(--color-cool) 38%, transparent);
+  box-shadow:
+    0 0 0 1.5px var(--vatio-surface-line) inset,
+    0 18px 44px -16px rgb(31 41 46 / 0.24);
 }
 
 /* Respeto estricto a prefers-reduced-motion */

@@ -116,7 +116,7 @@ function Scrubber({ m, width }: { m: Model; width: number }) {
         <line x1={x(open)} x2={x(close)} y1={H + 0.5} y2={H + 0.5} stroke="rgb(31 41 46 / 0.28)" strokeWidth="1.5" strokeLinecap="round" />
         {/* Eje */}
         {ticks.map((t) => (
-          <text key={t} x={x(t)} y={H + 14} textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'} fontSize="12" className="num" fill="var(--color-ink-3)">
+          <text key={t} x={x(t)} y={H + 14} textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'} fontSize="12" className="num text-[13px]" fill="var(--color-ink-3)">
             {String(t).padStart(2, '0')}h
           </text>
         ))}
@@ -246,8 +246,8 @@ function MonthStrip({ compact }: { compact: boolean }) {
               className={cx(
                 'hud-pressable hud-month-chip relative inline-flex h-10 min-w-[52px] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-[13px] font-medium tracking-[-0.005em]',
                 active
-                  ? 'bg-panel-solid font-semibold text-ink shadow-[0_1px_3px_rgb(31_41_46/0.12),0_0_0_1px_rgb(11_143_124/0.30)]'
-                  : 'text-ink-3 hover:bg-ink/[0.05] hover:text-ink-2',
+                  ? 'bg-panel-solid font-semibold text-ink shadow-[0_1px_3px_rgb(31_41_46/0.12),0_0_0_1px_rgb(9_121_106/0.32)]'
+                  : 'text-ink-2 hover:bg-ink/[0.06] hover:text-ink',
                 disabled && 'cursor-not-allowed opacity-45',
               )}
             >
@@ -258,8 +258,8 @@ function MonthStrip({ compact }: { compact: boolean }) {
                     style={{
                       height: barH,
                       background: item.spike
-                        ? active ? '#dc2626' : 'rgb(220 38 38 / 0.65)'
-                        : active ? '#0b8f7c' : 'rgb(31 41 46 / 0.28)',
+                        ? active ? 'var(--color-hot)' : 'rgb(220 38 38 / 0.65)'
+                        : active ? 'var(--color-volt)' : 'rgb(31 41 46 / 0.28)',
                     }}
                   />
                 </span>
@@ -327,7 +327,7 @@ export function Dock() {
       >
         <section
           aria-label="Reloj del día y mes"
-          className="hud-pill pointer-events-auto inline-flex h-12 items-center gap-3 rounded-[14px] border border-line bg-panel pl-1.5 pr-2.5 shadow-[0_10px_28px_-14px_rgb(31_41_46/0.18)]"
+          className="hud-pill pointer-events-auto inline-flex h-12 items-center gap-3 rounded-[14px] border border-line bg-panel pl-1.5 pr-2.5 shadow-[var(--shadow-pill)]"
         >
           <button
             type="button"
@@ -367,7 +367,7 @@ export function Dock() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
         aria-label="Reloj del día y mes"
-        className={cx('hud-panel pointer-events-auto w-full border border-line bg-panel bg-none pb-2.5 pt-2.5 shadow-[0_18px_46px_-22px_rgb(31_41_46/0.22)]', narrow ? 'px-3' : 'px-4', advanced ? 'max-w-[620px]' : 'max-w-[560px]')}
+        className={cx('hud-panel pointer-events-auto w-full border border-line bg-panel bg-none pb-2.5 pt-2.5 shadow-[var(--shadow-glass)]', narrow ? 'px-3' : 'px-4', advanced ? 'max-w-[620px]' : 'max-w-[560px]')}
         style={{ borderRadius: 18 }}
       >
         <div className={cx('flex items-center', narrow ? 'gap-2' : 'gap-3')}>
@@ -380,8 +380,8 @@ export function Dock() {
             className={cx(
               'grid h-10 w-10 shrink-0 place-items-center rounded-full transition-[transform,background-color,box-shadow,filter] duration-150 active:scale-[0.97]',
               playing
-                ? 'border border-[rgb(11_143_124/0.35)] bg-[rgb(11_143_124/0.10)] text-volt'
-                : 'text-[#0f171b] shadow-[0_6px_16px_-6px_rgb(31_41_46/0.28)] hover:brightness-95',
+                ? 'border border-[rgb(9_121_106/0.35)] bg-[rgb(9_121_106/0.10)] text-volt'
+                : 'text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96]',
             )}
           >
             {playing ? <Pause size={16} fill="currentColor" strokeWidth={0} /> : <Play size={16} fill="currentColor" strokeWidth={0} className="translate-x-px" />}

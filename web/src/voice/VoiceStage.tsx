@@ -373,7 +373,7 @@ function CardPanel({
       className="vatio-card-surface pointer-events-auto min-h-[104px] w-full px-3.5 py-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 break-words text-[16px] font-semibold leading-snug tracking-[-0.005em] text-ink-2">
+        <span className="min-w-0 break-words text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink">
           {card.title}
         </span>
         <button
@@ -381,7 +381,7 @@ function CardPanel({
           onClick={onClose}
           aria-label="Cerrar tarjeta de cifras"
           title="Cerrar tarjeta"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] text-ink-3 transition-colors hover:bg-ink/8 hover:text-ink"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-ink-3 transition-colors duration-150 hover:bg-ink/[0.07] hover:text-ink"
         >
           <X size={13} />
         </button>
@@ -395,7 +395,7 @@ function CardPanel({
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: reduced ? 0 : index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-              className="flex min-w-0 items-baseline justify-between gap-3 rounded-[10px] bg-ink/5 px-3 py-2 ring-1 ring-inset ring-line"
+              className="flex min-w-0 items-baseline justify-between gap-3 rounded-[12px] bg-bg px-3 py-2.5 ring-1 ring-inset ring-line"
             >
               <div className="min-w-0 flex-1 text-[14px] leading-snug text-ink-2 [overflow-wrap:anywhere]">
                 {item.label}
@@ -423,7 +423,7 @@ function CardPanel({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.24, delay: reduced ? 0 : index * 0.05, ease: [0.22, 1, 0.36, 1] }}
                 className={cx(
-                  'flex min-w-0 flex-col justify-between rounded-[11px] bg-ink/5 px-2.5 py-2 ring-1 ring-inset ring-line',
+                  'flex min-w-0 flex-col justify-between rounded-[12px] bg-bg px-3 py-2.5 ring-1 ring-inset ring-line',
                   len > 14 ? 'flex-[1.45_1_130px]' : 'flex-[1_1_96px]',
                 )}
               >
@@ -478,14 +478,14 @@ function ControlButton({
       aria-pressed={pressed}
       title={title ?? label}
       className={cx(
-        'grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-colors duration-150',
+        'grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-[transform,background-color,color,filter] duration-150',
         disabled
           ? 'cursor-not-allowed text-ink-3/50'
           : primary
-            ? '[background:var(--gradient-zeia)] text-[#0f171b] active:scale-95'
+            ? '[background:var(--gradient-zeia)] text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96] active:scale-95'
             : active
               ? 'bg-volt-fill/20 text-ink ring-1 ring-volt/35 active:scale-95'
-              : 'text-ink-2 hover:bg-ink/8 hover:text-ink active:scale-95',
+              : 'text-ink-2 hover:bg-ink/[0.07] hover:text-ink active:scale-95',
       )}
     >
       {children}
@@ -775,7 +775,7 @@ function VoiceStageContent() {
                     maxLength={30}
                     placeholder="Ej. Ana"
                     onChange={(e) => saveVoice({ userName: e.target.value.slice(0, 30) })}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-line-strong bg-panel-solid px-2.5 text-[15px] text-ink placeholder:text-ink-3 focus:border-volt"
+                    className="mt-1.5 h-10 w-full rounded-[12px] border border-line-strong bg-panel-solid px-3 text-[15px] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] duration-150 focus:border-volt focus:ring-2 focus:ring-volt/20"
                   />
                 </label>
 
@@ -908,13 +908,13 @@ function VoiceStageContent() {
           >
             <div
               role="status"
-              className="flex items-center justify-between gap-2 rounded-[10px] bg-ink/5 px-2.5 py-1.5 text-[14px] leading-snug text-ink-2 ring-1 ring-inset ring-line"
+              className="flex items-center justify-between gap-2 rounded-[12px] border border-[rgb(180_83_9/0.24)] bg-[rgb(180_83_9/0.07)] px-3 py-2 text-[14px] leading-snug text-ink-2"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {micUnavailable ? (
-                  <MicOff size={13} className="shrink-0 text-warn/85" aria-hidden="true" />
+                  <MicOff size={13} className="shrink-0 text-warn" aria-hidden="true" />
                 ) : (
-                  <AlertCircle size={13} className="shrink-0 text-warn/85" aria-hidden="true" />
+                  <AlertCircle size={13} className="shrink-0 text-warn" aria-hidden="true" />
                 )}
                 <span className="min-w-0">{noticeText}</span>
               </span>
@@ -922,7 +922,7 @@ function VoiceStageContent() {
                 <button
                   type="button"
                   onClick={openKeyboardAndFocus}
-                  className="min-h-10 shrink-0 rounded-xl [background:var(--gradient-zeia)] px-2 py-0.5 text-[14px] font-medium text-[#0f171b] hover:brightness-105"
+                  className="min-h-10 shrink-0 rounded-[10px] [background:var(--gradient-zeia)] px-3 py-1 text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] transition-[transform,filter] duration-150 hover:brightness-[0.96] active:scale-[0.98]"
                 >
                   Escribir
                 </button>
@@ -944,7 +944,7 @@ function VoiceStageContent() {
             onSubmit={handleSubmit}
             className="overflow-hidden"
           >
-            <div className="flex items-center gap-1.5 rounded-[12px] border border-line-strong bg-panel-solid p-1 pl-3 focus-within:border-volt">
+            <div className="flex items-center gap-1.5 rounded-[12px] border border-line-strong bg-panel-solid p-1 pl-3 transition-[border-color,box-shadow] duration-150 focus-within:border-volt focus-within:ring-2 focus-within:ring-volt/20">
               <input
                 ref={inputRef}
                 type="text"
@@ -960,9 +960,9 @@ function VoiceStageContent() {
                 aria-label="Enviar pregunta"
                 title="Enviar (Enter)"
                 className={cx(
-                  'grid h-10 w-10 shrink-0 place-items-center rounded-[9px] transition-all',
+                  'grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-[transform,filter,background-color] duration-150',
                   draft.trim()
-                    ? '[background:var(--gradient-zeia)] text-[#0f171b] hover:brightness-105 active:scale-95'
+                    ? '[background:var(--gradient-zeia)] text-[#0f171b] shadow-[var(--shadow-cta)] hover:brightness-[0.96] active:scale-95'
                     : 'cursor-not-allowed bg-bg text-ink-3',
                 )}
               >
@@ -994,7 +994,7 @@ function VoiceStageContent() {
             key={text}
             type="button"
             onClick={() => sendTyped(text)}
-            className="hud-pill min-h-10 max-w-full px-3 py-1.5 text-[14px] font-medium text-ink-2 transition-colors hover:bg-ink/8 hover:text-ink active:scale-[0.98]"
+            className="min-h-10 max-w-full rounded-full border border-line bg-panel-solid/95 px-3.5 py-1.5 text-[14px] font-medium text-ink-2 shadow-[var(--shadow-pill)] backdrop-blur-md transition-[transform,background-color,border-color,color] duration-150 hover:border-line-strong hover:bg-panel-solid hover:text-ink active:scale-[0.98]"
           >
             {text}
           </button>
@@ -1024,7 +1024,7 @@ function VoiceStageContent() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
             transition={{ duration: 0.18 }}
-            className="mt-1 whitespace-nowrap rounded-full [background:var(--gradient-zeia)] px-3 py-1.5 text-[14px] font-medium text-[#0f171b] transition-[filter] group-hover:brightness-105"
+            className="mt-1 whitespace-nowrap rounded-full [background:var(--gradient-zeia)] px-3.5 py-1.5 text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] transition-[filter] duration-150 group-hover:brightness-[0.96]"
           >
             Toca para hablar
           </motion.span>
@@ -1058,7 +1058,7 @@ function VoiceStageContent() {
                   <button
                     type="button"
                     onClick={() => setMicOn(true)}
-                    className="pointer-events-auto min-h-10 self-start rounded-full [background:var(--gradient-zeia)] px-2.5 py-1 text-[14px] font-medium text-[#0f171b]"
+                    className="pointer-events-auto min-h-10 self-start rounded-full [background:var(--gradient-zeia)] px-3.5 py-1.5 text-[14px] font-semibold text-[#0f171b] shadow-[var(--shadow-cta)] transition-[transform,filter] duration-150 hover:brightness-[0.96] active:scale-[0.98]"
                   >
                     Toca para hablar
                   </button>

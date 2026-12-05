@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Vatio · tarjeta</title>
+<style>
+  @font-face { font-family: 'Poppins'; font-weight: 400; src: url('../../../docs/entrega/fonts/poppins-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 600; src: url('../../../docs/entrega/fonts/poppins-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 700; src: url('../../../docs/entrega/fonts/poppins-latin-700-normal.woff2') format('woff2'); }
+  :root { --ink: #1f292e; --ink2: #475569; --cian: #00b7d7; --teal: #38e5c4; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Poppins', system-ui, sans-serif; color: var(--ink); overflow: hidden;
+    background: radial-gradient(1200px 700px at 85% 10%, rgba(56, 229, 196, .30), transparent 60%),
+                radial-gradient(900px 600px at 5% 95%, rgba(0, 183, 215, .22), transparent 60%), #f5f6f9;
+    display: grid; place-items: center;
+  }
+  main { width: min(1500px, 86vw); display: grid; gap: 28px; animation: in .7s cubic-bezier(.2, .8, .2, 1) both; }
+  .brand { display: flex; align-items: center; gap: 16px; font-weight: 700; font-size: 34px; letter-spacing: -.01em; }
+  .logo { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
+    background: linear-gradient(90deg, var(--cian), var(--teal)); box-shadow: 0 12px 30px -12px rgba(0, 183, 215, .7); }
+  .logo svg { width: 30px; height: 30px; }
+  h1 { font-size: clamp(54px, 6.6vw, 104px); line-height: 1.04; font-weight: 700; letter-spacing: -.025em; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, var(--cian), #1fcfae); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p.sub { font-size: clamp(24px, 2.2vw, 36px); line-height: 1.4; color: var(--ink2); max-width: 22em; }
+  .chips { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { padding: 12px 22px; border-radius: 999px; background: #fff; border: 1px solid rgba(31, 41, 46, .12); font-weight: 600; font-size: 22px;
+    box-shadow: 0 10px 28px -18px rgba(31, 41, 46, .45); }
+  .foot { font-size: 22px; color: var(--ink2); }
+  @keyframes in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { main { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#0f171b"><path d="M13.2 2 4 13.5h6.2L9.4 22 20 9.8h-6.4z"/></svg></span>Vatio</div>
+  <h1 id="title"></h1>
+  <p class="sub" id="sub"></p>
+  <div class="chips" id="chips"></div>
+  <p class="foot" id="foot"></p>
+</main>
+<script>
+  // Parámetros: ?t=Título con <em>énfasis</em>&s=subtítulo&c=chip1|chip2|chip3&f=pie
+  const q = new URLSearchParams(location.search)
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+  document.getElementById('title').innerHTML = esc(q.get('t') ?? '').replace(/\[\[(.+?)\]\]/g, '<em>$1</em>')
+  document.getElementById('sub').textContent = q.get('s') ?? ''
+  document.getElementById('chips').innerHTML = (q.get('c') ?? '').split('|').filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join('')
+  document.getElementById('foot').textContent = q.get('f') ?? ''
+</script>
+</body>
+</html>

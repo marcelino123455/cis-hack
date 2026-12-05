@@ -117,7 +117,7 @@ function billBridgeFields(data: Dataset, fromMonth: string, toMonth: string) {
 
 const billBridgeGuide = ' Para explicar por qué cambió el RECIBO usa puenteRecibo. La diferencia de kWh por equipo explica qué equipos consumieron distinto, no el recibo.'
 
-export const portfolioNote = 'Cifras de demostración, salvo la tienda piloto (Centro Cívico), que usa datos de muestra reales.'
+export const portfolioNote = 'Cifras de demostración, salvo la tienda piloto (Centro Cívico), que usa los datos conectados del reto (mediciones y recibos).'
 export const exampleSiteNote = 'Cifras de demostración. El edificio que verás es la maqueta de la tienda piloto.'
 
 export const definitions = {

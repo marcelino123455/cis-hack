@@ -235,9 +235,9 @@ function roundedTop(x: number, y: number, w: number, h: number, r: number) {
 export function BiTable({ chart, equipmentHref }: { chart: Chart; equipmentHref?: EquipmentHref }) {
   const ranking = chart.spec.groupBy === 'equipment' && equipmentHref
   return (
-    <div className="max-h-[260px] overflow-auto rounded-[10px] border border-line">
+    <div className="max-h-[260px] overflow-auto rounded-[12px] border border-line bg-panel-solid">
       <table className="w-full text-[13px]">
-        <thead className="sticky top-0 bg-panel-solid">
+        <thead className="sticky top-0 border-b border-line bg-bg">
           <tr>
             <th className="px-3 py-2 text-left font-medium text-ink-3">{chart.spec.groupBy === 'equipment' ? 'Equipo' : 'Periodo'}</th>
             {chart.series.map((s) => <th key={s.id} className="px-3 py-2 text-right font-medium text-ink-3">{shortName(s.label)}</th>)}
@@ -245,7 +245,7 @@ export function BiTable({ chart, equipmentHref }: { chart: Chart; equipmentHref?
         </thead>
         <tbody>
           {chart.labels.map((l, i) => (
-            <tr key={i} className="border-t border-line">
+            <tr key={i} className="border-t border-line transition-colors duration-100 hover:bg-bg/70">
               <td className="px-3 py-1.5 text-ink-2">{ranking
                 ? <a className="bi-building-link" href={ranking(chart.totals[i].id)}>{shortName(l)}</a>
                 : shortName(l)}</td>

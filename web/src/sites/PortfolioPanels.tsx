@@ -1,7 +1,7 @@
 import { ChevronDown, MoveUpRight, X } from 'lucide-react'
 import { useId, type MouseEvent, type RefObject } from 'react'
 import type { Portfolio } from '@shared/sites'
-import { fmtPEN, monthlyMoney, siteLabel, sourceLabel, type PortfolioSite } from './model'
+import { fmtPEN, monthlyMoney, siteLabel, sourceLabel, type PilotSource, type PortfolioSite } from './model'
 
 export type SiteInteraction = (id: string | null) => void
 export type SelectStore = (id: string, event: MouseEvent<HTMLButtonElement>) => void
@@ -11,20 +11,26 @@ export interface RankingProps {
   selectedId: string | null
   detailId: string | null
   highlightedId: string | null
-  pilotReady: boolean
+  pilotReady: PilotSource
   onSelect: SelectStore
   onHover: SiteInteraction
   onFocus: SiteInteraction
 }
 
-export function PortfolioPanels({ figures, ranking, expanded, setExpanded, pilotStatus }: {
+export function PortfolioPanels({ figures, ranking, expanded, setExpanded, pilotStatus, onRetry }: {
   figures: Portfolio
   ranking: RankingProps
   expanded: boolean
   setExpanded: (expanded: boolean, fromKeyboard: boolean) => void
   pilotStatus: string
+  onRetry?: () => void
 }) {
   const rankingId = useId()
+  const demonstrations = figures.sites.filter((site) => site.figures.illustrative).length
+  const connected = figures.sites.length - demonstrations
+  const composition = ranking.pilotReady && connected > 0
+    ? `${connected} con datos ${ranking.pilotReady === 'processed' ? 'reales' : 'de muestra'} · ${demonstrations} de demostración · sin IGV`
+    : 'Cifras de demostración · sin IGV'
 
   return (
     <aside className="portfolio-sidebar hud-panel" aria-label="Resumen de las tiendas">
@@ -34,7 +40,10 @@ export function PortfolioPanels({ figures, ranking, expanded, setExpanded, pilot
           <strong>{fmtPEN(figures.totalAvoidableMonthlyPEN)}</strong>
           <span>Pérdida evitable al mes</span>
         </p>
-        <p className="portfolio-note">Cifras de demostración · Sin IGV</p>
+        <p className="portfolio-note">
+          {composition}
+          {onRetry && <> · <button type="button" className="hud-pressable min-h-11 underline" onClick={onRetry} aria-label="Reintentar cargar los datos de Centro Cívico">Reintentar</button></>}
+        </p>
         <span className="portfolio-sr" role="status">{pilotStatus}</span>
       </section>
 
@@ -82,7 +91,7 @@ export function PortfolioPanels({ figures, ranking, expanded, setExpanded, pilot
 
 export function SiteDetail({ site, pilotReady, opening, dialogRef, onClose, onOpen }: {
   site: PortfolioSite
-  pilotReady: boolean
+  pilotReady: PilotSource
   opening: boolean
   dialogRef: RefObject<HTMLElement | null>
   onClose: (fromKeyboard: boolean) => void

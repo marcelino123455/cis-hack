@@ -28,7 +28,7 @@ export interface ChatMessage {
 interface ChatState {
   messages: ChatMessage[]
   streaming: boolean
-  lastPrompt: string | null
+  getRetryQuestion: (messageId: string) => { text: string; latest: boolean } | undefined
   addUserMessage: (content: string) => string
   startAssistantMessage: () => string
   appendDelta: (messageId: string, delta: string) => void
@@ -49,10 +49,16 @@ function nextId(prefix: string): string {
   return `${prefix}-${Date.now()}-${seq}`
 }
 
-export const useChatStore = create<ChatState>((set) => ({
+export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
   streaming: false,
-  lastPrompt: null,
+  getRetryQuestion: (messageId) => {
+    const { messages } = get()
+    const index = messages.findIndex((message) => message.id === messageId && message.role === 'assistant')
+    if (index < 1) return
+    const question = messages.slice(0, index).findLast((message) => message.role === 'user')
+    if (question) return { text: question.content, latest: index === messages.length - 1 }
+  },
 
   addUserMessage: (content) => {
     const id = nextId('usr')
@@ -66,7 +72,6 @@ export const useChatStore = create<ChatState>((set) => ({
     }
     set((s) => ({
       messages: [...s.messages, msg],
-      lastPrompt: content,
     }))
     return id
   },
@@ -154,7 +159,9 @@ export const useChatStore = create<ChatState>((set) => ({
         m.id === messageId
           ? {
               ...m,
-              error,
+              error: /\b(?:código \d{3}|HTTP \d{3})\b|\(\d{3}\)/i.test(error)
+                ? 'Vatio no pudo responder. Puedes volver a intentar la misma pregunta.'
+                : error,
               streaming: false,
               tools: m.tools.map((t) => (t.status === 'running' ? { ...t, status: 'error' } : t)),
             }
@@ -188,5 +195,5 @@ export const useChatStore = create<ChatState>((set) => ({
 
   setStreaming: (streaming) => set({ streaming }),
 
-  clear: () => set({ messages: [], streaming: false, lastPrompt: null }),
+  clear: () => set({ messages: [], streaming: false }),
 }))

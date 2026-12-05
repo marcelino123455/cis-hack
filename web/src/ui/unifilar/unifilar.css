@@ -9,6 +9,7 @@
 
 .unifilar-stage.glass {
   background: var(--color-panel-solid);
+  box-shadow: var(--shadow-glass);
 }
 
 @keyframes vatio-edge-flow {
@@ -60,6 +61,11 @@
 .unifilar-node-group {
   cursor: pointer;
   outline: none;
+  transition: filter 150ms ease;
+}
+
+.unifilar-node-group:hover {
+  filter: drop-shadow(0 4px 10px rgb(31 41 46 / 0.10));
 }
 
 .unifilar-node-group:focus-visible .unifilar-focus-ring {
@@ -71,10 +77,11 @@
     animation: none;
     stroke-dasharray: none;
   }
-  .unifilar-pulse-ring {
-    animation: none;
-  }
+  .unifilar-pulse-ring,
   .unifilar-skeleton-pulse {
     animation: none;
+  }
+  .unifilar-node-group {
+    transition: none;
   }
 }

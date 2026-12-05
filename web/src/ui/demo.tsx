@@ -200,7 +200,7 @@ export function DemoTour() {
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
-            className="flex max-w-[820px] items-center gap-3 rounded-full border border-line bg-panel-solid/95 px-6 py-3 text-[16px] font-medium text-ink shadow-[0_14px_34px_-14px_rgb(31_41_46/0.22)] backdrop-blur-xl"
+            className="flex max-w-[820px] items-center gap-3 rounded-full border border-line bg-panel-solid/95 px-6 py-3 text-[16px] font-medium text-ink shadow-[var(--shadow-glass)] backdrop-blur-[20px]"
           >
             <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-volt-fill ring-1 ring-volt/30" />
             {caption}

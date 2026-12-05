@@ -27,8 +27,8 @@ function highlightMetrics(text: string, keyPrefix: string): ReactNode[] {
         key={`${keyPrefix}-m-${idx}`}
         className={
           isMoney
-            ? 'num font-medium text-save'
-            : 'num rounded-[5px] bg-ink/5 px-1 py-[0.5px] text-ink'
+            ? 'num font-semibold text-save'
+            : 'num rounded-[5px] bg-ink/[0.06] px-1.5 py-[0.5px] font-medium text-ink'
         }
       >
         {token}
@@ -188,7 +188,7 @@ export function ChatMarkdown({ content, streaming = false }: ChatMarkdownProps):
   }
 
   return (
-    <div className="space-y-2.5 text-[15px] leading-[1.62] text-ink/92">
+    <div className="space-y-2.5 text-[15px] leading-[1.64] text-ink/92">
       {blocks.map((block, bIdx) => {
         const isLast = bIdx === blocks.length - 1
         const cursor =

@@ -4,11 +4,13 @@ import { LocateFixed, Minus, Plus } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { portfolio, SITES, siteById, siteLevel } from '@shared/sites'
 import { useDataset } from '../data/useDataset'
+import { takePortfolioEquipment } from '../nav'
 import { useUI } from '../store'
+import { selectEquipment } from '../ui/hud/EquipmentPanel'
 import { CHAT_W, EDGE, LEFT_W, PANEL_TOP } from '../ui/hud/model'
 import { createViewport, fitSites, FIT_PADDING, flyToSite, labelArea, LIMA_ID, pointInMap, siteBounds, type PortfolioViewport } from './leaflet'
 import { MapMarkers, type MapGeometry } from './MapMarkers'
-import { inLima, LIMA_POINT, LIMA_ZOOM, rankedSites, SITE_ZOOM, type MapFocus, type Rect } from './model'
+import { inLima, LIMA_POINT, LIMA_ZOOM, rankedSites, SITE_ZOOM, type MapFocus, type PilotSource, type Rect } from './model'
 import { PortfolioPanels, SiteDetail, type RankingProps } from './PortfolioPanels'
 import './sites.css'
 
@@ -53,7 +55,9 @@ export default function PortfolioMap() {
   const findings = useDataset((s) => s.findings)
   const dataset = useDataset((s) => s.dataset)
   const status = useDataset((s) => s.status)
-  const pilotReady = dataset === 'sample' && !!summary
+  const load = useDataset((s) => s.load)
+  // La tienda piloto se conecta a los datos que sirve el servidor, sean los reales o la muestra: así el mapa, el 3D y el chat dicen lo mismo.
+  const pilotReady: PilotSource = summary && findings && (dataset === 'processed' || dataset === 'sample') ? dataset : null
   const figures = useMemo(() => portfolio(pilotReady ? { summary, findings } : undefined), [pilotReady, summary, findings])
   const siteList = useMemo(() => rankedSites(figures), [figures])
   const highlighted = useMemo(() => new Set(mapHighlightIds), [mapHighlightIds])
@@ -79,6 +83,7 @@ export default function PortfolioMap() {
   const keyboardRequest = useRef<MapFocus | null>(null)
   const overviewFrame = useRef(true)
   const debugStarted = useRef(false)
+  const wasVisible = useRef(visible)
 
   const shownDetailId = mapFocus && !mapFocus.enter ? mapFocus.siteId : detailId
   const detail = visible && (!mapFocus?.enter || mapFocus.siteId === shownDetailId)
@@ -134,6 +139,13 @@ export default function PortfolioMap() {
     }
   }, [visible, viewport, detail?.id, sheetExpanded, chatOpen, offline, overview, mapFocus?.enter])
 
+  useLayoutEffect(() => {
+    if (visible && !wasVisible.current && !chatOpen && document.activeElement === document.body) {
+      rootRef.current?.querySelector<HTMLElement>('#portfolio-title')?.focus({ preventScroll: true })
+    }
+    wasVisible.current = visible
+  }, [visible, chatOpen])
+
   useEffect(() => useUI.subscribe((state, previous) => {
     if (state.screen !== 'site' || previous.screen === 'site') return
     setDetailId(null)
@@ -171,8 +183,11 @@ export default function PortfolioMap() {
       if (latest.mapFocus !== mapFocus || latest.screen !== 'map') return
       setHasSelection(true)
       setOverviewFrame(false)
-      if (mapFocus.enter) latest.enterSite(site.id)
-      else {
+      if (mapFocus.enter) {
+        const equipmentId = takePortfolioEquipment(site.id)
+        latest.enterSite(site.id)
+        if (equipmentId && useDataset.getState().byId[equipmentId]) selectEquipment(equipmentId)
+      } else {
         setDetailId(site.id)
         latest.clearMapFocus()
       }
@@ -313,9 +328,9 @@ export default function PortfolioMap() {
     siteList, selectedId: hasSelection || mapFocus ? siteId : null, detailId: detail?.id ?? null,
     highlightedId: hoveredId ?? focusedId, pilotReady, onSelect: selectSite, onHover: setHoveredId, onFocus: setFocusedId,
   }
-  const pilotStatus = pilotReady ? 'Datos de muestra de la tienda piloto disponibles.'
-    : status === 'idle' || status === 'loading' ? 'Cargando los datos de muestra de la tienda piloto.'
-      : 'La tienda piloto también muestra cifras de demostración por ahora.'
+  const pilotStatus = pilotReady ? (pilotReady === 'processed' ? 'Datos reales de la tienda piloto disponibles.' : 'Datos de muestra de la tienda piloto disponibles.')
+    : status === 'idle' || status === 'loading' ? 'Cargando los datos de Centro Cívico.'
+      : 'No pudimos cargar los datos de Centro Cívico. Por ahora se muestran cifras de demostración.'
   const aggregateLima = !!geometry && geometry.zoom < LIMA_ZOOM
   const limaSites = useMemo(() => {
     if (!aggregateLima) return []
@@ -358,6 +373,7 @@ export default function PortfolioMap() {
           expanded={sheetExpanded}
           setExpanded={(expanded, fromKeyboard) => { setImmediate(fromKeyboard); setSheetExpanded(expanded) }}
           pilotStatus={pilotStatus}
+          onRetry={status === 'error' ? () => void load() : undefined}
         />
 
         <div className="portfolio-stage">
@@ -392,7 +408,7 @@ export default function PortfolioMap() {
             ><Minus size={20} aria-hidden="true" /></button>
           </div>
 
-          {offline && <p className="portfolio-map-offline hud-pill" role="status">Mapa sin conexión</p>}
+          {offline && <p className="portfolio-map-offline hud-pill" role="status">Mapa sin conexión. Usa la lista de tiendas.</p>}
           {visible && viewport && geometry && (
             <MapMarkers
               anchors={viewport.anchors} geometry={geometry} markerSites={markerSites} limaSites={limaSites}
